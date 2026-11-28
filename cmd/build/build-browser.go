@@ -16,6 +16,10 @@ import (
 const browserAssetDirectory = "pkg/webui/assets"
 
 func readBrowserBuild(root fs.FS, revision string) (*browser.Manifest, []byte, error) {
+	return readBrowserBuildWithCleanliness(root, revision, gos.Getenv("GITHUB_ACTIONS") == "true")
+}
+
+func readBrowserBuildWithCleanliness(root fs.FS, revision string, requireClean bool) (*browser.Manifest, []byte, error) {
 	manifest, raw, err := browser.Read(root, browserAssetDirectory+"/"+browser.Filename)
 	if err != nil {
 		return nil, nil, fmt.Errorf("build frontend first with mise run build:web: %w", err)
@@ -23,7 +27,7 @@ func readBrowserBuild(root fs.FS, revision string) (*browser.Manifest, []byte, e
 	if manifest.Revision != revision {
 		return nil, nil, fmt.Errorf("browser build revision differs from binary revision")
 	}
-	if gos.Getenv("GITHUB_ACTIONS") == "true" && manifest.Dirty {
+	if requireClean && manifest.Dirty {
 		return nil, nil, fmt.Errorf("CI requires clean browser source inputs")
 	}
 	assets, err := fs.Sub(root, browserAssetDirectory)

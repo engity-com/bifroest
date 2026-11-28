@@ -162,7 +162,7 @@ test('runner discovers dynamically, forces both browser opt-ins and preserves th
                     CGO_ENABLED: '0',
                     BIFROEST_TEST_BROWSER_UI: '0',
                     BIFROEST_TEST_BROWSER_CLIENT: '0',
-                    BIFROEST_TEST_NODE: '/wrong/node',
+                    BIFROEST_TEST_BUN: '/wrong/bun',
                 },
                 log: (message) => messages.push(message),
                 run: (command, argv, options) => {
@@ -170,7 +170,7 @@ test('runner discovers dynamically, forces both browser opt-ins and preserves th
                     assert.equal(options.cwd, fileURLToPath(new URL('../../', import.meta.url)));
                     assert.equal(options.env?.BIFROEST_TEST_BROWSER_UI, '1');
                     assert.equal(options.env?.BIFROEST_TEST_BROWSER_CLIENT, '1');
-                    assert.equal(options.env?.BIFROEST_TEST_NODE, process.execPath);
+                    assert.equal(options.env?.BIFROEST_TEST_BUN, process.execPath);
                     assert.equal(options.env?.GOMAXPROCS, '2');
                     assert.equal(options.env?.CGO_ENABLED, '0');
                     if (calls === 1) {
@@ -272,7 +272,7 @@ test('gotestsum reports preserve discovery, scope, opt-ins, deadline and failing
                     ]);
                     assert.equal(options.env?.BIFROEST_TEST_BROWSER_UI, '1');
                     assert.equal(options.env?.BIFROEST_TEST_BROWSER_CLIENT, '1');
-                    assert.equal(options.env?.BIFROEST_TEST_NODE, process.execPath);
+                    assert.equal(options.env?.BIFROEST_TEST_BUN, process.execPath);
                     assert.equal(options.stdio, 'inherit');
                     return result(status);
                 },

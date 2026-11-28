@@ -147,6 +147,12 @@ func (this *buildBinary) createThirdPartyNotices(ctx context.Context, req bbin.B
 	if err != nil {
 		return err
 	}
+	if req.ModuleMode == "vendor" {
+		records, err = resolveVendoredLicenseVersions(records, modules)
+		if err != nil {
+			return err
+		}
+	}
 
 	temporaryDirectory, err := gos.MkdirTemp("", "bifroest-third-party-licenses-*")
 	if err != nil {
@@ -549,6 +555,25 @@ func matchThirdPartyModule(name string, modules []*thirdPartyModule) *thirdParty
 		}
 	}
 	return result
+}
+
+// go-licenses reports "Unknown" versions for vendor directories. In explicit
+// vendor mode, use Go's module inventory (vendor/modules.txt), which also
+// supplies the versions embedded in the target binary. Never replace a
+// conflicting concrete version, or infer one without a matching module.
+func resolveVendoredLicenseVersions(records []thirdPartyLicenseRecord, modules []*thirdPartyModule) ([]thirdPartyLicenseRecord, error) {
+	result := slices.Clone(records)
+	for i := range result {
+		if result[i].Version != "Unknown" {
+			continue
+		}
+		module := matchThirdPartyModule(result[i].Library, modules)
+		if module == nil || module.version == "" {
+			return nil, fmt.Errorf("vendored library %q has no version in the Go module inventory", result[i].Library)
+		}
+		result[i].Version = module.version
+	}
+	return result, nil
 }
 
 func normalizeNoticeText(value string) string {

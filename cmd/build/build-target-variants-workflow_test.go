@@ -29,13 +29,13 @@ type groupedBinaryMatrixEntry struct {
 
 func runBinaryMatrixGrouping(t *testing.T, input []byte) ([]byte, string, error) {
 	t.Helper()
-	node, err := goexec.LookPath("node")
+	bun, err := goexec.LookPath("bun")
 	if err != nil {
-		t.Skip("Node is required to exercise the workflow's matrix grouping")
+		t.Skip("Bun is required to exercise the workflow's matrix grouping")
 	}
 	file := filepath.Join(t.TempDir(), "environment")
 	require.NoError(t, gos.WriteFile(file, input, 0o600))
-	command := goexec.CommandContext(t.Context(), node, "../../.github/scripts/group-binary-matrices.ts", file)
+	command := goexec.CommandContext(t.Context(), bun, "../../.github/scripts/group-binary-matrices.ts", file)
 	var stdout, stderr bytes.Buffer
 	command.Stdout, command.Stderr = &stdout, &stderr
 	err = command.Run()
@@ -68,7 +68,7 @@ func TestBinaryTargetGroupingRetainsEverySourceVariantAndItsBuildEnvironment(t *
 	// with --ref=ci-inventory --commit=historical --stages=binary.
 	historical, err := gos.ReadFile("testdata/binary-matrices-v1.0.0-beta3.txt")
 	require.NoError(t, err)
-	// Beta2 has different image pins and no Node pin; preserve its own inventory.
+	// Beta2 has different image pins and no JavaScript runtime pin; preserve its own inventory.
 	// Captured with its unchanged ci:evaluate-environment task, not a new task.
 	older, err := gos.ReadFile("testdata/binary-matrices-v1.0.0-beta2.txt")
 	require.NoError(t, err)
@@ -383,8 +383,8 @@ func TestBinaryTargetEvaluationUsesSourceTaskAndPropagatesFailures(t *testing.T)
 	if err != nil {
 		t.Skip("Bash is required to exercise the evaluation step")
 	}
-	if _, err := goexec.LookPath("node"); err != nil {
-		t.Skip("Node is required to exercise the grouping helper")
+	if _, err := goexec.LookPath("bun"); err != nil {
+		t.Skip("Bun is required to exercise the grouping helper")
 	}
 	helper, err := gos.ReadFile("../../.github/scripts/group-binary-matrices.ts")
 	require.NoError(t, err)
@@ -394,7 +394,7 @@ func TestBinaryTargetEvaluationUsesSourceTaskAndPropagatesFailures(t *testing.T)
 		job := readGoJobsWorkflowFile(t, file)["evaluate"]
 		step := job.Steps[goJobsStepContaining(t, job, "mise run ci:evaluate-environment")]
 		require.Contains(t, step.Run, "mise run ci:group-binary-matrices --")
-		require.NotContains(t, step.Run, "node@", "the workflow must not maintain a second tool version")
+		require.NotContains(t, step.Run, "bun@", "the workflow must not maintain a second tool version")
 		for _, status := range []string{"0", "23"} {
 			directory := t.TempDir()
 			scriptPath := ".github/scripts/group-binary-matrices.ts"
@@ -412,7 +412,7 @@ mise() {
       cat source.environment >> "$GITHUB_OUTPUT"
       ;;
     'run ci:group-binary-matrices -- '*)
-      node .github/scripts/group-binary-matrices.ts "$4"
+      bun .github/scripts/group-binary-matrices.ts "$4"
       ;;
     *) return 42 ;;
   esac

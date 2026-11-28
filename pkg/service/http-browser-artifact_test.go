@@ -124,9 +124,9 @@ func TestBrowserArtifactTransferUsesGoWasmAndPostDriverCompletion(t *testing.T) 
 	require.NoError(t, err)
 	bundle, err := os.ReadFile(filepath.Join(root, "var", "webui-client-build", "remember.js"))
 	require.NoError(t, err)
-	node := os.Getenv("BIFROEST_TEST_NODE")
-	if node == "" {
-		node, err = exec.LookPath("node")
+	bun := os.Getenv("BIFROEST_TEST_BUN")
+	if bun == "" {
+		bun, err = exec.LookPath("bun")
 		require.NoError(t, err)
 	}
 	for _, mode := range []string{"normal", "encrypted", "ui-clear", "ui-encrypted", "ui-breadcrumb", "ui-audit-clear", "ui-audit-encrypted", "ui-cancel-clear", "ui-cancel-encrypted", "ui-navigation-encrypted", "catalog-clear", "catalog-encrypted", "catalog-startup-failure", "held-success", "held-failure", "source-held-success", "source-held-failure", "source-cancel"} {
@@ -327,7 +327,7 @@ func TestBrowserArtifactTransferUsesGoWasmAndPostDriverCompletion(t *testing.T) 
 			if strings.HasPrefix(mode, "catalog-") {
 				script = "catalog-ui.ts"
 			}
-			command := exec.CommandContext(ctx, node, filepath.Join(root, "web", "test", script), "https://app.example.org:"+port, mode, keyPath)
+			command := exec.CommandContext(ctx, bun, filepath.Join(root, "web", "test", script), "https://app.example.org:"+port, mode, keyPath)
 			command.Dir = filepath.Join(root, "web")
 			output, err := command.CombinedOutput()
 			svc.web.mutex.Lock()

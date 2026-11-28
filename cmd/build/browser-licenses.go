@@ -77,6 +77,18 @@ func collectBrowserLicenses(ctx context.Context, entry string) (_ []browserLicen
 	if err != nil {
 		return nil, err
 	}
+	if os.Getenv("BIFROEST_SINGLE_BUILD_REVISION") != "" {
+		mode, err := singleBinaryModuleMode(os.Getenv("GOFLAGS"))
+		if err != nil {
+			return nil, err
+		}
+		if mode == "vendor" {
+			records, err = resolveVendoredLicenseVersions(records, modules)
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
 	temporary, err := os.MkdirTemp("", "bifroest-browser-licenses-*")
 	if err != nil {
 		return nil, err

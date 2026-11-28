@@ -3,7 +3,7 @@
 Run `mise run install:web:browser`, then
 `BIFROEST_E2E_RUNTIME=podman mise run test:e2e:pam` from Bash on a native Linux
 container host. CI uses its own Docker runtime instead. The task builds browser
-assets before Go embedding and requires the pinned MISE Go/Node installations.
+assets before Go embedding and requires the pinned MISE Go/Bun installations.
 
 The harness derives its base from `cmd/build/build-matrix.go`, mounts source,
 modules, MISE toolchains and the installed Chromium cache read-only, and builds

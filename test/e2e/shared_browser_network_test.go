@@ -72,18 +72,18 @@ func TestSharedBrowserNetworkArguments(t *testing.T) {
 		"https://user@app.example.org:443", "https://app.example.org:443/",
 		"https://app.example.org:443?", "https://app.example.org:443?token=secret", "https://app.example.org:443/#Work",
 	} {
-		if _, err := sharedBrowserNetworkArguments(origin, "node", "browser.ts"); err == nil {
+		if _, err := sharedBrowserNetworkArguments(origin, "bun", "browser.ts"); err == nil {
 			t.Errorf("accepted unexpected origin %q", origin)
 		}
 	}
-	args, err := sharedBrowserNetworkArguments("https://app.example.org:18443", "node", "browser.ts", "unchanged-argument")
+	args, err := sharedBrowserNetworkArguments("https://app.example.org:18443", "bun", "browser.ts", "unchanged-argument")
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := []string{
 		"--quiet", "--config-net", "--ipv4-only", "--splice-only",
 		"--tcp-ports", "none", "--udp-ports", "none", "--tcp-ns", "18443", "--udp-ns", "none",
-		"--", "/bin/sh", "-c", `exec "$@"`, "bifroest-browser", "node", "browser.ts", "unchanged-argument",
+		"--", "/bin/sh", "-c", `exec "$@"`, "bifroest-browser", "bun", "browser.ts", "unchanged-argument",
 	}
 	if !slices.Equal(args, want) {
 		t.Fatalf("isolation must relay only the fixture port and retain the command: %q", args)

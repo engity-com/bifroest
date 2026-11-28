@@ -105,23 +105,23 @@ func TestRunnerRejectsInvalidArgumentsAndImplicitRuntime(t *testing.T) {
 	}
 }
 
-func TestBrowserNodeUsesTaskPathWithoutGlobalMiseSelections(t *testing.T) {
+func TestBrowserBunUsesTaskPathWithoutGlobalMiseSelections(t *testing.T) {
 	directory := t.TempDir()
-	name := "node"
+	name := "bun"
 	if runtime.GOOS == "windows" {
 		name += ".exe"
 	}
 	filename := filepath.Join(directory, name)
 	require.NoError(t, os.WriteFile(filename, []byte("not executed"), 0o700))
 	t.Setenv("PATH", directory)
-	t.Setenv("BIFROEST_TEST_NODE", "")
-	node, err := browserNodeTool()
-	require.NoError(t, err, "task-scoped Node must not depend on mise which")
-	require.Equal(t, filename, node)
-	t.Setenv("BIFROEST_TEST_NODE", "explicit-owned-node")
-	node, err = browserNodeTool()
+	t.Setenv("BIFROEST_TEST_BUN", "")
+	bun, err := browserBunTool()
+	require.NoError(t, err, "task-scoped Bun must not depend on mise which")
+	require.Equal(t, filename, bun)
+	t.Setenv("BIFROEST_TEST_BUN", "explicit-owned-bun")
+	bun, err = browserBunTool()
 	require.NoError(t, err)
-	require.Equal(t, "explicit-owned-node", node, "retain the caller's explicit runtime")
+	require.Equal(t, "explicit-owned-bun", bun, "retain the caller's explicit runtime")
 }
 
 // A real child process tests exit handling and streaming without requiring a
@@ -135,7 +135,7 @@ func TestRunnerProcessHelper(t *testing.T) {
 		time.Sleep(time.Minute)
 		os.Exit(0)
 	}
-	if os.Getenv("BIFROEST_TEST_BROWSER_UI") != "1" || os.Getenv("BIFROEST_TEST_NODE") != "owned-node" {
+	if os.Getenv("BIFROEST_TEST_BROWSER_UI") != "1" || os.Getenv("BIFROEST_TEST_BUN") != "owned-bun" {
 		os.Exit(99)
 	}
 	suite, err := selectSuite("docker-browser")
@@ -171,7 +171,7 @@ func TestRunnerStreamsAndRetainsSeparateLogsWithoutHidingFailures(t *testing.T) 
 					return exec.CommandContext(ctx, executable, "-test.run=^TestRunnerProcessHelper$")
 				}
 				var stdout, stderr bytes.Buffer
-				err := runSuite(t.Context(), suite, runtime, "owned-node", root, "owned-go", &stdout, &stderr, factory)
+				err := runSuite(t.Context(), suite, runtime, "owned-bun", root, "owned-go", &stdout, &stderr, factory)
 				switch mode {
 				case "success":
 					require.NoError(t, err)
@@ -208,6 +208,6 @@ func TestRunnerCancellationIsFailure(t *testing.T) {
 	factory := func(ctx context.Context, _ string, _ ...string) *exec.Cmd {
 		return exec.CommandContext(ctx, executable, "-test.run=^TestRunnerProcessHelper$")
 	}
-	err = runSuite(ctx, suite, "docker", "owned-node", t.TempDir(), "owned-go", &bytes.Buffer{}, &bytes.Buffer{}, factory)
+	err = runSuite(ctx, suite, "docker", "owned-bun", t.TempDir(), "owned-go", &bytes.Buffer{}, &bytes.Buffer{}, factory)
 	require.ErrorIs(t, err, context.DeadlineExceeded)
 }

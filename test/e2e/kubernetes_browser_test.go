@@ -11,13 +11,13 @@ import (
 // This starts the existing owned kind/Podman-or-Docker fixture; it never adopts
 // the user's kubeconfig context or creates resources in an unrelated cluster.
 func TestOpenSSHKubernetesBrowserSharedWorkload(t *testing.T) {
-	node := requireSharedWorkloadBrowser(t)
+	bun := requireSharedWorkloadBrowser(t)
 	k, err := newKubernetesExecutionFixture(t, true, true)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Logf("runtime=%s owned-cluster=%s namespace=%s", k.runtimeCLI, k.clusterName, k.namespace)
-	exerciseSharedBrowserWorkload(t, k.fixture, node, "kubernetes", func(t *testing.T) (string, string) {
+	exerciseSharedBrowserWorkload(t, k.fixture, bun, "kubernetes", func(t *testing.T) (string, string) {
 		if err := k.waitForEnvironmentPod(); err != nil {
 			t.Fatal(err)
 		}

@@ -608,14 +608,14 @@ func testBrowserLoginUi(t *testing.T, requestUser bool, mode string, configure .
 	})
 	_, port, err := net.SplitHostPort(listener.Addr().String())
 	require.NoError(t, err)
-	node := os.Getenv("BIFROEST_TEST_NODE")
-	if node == "" {
-		node, err = exec.LookPath("node")
+	bun := os.Getenv("BIFROEST_TEST_BUN")
+	if bun == "" {
+		bun, err = exec.LookPath("bun")
 		require.NoError(t, err)
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 75*time.Second)
 	defer cancel()
-	command := exec.CommandContext(ctx, node, filepath.Join(root, "web", "test", "ui.ts"), "https://app.example.org:"+port, mode, keyFixture)
+	command := exec.CommandContext(ctx, bun, filepath.Join(root, "web", "test", "ui.ts"), "https://app.example.org:"+port, mode, keyFixture)
 	command.Dir = filepath.Join(root, "web")
 	output, err := command.CombinedOutput()
 	if err != nil && terminalCounters != nil {

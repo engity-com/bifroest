@@ -24,7 +24,7 @@ func testBrowserManifestBytes(t *testing.T) []byte {
 	require.NoError(t, err)
 	var m browser.Manifest
 	require.NoError(t, json.Unmarshal(raw, &m))
-	m.Bun, m.Node = bifroest.ToolVersion("bun"), bifroest.ToolVersion("node")
+	m.Bun = bifroest.ToolVersion("bun")
 	m.Go = "go" + bifroest.ToolVersion("go")
 	for i := range m.Components {
 		if m.Components[i].Ecosystem == "go-runtime" {
@@ -75,6 +75,11 @@ func TestBrowserBuildRequiresExactOutputsInputsAndRevision(t *testing.T) {
 	t.Setenv("GITHUB_ACTIONS", "true")
 	_, _, err = readBrowserBuild(root, m.Revision)
 	require.ErrorContains(t, err, "clean")
+	_, _, err = readBrowserBuildWithCleanliness(root, m.Revision, false)
+	require.NoError(t, err, "single builds still validate files, but do not assert a clean release checkout")
+	root["go.mod"].Data = []byte("changed input")
+	_, _, err = readBrowserBuildWithCleanliness(root, m.Revision, false)
+	require.Error(t, err, "single builds must not skip input integrity checks")
 }
 
 func TestBrowserManifestIsIncludedInArchivesAndPackagingRejectsTampering(t *testing.T) {

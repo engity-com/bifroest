@@ -16,26 +16,26 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Optional native WebCrypto interoperability, without a Node runtime dependency
-// in Bifröst or in the portable core. Set BIFROEST_TEST_NODE for a required run.
+// Optional native WebCrypto interoperability, without a JavaScript runtime dependency
+// in Bifröst or in the portable core. Set BIFROEST_TEST_BUN for a required run.
 // This is NOT browser/IndexedDB/UI coverage.
 func TestChallengeInteroperatesWithNonExportableWebCryptoSigningKey(t *testing.T) {
-	node := os.Getenv("BIFROEST_TEST_NODE")
-	if node == "" {
+	bun := os.Getenv("BIFROEST_TEST_BUN")
+	if bun == "" {
 		var err error
-		node, err = exec.LookPath("node")
+		bun, err = exec.LookPath("bun")
 		if err != nil {
-			t.Skip("Node/WebCrypto unavailable")
+			t.Skip("Bun/WebCrypto unavailable")
 		}
 		ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 		defer cancel()
-		if exec.CommandContext(ctx, node, "--version").Run() != nil {
-			t.Skip("Node/WebCrypto runtime is not configured")
+		if exec.CommandContext(ctx, bun, "--version").Run() != nil {
+			t.Skip("Bun/WebCrypto runtime is not configured")
 		}
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
-	command := exec.CommandContext(ctx, node, "--input-type=module", "-e", webCryptoProofTestScript)
+	command := exec.CommandContext(ctx, bun, "--input-type=module", "-e", webCryptoProofTestScript)
 	var stderr bytes.Buffer
 	command.Stderr = &stderr
 	stdin, err := command.StdinPipe()

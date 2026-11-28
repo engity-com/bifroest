@@ -61,12 +61,12 @@ func exerciseNativePasswordRemember(t *testing.T, ctx context.Context, h windows
 	require.ErrorIs(t, err, io.EOF)
 	require.NoError(t, copyCommand.Wait())
 	require.NoError(t, secret.Close())
-	node := os.Getenv("BIFROEST_TEST_NODE")
-	if node == "" {
-		node, err = exec.LookPath("node")
+	bun := os.Getenv("BIFROEST_TEST_BUN")
+	if bun == "" {
+		bun, err = exec.LookPath("bun")
 		require.NoError(t, err)
 	}
-	command := exec.CommandContext(ctx, node, filepath.Join(h.root, "web", "test", "windows-remember-ui.ts"), address, fixtureFile, secret.Name())
+	command := exec.CommandContext(ctx, bun, filepath.Join(h.root, "web", "test", "windows-remember-ui.ts"), address, fixtureFile, secret.Name())
 	command.Dir = filepath.Join(h.root, "web")
 	input, err := command.StdinPipe()
 	require.NoError(t, err)

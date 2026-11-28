@@ -63,7 +63,7 @@ BIFROEST_E2E_RUNTIME=podman mise run test:e2e:kubernetes:browser
 ```
 
 Select `docker` instead to use Docker. The tasks invoke the tested Go runner in
-`test/e2erunner`, which resolves the pinned Node executable and enables browser
+`test/e2erunner`, which resolves the pinned Bun executable and enables browser
 execution. It streams `go test -json`, retains separate runtime/suite logs, and
 requires every selected top-level test to pass exactly once. Any skipped test
 (including subtests), failed test/build, missing result, malformed JSON, process
@@ -93,7 +93,7 @@ Windows curl 8.22.0/Schannel fails concurrent WSS duplex even in the independent
 
 Shared Docker/Kubernetes browser tests require `pasta` from the `passt` package with `--splice-only` support (January 2026 or newer). CI installs the package. On Linux, Chromium runs in a private network namespace so Docker's host-interface changes cannot abort unrelated requests with `ERR_NETWORK_CHANGED`. Only the fixture's loopback TCP port is forwarded; real HTTPS, cold WASM loading, WebSockets and authentication remain unchanged, without request replay.
 
-The system `/bin/sh` launcher uses a fixed `exec "$@"` script to start the pinned Node and temporary Go test binaries through Ubuntu's existing AppArmor execution transition. Executable paths and arguments remain positional, without shell evaluation. The profile remains enabled and unchanged.
+The system `/bin/sh` launcher uses a fixed `exec "$@"` script to start the pinned Bun and temporary Go test binaries through Ubuntu's existing AppArmor execution transition. Executable paths and arguments remain positional, without shell evaluation. The profile remains enabled and unchanged.
 
 Check namespace isolation and authenticated TLS forwarding without starting a container runtime:
 

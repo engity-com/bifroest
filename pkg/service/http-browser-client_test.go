@@ -37,9 +37,9 @@ func TestBrowserRememberMeClientAgainstRealHttpsAndWebSocket(t *testing.T) {
 	bundle, err := os.ReadFile(filepath.Join(root, "var", "webui-client-build", "remember.js"))
 	require.NoError(t, err)
 	require.Less(t, len(bundle), 1<<20)
-	node := os.Getenv("BIFROEST_TEST_NODE")
-	if node == "" {
-		node, err = exec.LookPath("node")
+	bun := os.Getenv("BIFROEST_TEST_BUN")
+	if bun == "" {
+		bun, err = exec.LookPath("bun")
 		require.NoError(t, err)
 	}
 	svc, _, _ := webTestFixture(t, func(conf *configuration.Configuration) {
@@ -109,7 +109,7 @@ func TestBrowserRememberMeClientAgainstRealHttpsAndWebSocket(t *testing.T) {
 	require.NoError(t, err)
 	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
 	defer cancel()
-	command := exec.CommandContext(ctx, node, filepath.Join(root, "web", "test", "https-client.ts"), "https://app.example.org:"+port)
+	command := exec.CommandContext(ctx, bun, filepath.Join(root, "web", "test", "https-client.ts"), "https://app.example.org:"+port)
 	command.Dir = filepath.Join(root, "web")
 	output, err := command.CombinedOutput()
 	require.NoError(t, err, "%s", output)

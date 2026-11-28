@@ -31,7 +31,7 @@ dir = "web"
 run = "bun install --frozen-lockfile --ignore-scripts"
 
 [tasks."install:web:browser"]
-tools = { node = "{{ vars.tool_version_node }}", bun = "{{ vars.tool_version_bun }}" }
+tools = { bun = "{{ vars.tool_version_bun }}" }
 dir = "web"
 run = "bun run test:browser:install"
 
@@ -86,7 +86,7 @@ tools = { python = "{{ vars.tool_version_python }}", uv = "{{ vars.tool_version_
 run = "reuse lint --lines"
 
 [tasks."lint:web"]
-tools = { node = "{{ vars.tool_version_node }}", bun = "{{ vars.tool_version_bun }}", biome = "{{ vars.tool_version_biome }}" }
+tools = { bun = "{{ vars.tool_version_bun }}", biome = "{{ vars.tool_version_biome }}" }
 dir = "web"
 run = "bun run check"
 
@@ -97,7 +97,7 @@ run = [
 ]
 
 [tasks."test:go"]
-tools = { go = "{{ vars.tool_version_go }}", gotestsum = "{{ vars.tool_version_gotestsum }}", node = "{{ vars.tool_version_node }}", helm = "{{ vars.tool_version_helm }}" }
+tools = { go = "{{ vars.tool_version_go }}", gotestsum = "{{ vars.tool_version_gotestsum }}", bun = "{{ vars.tool_version_bun }}", helm = "{{ vars.tool_version_helm }}" }
 depends = ["build:var"]
 # GO_TEST_PARALLELISM=1 restores serial compilation/testing on smaller runners.
 run = [
@@ -106,7 +106,7 @@ run = [
 ]
 
 [tasks."test:go:coverage"]
-tools = { go = "{{ vars.tool_version_go }}", gotestsum = "{{ vars.tool_version_gotestsum }}", node = "{{ vars.tool_version_node }}", helm = "{{ vars.tool_version_helm }}" }
+tools = { go = "{{ vars.tool_version_go }}", gotestsum = "{{ vars.tool_version_gotestsum }}", bun = "{{ vars.tool_version_bun }}", helm = "{{ vars.tool_version_helm }}" }
 description = "Collect coverage once on native Linux; other test configurations remain uninstrumented."
 depends = ["build:var"]
 run = [
@@ -115,7 +115,7 @@ run = [
 ]
 
 [tasks."test:go:race"]
-tools = { go = "{{ vars.tool_version_go }}", gotestsum = "{{ vars.tool_version_gotestsum }}", node = "{{ vars.tool_version_node }}", helm = "{{ vars.tool_version_helm }}" }
+tools = { go = "{{ vars.tool_version_go }}", gotestsum = "{{ vars.tool_version_gotestsum }}", bun = "{{ vars.tool_version_bun }}", helm = "{{ vars.tool_version_helm }}" }
 depends = ["build:var"]
 run = 'gotestsum --format standard-verbose --jsonfile var/test-report/race.jsonl --junitfile var/test-report/race.xml -- -p={{env.GO_TEST_PARALLELISM | default(value="2")}} -race ./...'
 
@@ -135,15 +135,15 @@ description = "Check native/OCI parity with a hardened regular Generic Linux ima
 run = "go run ./test/policyci --oci --runtime docker --output var/policy-oci"
 
 [tasks."test:go:browser"]
-tools = { go = "{{ vars.tool_version_go }}", gotestsum = "{{ vars.tool_version_gotestsum }}", node = "{{ vars.tool_version_node }}", bun = "{{ vars.tool_version_bun }}" }
+tools = { go = "{{ vars.tool_version_go }}", gotestsum = "{{ vars.tool_version_gotestsum }}", bun = "{{ vars.tool_version_bun }}" }
 description = "Run built HTTPS browser integration separately from the core package deadline."
 depends = ["build:var"]
 dir = "web"
 env = { BIFROEST_TEST_BROWSER_UI = "1", BIFROEST_TEST_BROWSER_CLIENT = "1" }
-run = "node scripts/browser-go-tests.ts"
+run = "bun scripts/browser-go-tests.ts"
 
 [tasks."test:web"]
-tools = { go = "{{ vars.tool_version_go }}", node = "{{ vars.tool_version_node }}", bun = "{{ vars.tool_version_bun }}" }
+tools = { go = "{{ vars.tool_version_go }}", bun = "{{ vars.tool_version_bun }}" }
 dir = "web"
 run = "bun run test"
 
@@ -158,7 +158,7 @@ depends = ["build:var"]
 run = "go test -v -count=1 -tags=e2e -timeout=30m -run '^TestOpenSSHDockerEnvironment(SessionRecording)?$' ./test/e2e"
 
 [tasks."test:e2e:docker:browser"]
-tools = { go = "{{ vars.tool_version_go }}", docker_cli = "{{ vars.tool_version_docker_cli }}", node = "{{ vars.tool_version_node }}", bun = "{{ vars.tool_version_bun }}" }
+tools = { go = "{{ vars.tool_version_go }}", docker_cli = "{{ vars.tool_version_docker_cli }}", bun = "{{ vars.tool_version_bun }}" }
 description = "Run mandatory Docker browser/OpenSSH tests and verify that none are missing, skipped or failed."
 depends = ["build:var"]
 run = "go run ./test/e2erunner --suite=docker-browser"
@@ -174,7 +174,7 @@ description = "Probe installed curl HTTP and WebSocket binary streaming capabili
 run = "go test -v -count=1 -tags=e2e -timeout=2m ./test/curl"
 
 [tasks."test:e2e:tunnel"]
-tools = { go = "{{ vars.tool_version_go }}", docker_cli = "{{ vars.tool_version_docker_cli }}", node = "{{ vars.tool_version_node }}" }
+tools = { go = "{{ vars.tool_version_go }}", docker_cli = "{{ vars.tool_version_docker_cli }}", bun = "{{ vars.tool_version_bun }}" }
 description = "Test the built SSH-over-HTTPS/WSS server with native OpenSSH, curl and SFTP."
 depends = ["build:web", "build:var"]
 run = "go test -v -count=1 -tags=e2e -timeout=10m -run '^TestOpenSSHTunnel$' ./test/e2e"
@@ -185,7 +185,7 @@ depends = ["build:var"]
 run = "go test -v -count=1 -failfast -tags=e2e -timeout=30m -run '^TestOpenSSHKubernetesEnvironment(SessionRecording)?$' ./test/e2e"
 
 [tasks."test:e2e:kubernetes:browser"]
-tools = { go = "{{ vars.tool_version_go }}", docker_cli = "{{ vars.tool_version_docker_cli }}", kind = "{{ vars.tool_version_kind }}", kubectl = "{{ vars.tool_version_kubectl }}", node = "{{ vars.tool_version_node }}", bun = "{{ vars.tool_version_bun }}" }
+tools = { go = "{{ vars.tool_version_go }}", docker_cli = "{{ vars.tool_version_docker_cli }}", kind = "{{ vars.tool_version_kind }}", kubectl = "{{ vars.tool_version_kubectl }}", bun = "{{ vars.tool_version_bun }}" }
 description = "Run mandatory Kubernetes browser/OpenSSH tests and verify that none are missing, skipped or failed."
 depends = ["build:var"]
 run = "go run ./test/e2erunner --suite=kubernetes-browser"
@@ -215,13 +215,13 @@ run = [
 ]
 
 [tasks."test:e2e:pam"]
-tools = { go = "{{ vars.tool_version_go }}", go_licenses = "{{ vars.tool_version_go_licenses }}", docker_cli = "{{ vars.tool_version_docker_cli }}", node = "{{ vars.tool_version_node }}", bun = "{{ vars.tool_version_bun }}" }
+tools = { go = "{{ vars.tool_version_go }}", go_licenses = "{{ vars.tool_version_go_licenses }}", docker_cli = "{{ vars.tool_version_docker_cli }}", bun = "{{ vars.tool_version_bun }}" }
 depends = ["install:go", "build:web"]
-run = "node test/pam/run.ts"
+run = "bun test/pam/run.ts"
 
 [tasks."test:e2e:nanoserver"]
-tools = { go = "{{ vars.tool_version_go }}", docker_cli = "{{ vars.tool_version_docker_cli }}", node = "{{ vars.tool_version_node }}", bun = "{{ vars.tool_version_bun }}" }
-env.BIFROEST_TEST_NODE = "node"
+tools = { go = "{{ vars.tool_version_go }}", docker_cli = "{{ vars.tool_version_docker_cli }}", bun = "{{ vars.tool_version_bun }}" }
+env.BIFROEST_TEST_BUN = "bun"
 run = "go test -v -count=1 -tags=nanoserver_integration -timeout=20m -run=TestPinnedNanoServerLocalEnvironment ./test/nanoserver"
 
 [tasks."test:e2e:darwin"]
@@ -262,6 +262,19 @@ run = "go run ./cmd/build build --log.colorMode=always"
 tools = { go = "{{ vars.tool_version_go }}", go_licenses = "{{ vars.tool_version_go_licenses }}" }
 run = "go run ./cmd/build build-binary --log.colorMode=always"
 
+[tasks."build:go:binary:single"]
+description = "Build exactly one complete, unsigned binary; GOOS/GOARCH default to the host. No GitHub or release steps."
+# Install host tools, even when the caller requests a cross-compiled binary.
+tools = { go = "{{ vars.tool_version_go }}", go_licenses = { version = "{{ vars.tool_version_go_licenses }}", install_env = { GOOS = "", GOARCH = "", GOARM = "", GOARM64 = "", GOAMD64 = "", GO386 = "", GORISCV64 = "", CGO_ENABLED = "0", GOENV = "off", GOWORK = "off", GOTOOLCHAIN = "local" } }, bun = "{{ vars.tool_version_bun }}" }
+raw_args = true
+run = "bun web/scripts/build-single.ts"
+
+[tasks."test:build:single"]
+description = "Build native/cross binaries from an archive with vendored dependencies and no MISE tool installation (Linux)."
+tools = { go = "{{ vars.tool_version_go }}", go_licenses = { version = "{{ vars.tool_version_go_licenses }}", install_env = { GOOS = "", GOARCH = "", GOARM = "", GOARM64 = "", GOAMD64 = "", GO386 = "", GORISCV64 = "", CGO_ENABLED = "0", GOENV = "off", GOWORK = "off", GOTOOLCHAIN = "local" } }, bun = "{{ vars.tool_version_bun }}" }
+env = { CGO_ENABLED = "0", BIFROEST_TEST_SINGLE_BUILD = "1" }
+run = "go test -count=1 -timeout=15m -run '^TestSingleBinaryIntegration$' ./cmd/build"
+
 [tasks."build:go:package"]
 tools = { go = "{{ vars.tool_version_go }}", syft = "{{ vars.tool_version_syft }}" }
 run = "go run ./cmd/build package-binaries --log.colorMode=always"
@@ -281,7 +294,7 @@ raw_args = true
 run = "go run ./cmd/build release-description update"
 
 [tasks."build:web"]
-tools = { go = "{{ vars.tool_version_go }}", go_licenses = "{{ vars.tool_version_go_licenses }}", node = "{{ vars.tool_version_node }}", bun = "{{ vars.tool_version_bun }}" }
+tools = { go = "{{ vars.tool_version_go }}", go_licenses = "{{ vars.tool_version_go_licenses }}", bun = "{{ vars.tool_version_bun }}" }
 dir = "web"
 run = "bun run build"
 sources = [
@@ -332,9 +345,9 @@ run = "go run ./cmd/build evaluate-environment --log.colorMode=always"
 
 [tasks."ci:group-binary-matrices"]
 hide = true
-tools = { node = "{{ vars.tool_version_node }}" }
+tools = { bun = "{{ vars.tool_version_bun }}" }
 dir = ".github"
-run = "node scripts/group-binary-matrices.ts"
+run = "bun scripts/group-binary-matrices.ts"
 
 [tasks."ci:write-build-epoch"]
 tools = { go = "{{ vars.tool_version_go }}" }
@@ -382,16 +395,16 @@ run = "gotestsum tool slowest"
 
 [tasks."test:go:native"]
 description = "Run the full core suite with the pinned WebCrypto runtime."
-tools = { go = "{{ vars.tool_version_go }}", gotestsum = "{{ vars.tool_version_gotestsum }}", node = "{{ vars.tool_version_node }}", helm = "{{ vars.tool_version_helm }}" }
+tools = { go = "{{ vars.tool_version_go }}", gotestsum = "{{ vars.tool_version_gotestsum }}", bun = "{{ vars.tool_version_bun }}", helm = "{{ vars.tool_version_helm }}" }
 dir = "web"
-run = "node scripts/native-go-tests.ts"
+run = "bun scripts/native-go-tests.ts"
 
 [tasks."test:go:windows-local"]
 tools = { go = "{{ vars.tool_version_go }}" }
 run = 'go test ./pkg/configuration ./pkg/authorization ./pkg/windowslocal ./pkg/environment ./pkg/service -run "^(TestWindowsLocal.*|TestLocalWindowsAuthorizationAccountReplacement|TestLocalSAMIntegration|TestSIDMatching|TestMissingIdentity|TestNames|TestFieldsWithoutConfiguration|TestInvalidCredentials|TestAccountUnavailable|TestS4ULogonBuffer)$"'
 
 [tasks."test:web:release"]
-tools = { go = "{{ vars.tool_version_go }}", go_licenses = "{{ vars.tool_version_go_licenses }}", node = "{{ vars.tool_version_node }}", bun = "{{ vars.tool_version_bun }}" }
+tools = { go = "{{ vars.tool_version_go }}", go_licenses = "{{ vars.tool_version_go_licenses }}", bun = "{{ vars.tool_version_bun }}" }
 dir = "web"
 run = "bun run test:release"
 

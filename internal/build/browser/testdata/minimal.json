@@ -1,10 +1,9 @@
 {
-  "schema": "bifroest-browser-build-v1",
+  "schema": "bifroest-browser-build-v2",
   "scope": "built-assets-and-conservative-components-not-source-attestation",
   "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   "dirty": false,
   "bun": "1.4.4",
-  "node": "26.9.0",
   "go": "go1.27.4",
   "assets": [
     {
