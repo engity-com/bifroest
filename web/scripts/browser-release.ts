@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { lstatSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { lstatSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
@@ -43,7 +43,6 @@ export interface BrowserInputs {
     readonly revision: string;
     readonly dirty: boolean;
     readonly bun: string;
-    readonly node: string;
     readonly inputs: readonly {
         readonly name: string;
         readonly bytes: number;
@@ -93,6 +92,7 @@ export function writeBrowserRelease(
     output: URL,
     root = fileURLToPath(new URL('../../', import.meta.url)),
     snapshot?: BrowserInputs,
+    sourceRevision?: string,
 ): void {
     const target = fileURLToPath(output);
     const assets = files(target)
@@ -251,12 +251,12 @@ export function writeBrowserRelease(
             'en-US',
         ),
     );
-    const source = captureBrowserInputs(root);
+    const source = captureBrowserInputs(root, sourceRevision);
     if (snapshot !== undefined && JSON.stringify(source) !== JSON.stringify(snapshot)) {
         throw new Error('Browser inputs changed during frontend compilation');
     }
     const manifest = {
-        schema: 'bifroest-browser-build-v1',
+        schema: 'bifroest-browser-build-v2',
         scope: 'built-assets-and-conservative-components-not-source-attestation',
         ...source,
         go: key.toolchain,
@@ -273,12 +273,20 @@ export function writeBrowserRelease(
 
 export function captureBrowserInputs(
     root = fileURLToPath(new URL('../../', import.meta.url)),
+    sourceRevision?: string,
 ): BrowserInputs {
+    if (sourceRevision !== undefined && !/^[0-9a-f]{40}$/u.test(sourceRevision)) {
+        throw new Error('Single build source revision must be 40 lowercase hex digits');
+    }
+    // Go reports canonical source paths even when the checkout was entered via
+    // a directory symlink (e.g. mounted development drives).
+    root = realpathSync(root);
     const inputNames = [
         '.gitattributes',
         'go.mod',
         'go.sum',
         'cmd/build/browser-licenses.go',
+        'cmd/build/build-binary-single.go',
         'cmd/build/main.go',
         'cmd/build/build-third-party-notices.go',
         'cmd/build/build-tool.go',
@@ -317,18 +325,23 @@ export function captureBrowserInputs(
         },
     );
     for (const name of projectFiles.split('\n').filter(Boolean)) {
-        const path = relative(root, name).replaceAll('\\', '/');
+        const path = relative(root, realpathSync(name)).replaceAll('\\', '/');
         if (path.startsWith('../') || path.startsWith('/')) {
             throw new Error('Browser project source escapes repository');
         }
         inputNames.push(path);
     }
     const inputs = [...new Set(inputNames)].sort().map((name) => fingerprint(root, name));
-    const revision = execFileSync('git', ['rev-parse', 'HEAD'], {
-        cwd: root,
-        encoding: 'utf8',
-    }).trim();
+    const revision =
+        sourceRevision ??
+        execFileSync('git', ['rev-parse', 'HEAD'], {
+            cwd: root,
+            encoding: 'utf8',
+        }).trim();
+    // A packager-supplied revision is metadata, not evidence of a clean Git
+    // checkout. Keep release CI's existing clean-input requirement intact.
     const dirty =
+        sourceRevision !== undefined ||
         execFileSync(
             'git',
             [
@@ -343,16 +356,15 @@ export function captureBrowserInputs(
     const bun = execFileSync('bun', ['--version'], { cwd: root, encoding: 'utf8' }).trim();
     if (
         bun !== toolVersion('bun', root) ||
-        process.versions.node !== toolVersion('node', root) ||
+        process.versions.bun !== bun ||
         !/^[0-9a-f]{40}$/u.test(revision)
     ) {
-        throw new Error('Browser release needs the pinned Bun/Node and source revision');
+        throw new Error('Browser release needs the pinned Bun runtime and source revision');
     }
     return Object.freeze({
         revision,
         dirty,
         bun,
-        node: process.versions.node,
         inputs: Object.freeze(inputs.map((input) => Object.freeze(input))),
     });
 }

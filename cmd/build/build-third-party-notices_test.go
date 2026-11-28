@@ -159,6 +159,49 @@ func TestReconcileThirdPartyComponentsRejectsVersionMismatch(t *testing.T) {
 	require.ErrorContains(t, err, "reports version")
 }
 
+func TestVendoredLicenseVersionsComeFromTheMatchingGoModule(t *testing.T) {
+	modules := []*thirdPartyModule{
+		{matches: []string{"example.com/library"}, component: "example.com/library", version: "v1.2.3"},
+	}
+	records := []thirdPartyLicenseRecord{
+		{Library: "example.com/library/subpackage", Version: "Unknown", License: "MIT", Text: "license\n"},
+	}
+	resolved, err := resolveVendoredLicenseVersions(records, modules)
+	require.NoError(t, err)
+	require.Equal(t, "v1.2.3", resolved[0].Version)
+	require.Equal(t, "Unknown", records[0].Version, "do not mutate the tool's original report")
+	records[0].Library = "example.com/unlisted"
+	_, err = resolveVendoredLicenseVersions(records, modules)
+	require.ErrorContains(t, err, "no version in the Go module inventory")
+	modules[0].version = ""
+	records[0].Library = "example.com/library"
+	_, err = resolveVendoredLicenseVersions(records, modules)
+	require.ErrorContains(t, err, "no version in the Go module inventory")
+}
+
+func TestVendoredLicenseVersionResolutionDoesNotHideConflictsOrMissingLicenses(t *testing.T) {
+	policy, err := readThirdPartyLicensePolicy(thirdPartyLicensePolicyRaw)
+	require.NoError(t, err)
+	for _, tt := range []struct {
+		version, license, expected string
+	}{
+		{"v9.9.9", "MIT", "reports version"},
+		{"", "MIT", "reports version"},
+		{"Unknown", "", "incomplete"},
+		{"Unknown", "GPL-3.0-only", "requires manual review"},
+	} {
+		modules := []*thirdPartyModule{
+			{matches: []string{"example.com/library"}, component: "example.com/library", version: "v1.2.3"},
+		}
+		records, err := resolveVendoredLicenseVersions([]thirdPartyLicenseRecord{{
+			Library: "example.com/library", Version: tt.version, License: tt.license, Text: "license\n",
+		}}, modules)
+		require.NoError(t, err)
+		_, err = reconcileThirdPartyComponents(modules, records, t.TempDir(), policy)
+		require.ErrorContains(t, err, tt.expected)
+	}
+}
+
 func TestReconcileThirdPartyComponentsEnforcesLicenseDecision(t *testing.T) {
 	policy := thirdPartyLicensePolicy{
 		AllowedLicenses:             []string{"MIT"},

@@ -39,7 +39,11 @@ func main() {
 		cancelFunc()
 	}()
 
-	if len(gos.Args) > 1 && gos.Args[1] == "browser-licenses" {
+	if len(gos.Args) > 1 && gos.Args[1] == "build-binary-single" {
+		// Deliberately never register the GitHub/release command tree.
+		app.Terminate(gos.Exit)
+		initSingleBinary(ctx, app, b.build)
+	} else if len(gos.Args) > 1 && gos.Args[1] == "browser-licenses" {
 		// Local license collection must not require GitHub API credentials.
 		initBrowserLicenses(ctx, app)
 	} else if len(gos.Args) > 1 && gos.Args[1] == "release-description" {

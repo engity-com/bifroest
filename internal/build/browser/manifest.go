@@ -52,7 +52,6 @@ type Manifest struct {
 	Revision             string      `json:"revision"`
 	Dirty                bool        `json:"dirty"`
 	Bun                  string      `json:"bun"`
-	Node                 string      `json:"node"`
 	Go                   string      `json:"go"`
 	Assets               []File      `json:"assets"`
 	Inputs               []File      `json:"inputs"`
@@ -123,7 +122,7 @@ func Read(root fs.FS, name string) (*Manifest, []byte, error) {
 }
 
 func (m *Manifest) Validate() error {
-	if m == nil || m.Schema != "bifroest-browser-build-v1" || m.Scope != Scope || !revisionPattern.MatchString(m.Revision) || m.Bun != bifroest.ToolVersion("bun") || m.Node != bifroest.ToolVersion("node") || m.Go != "go"+bifroest.ToolVersion("go") {
+	if m == nil || m.Schema != "bifroest-browser-build-v2" || m.Scope != Scope || !revisionPattern.MatchString(m.Revision) || m.Bun != bifroest.ToolVersion("bun") || m.Go != "go"+bifroest.ToolVersion("go") {
 		return fmt.Errorf("unsupported browser manifest or toolchain")
 	}
 	for _, group := range []struct {

@@ -13,7 +13,8 @@ func TestToolVersionsUseTheEmbeddedCanonicalCatalog(t *testing.T) {
 	require.NoError(t, err)
 	var catalog map[string]string
 	require.NoError(t, yaml.Unmarshal(raw, &catalog))
-	for _, name := range []string{"node", "bun", "go", "go_licenses", "syft"} {
+	require.NotContains(t, catalog, "tool_version_node")
+	for _, name := range []string{"bun", "go", "go_licenses", "syft"} {
 		require.Equal(t, catalog["tool_version_"+name], ToolVersion(name))
 	}
 	require.Panics(t, func() { ToolVersion("missing") })

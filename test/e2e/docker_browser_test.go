@@ -9,13 +9,13 @@ import (
 )
 
 func TestOpenSSHDockerBrowserSharedWorkload(t *testing.T) {
-	node := requireSharedWorkloadBrowser(t)
+	bun := requireSharedWorkloadBrowser(t)
 	f, err := newDockerEnvironmentExecutionFixture(t, true, true)
 	if err != nil {
 		t.Fatal(err)
 	} // An explicitly requested browser proof cannot pass by skipping a missing runtime.
 	t.Logf("runtime=%s host=%s network=%s", f.runtimeCLI, f.runtimeHost, f.networkID)
-	exerciseSharedBrowserWorkload(t, f, node, "docker", func(t *testing.T) (string, string) {
+	exerciseSharedBrowserWorkload(t, f, bun, "docker", func(t *testing.T) (string, string) {
 		if err := f.waitForEnvironmentContainer(); err != nil {
 			t.Fatal(err)
 		}

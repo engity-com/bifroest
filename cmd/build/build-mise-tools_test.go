@@ -129,8 +129,11 @@ func TestMiseNativeTaskParsingDoesNotInstallAnyTool(t *testing.T) {
 			require.NotContains(t, string(tools), "{{", "MISE itself must resolve all catalog references")
 		}
 		require.Equal(t, bifroest.ToolVersion("go"), parsed["ci:go:env"]["go"])
-		require.Equal(t, bifroest.ToolVersion("node"), parsed["test:go:native"]["node"])
-		require.Equal(t, map[string]any{"node": bifroest.ToolVersion("node")}, parsed["ci:group-binary-matrices"])
+		require.Equal(t, bifroest.ToolVersion("bun"), parsed["test:go:native"]["bun"])
+		require.Equal(t, map[string]any{"bun": bifroest.ToolVersion("bun")}, parsed["ci:group-binary-matrices"])
+		for name, tools := range parsed {
+			require.NotContains(t, tools, "node", name+" must not require Node")
+		}
 	}
 	_, err = gos.Stat(filepath.Join(data, "installs"))
 	require.ErrorIs(t, err, gos.ErrNotExist)
@@ -162,11 +165,20 @@ func TestMiseGoBackedInstallerUsesCatalogCompilerFromEmptyData(t *testing.T) {
 		raw, err := gos.ReadFile(filepath.Join("..", "..", name))
 		require.NoError(t, err)
 		if name == "mise.toml" {
-			raw = append(raw, []byte(`
-[tasks.installer-probe]
-tools = { go = "{{ vars.tool_version_go }}", go_licenses = "{{ vars.tool_version_go_licenses }}" }
-run = "go-licenses --help"
-`)...)
+			var configuration struct {
+				Tasks map[string]struct {
+					Tools map[string]any `toml:"tools"`
+				} `toml:"tasks"`
+			}
+			_, err := toml.Decode(string(raw), &configuration)
+			require.NoError(t, err)
+			single := configuration.Tasks["build:go:binary:single"].Tools
+			probe, err := toml.Marshal(map[string]any{"tasks": map[string]any{"installer-probe": map[string]any{
+				"tools": map[string]any{"go": single["go"], "go_licenses": single["go_licenses"]},
+				"run":   "go-licenses --help",
+			}}})
+			require.NoError(t, err)
+			raw = append(append(raw, '\n'), probe...)
 		}
 		require.NoError(t, gos.WriteFile(filepath.Join(root, name), raw, 0o600))
 	}
@@ -200,6 +212,9 @@ run = "go-licenses --help"
 		"MISE_STATE_DIR="+filepath.Join(root, "state"),
 		"MISE_CEILING_PATHS="+filepath.Dir(root),
 		"MISE_TRUSTED_CONFIG_PATHS="+root,
+		"GOOS=windows",
+		"GOARCH=arm64",
+		"CGO_ENABLED=1",
 	)
 	output, err := command.CombinedOutput()
 	require.NoError(t, err, string(output))
@@ -226,4 +241,11 @@ run = "go-licenses --help"
 	require.Equal(t, "github.com/google/go-licenses/v2", info.Main.Path)
 	require.Equal(t, "v"+strings.TrimPrefix(catalog.versions["go_licenses"].Value, "v"), info.Main.Version)
 	require.Equal(t, "go"+catalog.versions["go"].Value, info.GoVersion, "the installer must use the catalog compiler, not system Go")
+	settings := map[string]string{}
+	for _, setting := range info.Settings {
+		settings[setting.Key] = setting.Value
+	}
+	require.Equal(t, runtime.GOOS, settings["GOOS"], "the installed tool must run on the host, not the requested binary target")
+	require.Equal(t, runtime.GOARCH, settings["GOARCH"])
+	require.Equal(t, "0", settings["CGO_ENABLED"])
 }

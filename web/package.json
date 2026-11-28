@@ -5,19 +5,19 @@
   "type": "module",
   "packageManager": "bun@1.4.5",
   "engines": {
-    "node": ">=24.14.0"
+    "bun": ">=1.4.4"
   },
   "scripts": {
     "build": "bun run build:core && bun run build:app",
-    "build:core": "vite build",
-    "build:app": "vite build --config vite.app.config.ts",
+    "build:core": "bun --bun ./node_modules/vite/bin/vite.js build",
+    "build:app": "bun --bun ./node_modules/vite/bin/vite.js build --config vite.app.config.ts",
     "format": "biome format --write .",
     "lint": "biome lint .",
-    "check": "biome check --error-on-warnings . && tsc --noEmit",
-    "test": "node --test test/tool-versions.native.test.ts test/browser-go-shards.native.test.ts test/component-boundaries.native.test.ts test/frontend-notices.native.test.ts test/public-navigation.native.test.ts test/public-wasm-diagnostics.native.test.ts test/response-capture.native.test.ts test/terminal-rendering.native.test.ts test/terminal-results.native.test.ts && bun run test:workspace && vitest run && node test/restart.ts",
-    "test:workspace": "vitest run --config vitest.workspace.config.ts",
-    "test:release": "node --test test/browser-release.native.test.ts",
-    "test:browser:install": "playwright install chromium --only-shell"
+    "check": "biome check --error-on-warnings . && bun ./node_modules/typescript/bin/tsc --noEmit",
+    "test": "bun test --timeout 120000 ./test/tool-versions.native.test.ts ./test/browser-go-shards.native.test.ts ./test/component-boundaries.native.test.ts ./test/frontend-notices.native.test.ts ./test/public-navigation.native.test.ts ./test/public-wasm-diagnostics.native.test.ts ./test/response-capture.native.test.ts ./test/terminal-rendering.native.test.ts ./test/terminal-results.native.test.ts && bun run test:workspace && bun --bun ./node_modules/vitest/vitest.mjs run && bun test/restart.ts",
+    "test:workspace": "bun --bun ./node_modules/vitest/vitest.mjs run --config vitest.workspace.config.ts",
+    "test:release": "bun test --timeout 120000 ./test/browser-release.native.test.ts ./test/build-single.native.test.ts",
+    "test:browser:install": "bun --bun ./node_modules/playwright/cli.js install chromium --only-shell"
   },
   "dependencies": {
     "@emotion/cache": "11.14.0",
@@ -34,7 +34,7 @@
     "react-router": "8.5.1"
   },
   "devDependencies": {
-    "@types/node": "24.19.2",
+    "@types/bun": "1.4.4",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@vitest/browser-playwright": "5.0.5",

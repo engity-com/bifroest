@@ -4,7 +4,7 @@ import {
     spawnSync,
 } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { requirePinnedNode } from './tool-versions.ts';
+import { requirePinnedBun } from './tool-versions.ts';
 
 // Successful Phase 1 run 45472956311, Browser assets and inventory job
 // 138726110604, mise test:go:browser (Linux, CGO_ENABLED=0). These are measured
@@ -86,7 +86,7 @@ export function parseBrowserShard(args: readonly string[]): BrowserShard {
     const index = Number(match?.[1]);
     const total = Number(match?.[2]);
     if (!Number.isSafeInteger(index) || !Number.isSafeInteger(total) || index > total) {
-        throw new Error('Usage: node scripts/browser-go-tests.ts [--shard INDEX/TOTAL]');
+        throw new Error('Usage: bun scripts/browser-go-tests.ts [--shard INDEX/TOTAL]');
     }
     return { index, total };
 }
@@ -190,7 +190,7 @@ export function runBrowserGoTests(
     }: { run?: CommandRunner; env?: NodeJS.ProcessEnv; log?: (message: string) => void } = {},
 ): number {
     const shard = parseBrowserShard(args);
-    requirePinnedNode();
+    requirePinnedBun();
     const parallelism = env.GO_TEST_PARALLELISM ?? '2';
     if (!/^[1-9][0-9]*$/u.test(parallelism) || !Number.isSafeInteger(Number(parallelism))) {
         throw new Error('GO_TEST_PARALLELISM must be a positive safe integer');
@@ -201,7 +201,7 @@ export function runBrowserGoTests(
             ...env,
             BIFROEST_TEST_BROWSER_UI: '1',
             BIFROEST_TEST_BROWSER_CLIENT: '1',
-            BIFROEST_TEST_NODE: process.execPath,
+            BIFROEST_TEST_BUN: process.execPath,
         },
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'inherit'],

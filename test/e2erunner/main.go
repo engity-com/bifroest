@@ -87,25 +87,25 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
-	node, err := browserNodeTool()
+	bun, err := browserBunTool()
 	if err != nil {
-		return fmt.Errorf("resolve pinned browser Node runtime: %w", err)
+		return fmt.Errorf("resolve pinned browser Bun runtime: %w", err)
 	}
-	return runSuite(ctx, suite, runtime, node, root, goTool, stdout, stderr, exec.CommandContext)
+	return runSuite(ctx, suite, runtime, bun, root, goTool, stdout, stderr, exec.CommandContext)
 }
 
-func browserNodeTool() (string, error) {
-	if node := os.Getenv("BIFROEST_TEST_NODE"); node != "" {
-		return node, nil
+func browserBunTool() (string, error) {
+	if bun := os.Getenv("BIFROEST_TEST_BUN"); bun != "" {
+		return bun, nil
 	}
 	// The invoking MISE task puts its pinned runtime on PATH. A separate
 	// `mise which` cannot see task-local tools as global selections.
-	return exec.LookPath("node")
+	return exec.LookPath("bun")
 }
 
 type commandFactory func(context.Context, string, ...string) *exec.Cmd
 
-func runSuite(ctx context.Context, suite browserSuite, runtime, node, root, goTool string, stdout, stderr io.Writer, command commandFactory) error {
+func runSuite(ctx context.Context, suite browserSuite, runtime, bun, root, goTool string, stdout, stderr io.Writer, command commandFactory) error {
 	logDir := filepath.Join(root, "var", "e2e", runtime)
 	if err := os.MkdirAll(logDir, 0755); err != nil {
 		return err
@@ -117,7 +117,7 @@ func runSuite(ctx context.Context, suite browserSuite, runtime, node, root, goTo
 	}
 	child := command(ctx, goTool, suite.arguments()...)
 	child.Dir = root
-	child.Env = append(os.Environ(), "BIFROEST_E2E_RUNTIME="+runtime, "BIFROEST_TEST_BROWSER_UI=1", "BIFROEST_TEST_NODE="+node)
+	child.Env = append(os.Environ(), "BIFROEST_E2E_RUNTIME="+runtime, "BIFROEST_TEST_BROWSER_UI=1", "BIFROEST_TEST_BUN="+bun)
 	child.Stdout, child.Stderr = io.MultiWriter(stdout, log), stderr
 	runErr := child.Run()
 	closeErr := log.Close()

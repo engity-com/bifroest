@@ -312,13 +312,13 @@ func exerciseServerCoreBrowserVariant(t *testing.T, parent context.Context, root
 	require.NoError(t, reference.connection.SetDeadline(time.Now().Add(15*time.Second)))
 	require.NoError(t, reference.session.Wait())
 	require.NoError(t, reference.connection.Close(), "the completed reference transport must not retain a quota slot")
-	node := os.Getenv("BIFROEST_TEST_NODE")
-	if node == "" {
+	bun := os.Getenv("BIFROEST_TEST_BUN")
+	if bun == "" {
 		var err error
-		node, err = exec.LookPath("node")
+		bun, err = exec.LookPath("bun")
 		require.NoError(t, err)
 	}
-	command := exec.CommandContext(ctx, node, filepath.Join(root, "web", "test", "windows-native-ui.ts"), address, fixtureFile, keyFile)
+	command := exec.CommandContext(ctx, bun, filepath.Join(root, "web", "test", "windows-native-ui.ts"), address, fixtureFile, keyFile)
 	command.Dir = filepath.Join(root, "web")
 	input, err := command.StdinPipe()
 	require.NoError(t, err)

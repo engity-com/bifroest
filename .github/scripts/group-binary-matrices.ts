@@ -13,7 +13,7 @@ type BinaryTarget = Omit<BinarySourceEntry, 'edition'> & { editions: string[] };
 // Historical release CLIs emit one entry per edition with the same output names.
 const filename = process.argv[2];
 if (!filename) {
-    throw new Error('Usage: node group-binary-matrices.ts OUTPUT');
+    throw new Error('Usage: bun group-binary-matrices.ts OUTPUT');
 }
 const lines = readFileSync(filename, 'utf8').trimEnd().split(/\r?\n/);
 const names = ['binary-host-matrix', 'binary-container-matrix'];

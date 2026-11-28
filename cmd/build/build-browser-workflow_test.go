@@ -106,7 +106,8 @@ func TestBrowserReleaseWorkflowBuildsOnceBeforeAllBinaryJobs(t *testing.T) {
 	require.NoError(t, err)
 	catalog, err := parseDependencyToolCatalog(tools)
 	require.NoError(t, err)
-	require.Regexp(t, `^[0-9]+\.[0-9]+\.[0-9]+$`, catalog.versions["node"].Value)
+	require.Regexp(t, `^[0-9]+\.[0-9]+\.[0-9]+$`, catalog.versions["bun"].Value)
+	require.NotContains(t, catalog.versions, "node", "Bun is the only JavaScript runtime")
 	attributes, err := gos.ReadFile("../../.gitattributes")
 	require.NoError(t, err)
 	for _, rule := range []string{"/.gitattributes text eol=lf", "/go.mod   text eol=lf", "/go.sum   text eol=lf", "/mise.toml text eol=lf", "/web/**   text=auto eol=lf"} {
@@ -158,7 +159,7 @@ func TestBrowserIntegrationHasSeparateBudgetWithoutExtendingCoreTests(t *testing
 	_, rest, found := strings.Cut(string(raw), `[tasks."test:go:browser"]`)
 	require.True(t, found)
 	body, _, _ := strings.Cut(rest, "\n[tasks.")
-	for _, value := range []string{`BIFROEST_TEST_BROWSER_UI = "1"`, `BIFROEST_TEST_BROWSER_CLIENT = "1"`, `dir = "web"`, "node scripts/browser-go-tests.ts"} {
+	for _, value := range []string{`BIFROEST_TEST_BROWSER_UI = "1"`, `BIFROEST_TEST_BROWSER_CLIENT = "1"`, `dir = "web"`, "bun scripts/browser-go-tests.ts"} {
 		require.Contains(t, body, value)
 	}
 	require.NotContains(t, body, "-cover", "unused browser coverage must not trigger another instrumented build")

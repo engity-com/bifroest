@@ -1,14 +1,39 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { stripTypeScriptTypes } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { toolVersion } from '../scripts/tool-versions.ts';
 import { required } from './required.ts';
 
 const source = fileURLToPath(new URL('../src/', import.meta.url));
+
+test('project tooling declares Bun without a Node runtime dependency', () => {
+    const root = fileURLToPath(new URL('../../', import.meta.url));
+    const catalog = readFileSync(join(root, 'mise.tools.yaml'), 'utf8');
+    const tasks = readFileSync(join(root, 'mise.toml'), 'utf8');
+    const manifest = JSON.parse(readFileSync(join(root, 'web/package.json'), 'utf8')) as {
+        packageManager: string;
+        engines: Record<string, string>;
+        devDependencies: Record<string, string>;
+        scripts: Record<string, string>;
+    };
+    assert(!catalog.includes('tool_version_node'));
+    assert(!tasks.includes('tool_version_node'));
+    assert(!tasks.includes('BIFROEST_TEST_NODE'));
+    assert.equal(manifest.packageManager, `bun@${toolVersion('bun', root)}`);
+    assert.equal(manifest.engines.bun, '>=1.4.4');
+    assert.equal(manifest.engines.node, undefined);
+    assert.equal(manifest.devDependencies['@types/node'], undefined);
+    for (const [name, command] of Object.entries(manifest.scripts)) {
+        assert(!/(?:^|\s)node(?:\s|$)/u.test(command), name);
+    }
+    for (const name of ['build:core', 'build:app', 'test:workspace', 'test:browser:install']) {
+        assert(manifest.scripts[name]?.startsWith('bun '), name);
+    }
+});
 
 test('application, scripts and tests share the same strict TypeScript project', () => {
     const config = JSON.parse(
@@ -86,7 +111,7 @@ test('browser fixture globals resolve when an editor checks a single entry point
     }
 });
 
-test('project-owned Node scripts use TypeScript rather than mjs', () => {
+test('project-owned Bun scripts use TypeScript rather than mjs', () => {
     const root = fileURLToPath(new URL('../../', import.meta.url));
     const paths = execFileSync(
         'git',
@@ -109,7 +134,7 @@ function files(directory: string): string[] {
     });
 }
 
-test('Node entry points need only native erasable TypeScript, not a runtime loader', () => {
+test('Bun entry points execute native TypeScript without a separate runtime loader', () => {
     const web = fileURLToPath(new URL('../', import.meta.url));
     const scripts = files(join(web, 'scripts'));
     const harness = files(join(web, 'test')).filter(
@@ -123,8 +148,16 @@ test('Node entry points need only native erasable TypeScript, not a runtime load
         join(web, '../test/pam/run.ts'),
     ].filter((path) => path.endsWith('.ts') && !path.endsWith('.d.ts'))) {
         assert.doesNotThrow(
-            () => stripTypeScriptTypes(readFileSync(path, 'utf8'), { mode: 'strip' }),
-            `Node must execute ${relative(web, path)} without TypeScript transforms`,
+            () =>
+                execFileSync(
+                    process.execPath,
+                    [
+                        '--eval',
+                        'new Bun.Transpiler({ loader: "ts", target: "bun" }).transformSync(await Bun.stdin.text())',
+                    ],
+                    { input: readFileSync(path), encoding: 'utf8', timeout: 10_000 },
+                ),
+            `Bun must execute ${relative(web, path)} without a separate TypeScript loader`,
         );
     }
 });

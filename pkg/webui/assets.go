@@ -35,7 +35,7 @@ const maxIndex = 512 << 10
 var ErrAsset = errors.New("public browser asset unavailable or unsafe")
 
 // The tracked README keeps source-only Go/SSH builds possible. Release frontend
-// preparation adds generated resources before Go embeds them; Node is build-only.
+// preparation adds generated resources before Go embeds them; Bun is build-only.
 //
 //go:embed all:assets
 var bundled embed.FS

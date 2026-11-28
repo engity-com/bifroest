@@ -128,9 +128,9 @@ func browserOidcCode(t *testing.T, isSSH bool, mode string, prefixes ...string) 
 		ingress.StartTLS()
 		t.Cleanup(ingress.Close)
 	}
-	node := os.Getenv("BIFROEST_TEST_NODE")
-	if node == "" {
-		node, err = exec.LookPath("node")
+	bun := os.Getenv("BIFROEST_TEST_BUN")
+	if bun == "" {
+		bun, err = exec.LookPath("bun")
 		require.NoError(t, err)
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
@@ -172,7 +172,7 @@ func browserOidcCode(t *testing.T, isSSH bool, mode string, prefixes ...string) 
 			}
 		})
 	}
-	command := exec.CommandContext(ctx, node, arguments...)
+	command := exec.CommandContext(ctx, bun, arguments...)
 	command.Env = append(os.Environ(), "BIFROEST_TEST_HTTP_PREFIX="+prefix)
 	command.Dir = filepath.Join(root, "web")
 	output, err := command.CombinedOutput()

@@ -37,14 +37,14 @@ func requireSharedWorkloadBrowser(t *testing.T) string {
 	if os.Getenv("BIFROEST_TEST_BROWSER_UI") != "1" {
 		t.Skip("set BIFROEST_TEST_BROWSER_UI=1 after frontend build and Chromium installation")
 	}
-	if node := os.Getenv("BIFROEST_TEST_NODE"); node != "" {
-		return node
+	if bun := os.Getenv("BIFROEST_TEST_BUN"); bun != "" {
+		return bun
 	}
-	node, err := exec.LookPath("node")
+	bun, err := exec.LookPath("bun")
 	if err != nil {
 		t.Fatal(err)
 	}
-	return node
+	return bun
 }
 
 type sharedExecutionExpectation struct {
@@ -55,7 +55,7 @@ type sharedExecutionExpectation struct {
 
 // The probe reads the native workload ID and marker independently of both SSH
 // and browser output. Browser actions use only the real HTTPS/key-WASM/xterm UI.
-func exerciseSharedBrowserWorkload(t *testing.T, f *fixture, node, backend string, probe func(*testing.T) (string, string)) {
+func exerciseSharedBrowserWorkload(t *testing.T, f *fixture, bun, backend string, probe func(*testing.T) (string, string)) {
 	t.Helper()
 	first, finishReference := startSharedWorkloadReference(t, f)
 	if first["session"] == "" || first["connection"] == "" || first["account"] == "" {
@@ -67,7 +67,7 @@ func exerciseSharedBrowserWorkload(t *testing.T, f *fixture, node, backend strin
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
 	defer cancel()
-	command, args, err := sharedBrowserCommand(f.browserOrigin, node, filepath.Join(f.repoRoot, "web", "test", "shared-workload-ui.ts"), f.browserOrigin, f.clientKey, backend)
+	command, args, err := sharedBrowserCommand(f.browserOrigin, bun, filepath.Join(f.repoRoot, "web", "test", "shared-workload-ui.ts"), f.browserOrigin, f.clientKey, backend)
 	if err != nil {
 		t.Fatal(err)
 	}

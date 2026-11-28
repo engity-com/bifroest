@@ -40,9 +40,9 @@ export function toolVersion(name: string, root = repository): string {
     return version;
 }
 
-export function requirePinnedNode(root = repository): void {
-    const expected = toolVersion('node', root);
-    if (process.versions.node !== expected) {
-        throw new Error(`Tests/builds require the MISE-pinned Node ${expected} runtime`);
+export function requirePinnedBun(root = repository): void {
+    const expected = toolVersion('bun', root);
+    if (process.versions.bun !== expected) {
+        throw new Error(`Tests/builds require the MISE-pinned Bun ${expected} runtime`);
     }
 }

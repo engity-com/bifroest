@@ -2,6 +2,8 @@ package build
 
 import (
 	"runtime"
+	"runtime/debug"
+	"strings"
 
 	"github.com/engity-com/bifroest/pkg/common"
 	"github.com/engity-com/bifroest/pkg/sys"
@@ -18,8 +20,22 @@ func DefaultWindowsContainerBaseImage() string {
 }
 
 var Goarch = func() sys.Arch {
+	name := runtime.GOARCH
+	if name == "arm" {
+		// runtime.GOARCH uses "arm", while our platform model distinguishes
+		// armv6/armv7. Read the helper's compiled variant, not the target env.
+		variant := "7"
+		if info, ok := debug.ReadBuildInfo(); ok {
+			for _, setting := range info.Settings {
+				if setting.Key == "GOARM" {
+					variant, _, _ = strings.Cut(setting.Value, ",")
+				}
+			}
+		}
+		name = "armv" + variant
+	}
 	var buf sys.Arch
-	common.Must(buf.Set(runtime.GOARCH))
+	common.Must(buf.Set(name))
 	return buf
 }()
 

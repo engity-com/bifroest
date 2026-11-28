@@ -11,6 +11,7 @@ import { xtermDocumentPlugin } from './scripts/xterm-document.ts';
 
 const output = new URL('../pkg/webui/assets/', import.meta.url);
 const marker = readFileSync(new URL('README.txt', output));
+const singleBuildRevision = process.env.BIFROEST_SINGLE_BUILD_REVISION;
 let browserInputs: BrowserInputs | undefined;
 let buildFailed = false;
 const xtermVersion = JSON.parse(
@@ -93,7 +94,7 @@ export default defineConfig({
             name: 'retain-embed-marker',
             buildStart() {
                 if (!process.env.BIFROEST_GO_WASM_EXEC) {
-                    browserInputs = captureBrowserInputs();
+                    browserInputs = captureBrowserInputs(undefined, singleBuildRevision);
                 }
             },
             buildEnd(error) {
@@ -116,7 +117,7 @@ export default defineConfig({
                     if (browserInputs === undefined) {
                         throw new Error('Browser input snapshot unavailable');
                     }
-                    writeBrowserRelease(output, undefined, browserInputs);
+                    writeBrowserRelease(output, undefined, browserInputs, singleBuildRevision);
                 }
             },
         },

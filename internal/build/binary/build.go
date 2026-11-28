@@ -25,6 +25,9 @@ type BuildRequest struct {
 	Vendor   string
 	Revision string
 	Tags     []string
+	// Empty keeps the release build's readonly module mode. Local packagers can
+	// explicitly select vendor without inheriting arbitrary ambient GOFLAGS.
+	ModuleMode string
 
 	TargetFile string
 
@@ -151,10 +154,15 @@ func (this BuildRequest) RunGo(ctx context.Context, stdout, stderr io.Writer, go
 func (this BuildRequest) Environment() sys.EnvVars {
 	result := sys.EnvVars{}
 	result.Add(gos.Environ()...)
-	result.SetCanonical("GOENV", "off", "GOFLAGS", "-mod=readonly", "GOWORK", "off")
+	mode := this.ModuleMode
+	if mode == "" {
+		mode = "readonly"
+	}
+	flags := "-mod=" + mode
+	result.SetCanonical("GOENV", "off", "GOFLAGS", flags, "GOWORK", "off")
 	this.Platform.SetToEnv(this.assumedBuildOs(), this.assumedBuildArch(), result)
 	if len(this.Tags) > 0 {
-		result.SetCanonical("GOFLAGS", "-mod=readonly -tags="+strings.Join(this.Tags, ","))
+		result.SetCanonical("GOFLAGS", flags+" -tags="+strings.Join(this.Tags, ","))
 	}
 	return result
 }

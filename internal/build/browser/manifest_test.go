@@ -19,7 +19,7 @@ func fixture(t *testing.T) (*Manifest, []byte) {
 	require.NoError(t, err)
 	var fixture Manifest
 	require.NoError(t, json.Unmarshal(raw, &fixture))
-	fixture.Bun, fixture.Node = bifroest.ToolVersion("bun"), bifroest.ToolVersion("node")
+	fixture.Bun = bifroest.ToolVersion("bun")
 	fixture.Go = "go" + bifroest.ToolVersion("go")
 	for i := range fixture.Components {
 		if fixture.Components[i].Ecosystem == "go-runtime" {
@@ -64,7 +64,6 @@ func TestBrowserManifestRejectsUnsupportedAndAmbiguousComponents(t *testing.T) {
 		func(m *Manifest) { m.Components = append(m.Components, m.Components[0]) },
 		func(m *Manifest) { m.Components[0].Artifacts = []string{"outside.wasm"} },
 		func(m *Manifest) { m.Scope = "signed provenance" },
-		func(m *Manifest) { m.Node = "99.0.0" },
 		func(m *Manifest) { m.Bun = "99.0.0" },
 		func(m *Manifest) { m.Go = "go99.0.0" },
 		func(m *Manifest) { m.LocalBundlingPatches = nil },
@@ -76,6 +75,17 @@ func TestBrowserManifestRejectsUnsupportedAndAmbiguousComponents(t *testing.T) {
 		_, err = Decode(raw)
 		require.Error(t, err)
 	}
+}
+
+func TestBrowserManifestRejectsLegacyNodeRuntimeMetadata(t *testing.T) {
+	_, raw := fixture(t)
+	legacy := bytes.Replace(raw, []byte(`"bifroest-browser-build-v2"`), []byte(`"bifroest-browser-build-v1"`), 1)
+	_, err := Decode(legacy)
+	require.Error(t, err, "a Node-based build must not claim the Bun-only schema")
+	withNode := bytes.Replace(raw, []byte(`"bun":`), []byte(`"node":"legacy-runtime","bun":`), 1)
+	require.NotEqual(t, raw, withNode)
+	_, err = Decode(withNode)
+	require.Error(t, err, "the Bun-only manifest must not accept a pretend Node runtime")
 }
 
 func TestVendoredSvgKeepsStrictReviewedProvenanceAndExactSourceBinding(t *testing.T) {
