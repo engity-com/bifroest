@@ -595,13 +595,16 @@ func TestKubernetesServiceAccountTokenAutomountIsOptional(t *testing.T) {
 		config   template.Bool
 		expected *bool
 	}{
-		{name: "unset preserves Kubernetes default"},
+		{name: "omitted defaults enabled", expected: common.P(true)},
 		{name: "disabled", config: template.BoolOf(false), expected: common.P(false)},
 		{name: "enabled", config: template.BoolOf(true), expected: common.P(true)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			conf := &configuration.EnvironmentKubernetes{Os: sys.OsLinux, AutomountServiceAccountToken: tc.config}
+			conf := &configuration.EnvironmentKubernetes{Os: sys.OsLinux}
 			require.NoError(t, conf.SetDefaults())
+			if !tc.config.IsZero() {
+				conf.AutomountServiceAccountToken = tc.config
+			}
 			conf.Name = template.MustNewString("test-pod")
 
 			ctx, cancel := newSshTestContext()
@@ -623,7 +626,8 @@ func TestKubernetesServiceAccountTokenAutomountIsOptional(t *testing.T) {
 
 			pod, _, err := repo.resolvePodConfig(req, sess)
 			require.NoError(t, err)
-			require.Equal(t, tc.expected, pod.Spec.AutomountServiceAccountToken)
+			require.NotNil(t, pod.Spec.AutomountServiceAccountToken)
+			require.Equal(t, *tc.expected, *pod.Spec.AutomountServiceAccountToken)
 		})
 	}
 }

@@ -97,7 +97,8 @@ func TestSessionTargetProjectionCompatibilityVectors(t *testing.T) {
 		expected, err := session.NewTarget("kubernetes", map[string]string{
 			"resolver": "environment-v1", "backend": "https://fixture.invalid", "os": "linux", "arch": sys.ArchAmd64.String(),
 			"name": "work-candidate", "namespace": "fixture", "serviceAccountName": "diagnostics",
-			"image": "alpine", "user": "alice", "group": "10001", "directory": "/workspace",
+			"automountServiceAccountToken": "true",
+			"image":                        "alpine", "user": "alice", "group": "10001", "directory": "/workspace",
 			"capabilities": `[]`, "dnsServers": `["192.0.2.53"]`, "dnsSearch": `[]`,
 			"privileged": "false", "portForwardingAllowed": "true",
 			"shellCommand": `[]`, "execCommand": `[]`, "sftpCommand": `[]`,
@@ -131,8 +132,7 @@ func TestKubernetesAutomountServiceAccountTokenIsOptionalTargetField(t *testing.
 	require.NoError(t, err)
 	defaultProjection, err := ProjectKubernetesTarget(ctx, conf, KubernetesTargetMetadata{Backend: "https://fixture.invalid", Namespace: "fixture"})
 	require.NoError(t, err)
-	_, present := defaultProjection.Field("automountServiceAccountToken")
-	require.False(t, present, "unset must preserve the existing target fingerprint")
+	requireProjectionField(t, defaultProjection, "automountServiceAccountToken", true)
 
 	conf.AutomountServiceAccountToken = template.BoolOf(false)
 	disabledTarget, err := repo.ResolveSessionTarget(ctx)

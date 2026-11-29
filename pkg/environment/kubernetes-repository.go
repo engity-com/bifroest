@@ -635,11 +635,9 @@ func (this *KubernetesRepository) resolvePodConfig(req Request, sess session.Ses
 	if result.Spec.ServiceAccountName, err = this.conf.ServiceAccountName.Render(req); err != nil {
 		return fail(err)
 	}
-	if !this.conf.AutomountServiceAccountToken.IsZero() {
-		automount, renderErr := this.conf.AutomountServiceAccountToken.Render(req)
-		if renderErr != nil {
-			return failf("cannot evaluate automountServiceAccountToken: %w", renderErr)
-		}
+	if automount, renderErr := this.conf.AutomountServiceAccountToken.Render(req); renderErr != nil {
+		return failf("cannot evaluate automountServiceAccountToken: %w", renderErr)
+	} else {
 		result.Spec.AutomountServiceAccountToken = common.P(automount)
 	}
 	result.Spec.RestartPolicy = v1.RestartPolicyNever
