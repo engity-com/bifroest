@@ -58,21 +58,23 @@ type EnvironmentKubernetes struct {
 	Config  template.TextMarshaller[kubernetes.Kubeconfig, *kubernetes.Kubeconfig] `yaml:"config,omitempty"`
 	Context template.String                                                        `yaml:"context,omitempty"`
 
-	Name                 template.String   `yaml:"name"`
-	Namespace            template.String   `yaml:"namespace,omitempty"`
-	Os                   sys.Os            `yaml:"os"`
-	Arch                 sys.Arch          `yaml:"arch"`
-	ServiceAccountName   template.String   `yaml:"serviceAccountName,omitempty"`
-	Image                template.String   `yaml:"image"`
-	ImagePullPolicy      PullPolicy        `yaml:"imagePullPolicy,omitempty"`
-	ImagePullSecretName  template.String   `yaml:"imagePullSecretName,omitempty"`
-	ImagePullCredentials template.String   `yaml:"imagePullCredentials,omitempty" sensitive:"true"`
-	ReadyTimeout         template.Duration `yaml:"readyTimeout,omitempty"`
-	RemoveTimeout        time.Duration     `yaml:"removeTimeout,omitempty"`
-	Capabilities         template.Strings  `yaml:"capabilities,omitempty"`
-	Privileged           template.Bool     `yaml:"privileged,omitempty"`
-	DnsServers           template.Strings  `yaml:"dnsServers,omitempty"`
-	DnsSearch            template.Strings  `yaml:"dnsSearch,omitempty"`
+	Name               template.String `yaml:"name"`
+	Namespace          template.String `yaml:"namespace,omitempty"`
+	Os                 sys.Os          `yaml:"os"`
+	Arch               sys.Arch        `yaml:"arch"`
+	ServiceAccountName template.String `yaml:"serviceAccountName,omitempty"`
+	// Zero leaves PodSpec unset so Kubernetes can apply ServiceAccount defaults.
+	AutomountServiceAccountToken template.Bool     `yaml:"automountServiceAccountToken,omitempty"`
+	Image                        template.String   `yaml:"image"`
+	ImagePullPolicy              PullPolicy        `yaml:"imagePullPolicy,omitempty"`
+	ImagePullSecretName          template.String   `yaml:"imagePullSecretName,omitempty"`
+	ImagePullCredentials         template.String   `yaml:"imagePullCredentials,omitempty" sensitive:"true"`
+	ReadyTimeout                 template.Duration `yaml:"readyTimeout,omitempty"`
+	RemoveTimeout                time.Duration     `yaml:"removeTimeout,omitempty"`
+	Capabilities                 template.Strings  `yaml:"capabilities,omitempty"`
+	Privileged                   template.Bool     `yaml:"privileged,omitempty"`
+	DnsServers                   template.Strings  `yaml:"dnsServers,omitempty"`
+	DnsSearch                    template.Strings  `yaml:"dnsSearch,omitempty"`
 
 	ShellCommand template.Strings `yaml:"shellCommand,omitempty"`
 	ExecCommand  template.Strings `yaml:"execCommand,omitempty"`
@@ -139,6 +141,7 @@ func (this *EnvironmentKubernetes) Trim() error {
 		noopTrim[EnvironmentKubernetes]("os"),
 		noopTrim[EnvironmentKubernetes]("arch"),
 		noopTrim[EnvironmentKubernetes]("serviceAccountName"),
+		noopTrim[EnvironmentKubernetes]("automountServiceAccountToken"),
 		noopTrim[EnvironmentKubernetes]("image"),
 		noopTrim[EnvironmentKubernetes]("imagePullPolicy"),
 		noopTrim[EnvironmentKubernetes]("imagePullSecretName"),
@@ -177,6 +180,9 @@ func (this *EnvironmentKubernetes) Validate() error {
 		func(v *EnvironmentKubernetes) (string, validator) { return "os", &v.Os },
 		func(v *EnvironmentKubernetes) (string, validator) { return "arch", &v.Arch },
 		func(v *EnvironmentKubernetes) (string, validator) { return "serviceAccountName", &v.ServiceAccountName },
+		func(v *EnvironmentKubernetes) (string, validator) {
+			return "automountServiceAccountToken", &v.AutomountServiceAccountToken
+		},
 		func(v *EnvironmentKubernetes) (string, validator) { return "image", &v.Image },
 		notZeroValidate("image", func(v *EnvironmentKubernetes) *template.String { return &v.Image }),
 		func(v *EnvironmentKubernetes) (string, validator) { return "imagePullPolicy", &v.ImagePullPolicy },
@@ -246,6 +252,7 @@ func (this EnvironmentKubernetes) isEqualTo(other *EnvironmentKubernetes) bool {
 		isEqual(&this.Os, &other.Os) &&
 		isEqual(&this.Arch, &other.Arch) &&
 		isEqual(&this.ServiceAccountName, &other.ServiceAccountName) &&
+		isEqual(&this.AutomountServiceAccountToken, &other.AutomountServiceAccountToken) &&
 		isEqual(&this.Image, &other.Image) &&
 		isEqual(&this.ImagePullPolicy, &other.ImagePullPolicy) &&
 		isEqual(&this.ImagePullSecretName, &other.ImagePullSecretName) &&

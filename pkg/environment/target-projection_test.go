@@ -121,6 +121,33 @@ func requireProjectionField(t *testing.T, projection TargetProjection, name stri
 	require.Equal(t, expected, actual)
 }
 
+func TestKubernetesAutomountServiceAccountTokenIsOptionalTargetField(t *testing.T) {
+	ctx := targetTestContext{ctx: t.Context(), principal: "alice"}
+	conf := &configuration.EnvironmentKubernetes{}
+	require.NoError(t, conf.SetDefaults())
+	repo := &KubernetesRepository{conf: conf, client: targetKubernetesBackend{host: "https://fixture.invalid", namespace: "fixture"}}
+
+	defaultTarget, err := repo.ResolveSessionTarget(ctx)
+	require.NoError(t, err)
+	defaultProjection, err := ProjectKubernetesTarget(ctx, conf, KubernetesTargetMetadata{Backend: "https://fixture.invalid", Namespace: "fixture"})
+	require.NoError(t, err)
+	_, present := defaultProjection.Field("automountServiceAccountToken")
+	require.False(t, present, "unset must preserve the existing target fingerprint")
+
+	conf.AutomountServiceAccountToken = template.BoolOf(false)
+	disabledTarget, err := repo.ResolveSessionTarget(ctx)
+	require.NoError(t, err)
+	require.NotEqual(t, defaultTarget, disabledTarget)
+	disabledProjection, err := ProjectKubernetesTarget(ctx, conf, KubernetesTargetMetadata{Backend: "https://fixture.invalid", Namespace: "fixture"})
+	require.NoError(t, err)
+	requireProjectionField(t, disabledProjection, "automountServiceAccountToken", false)
+
+	conf.AutomountServiceAccountToken = template.BoolOf(true)
+	enabledTarget, err := repo.ResolveSessionTarget(ctx)
+	require.NoError(t, err)
+	require.NotEqual(t, disabledTarget, enabledTarget)
+}
+
 func TestTargetProjectionsDoNotInitializeRuntimeDependencies(t *testing.T) {
 	// The context implements only template inputs. Accessing its inherited
 	// connection/authorization methods would panic, as would any runtime client.

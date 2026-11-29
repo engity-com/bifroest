@@ -103,6 +103,12 @@ func (this *targetFields) boolean(name string, value *template.Bool) {
 		this.projected[name] = rendered
 	}
 }
+func (this *targetFields) optionalBoolean(name string, value *template.Bool) {
+	if this.err != nil || value.IsZero() {
+		return
+	}
+	this.boolean(name, value)
+}
 func (this *targetFields) target(kind string) (session.Target, error) {
 	if this.err != nil {
 		return "", this.err
