@@ -130,6 +130,7 @@ func projectKubernetesTarget(ctx Context, conf *configuration.EnvironmentKuberne
 		fields.values["namespace"] = namespace()
 	}
 	fields.string("serviceAccountName", &conf.ServiceAccountName)
+	fields.boolean("automountServiceAccountToken", &conf.AutomountServiceAccountToken)
 	fields.string("image", &conf.Image)
 	fields.string("user", &conf.User)
 	fields.string("group", &conf.Group)

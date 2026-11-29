@@ -19,17 +19,18 @@ var (
 
 	// Base58 UUIDs are case-sensitive and therefore not DNS label names. Resource
 	// names use a derived hash; the exact session binding remains in its label.
-	DefaultEnvironmentKubernetesName                 = template.MustNewString("bifroest-{{.session.id | toString | sha256sum | trunc 32}}")
-	DefaultEnvironmentKubernetesNamespace            = template.MustNewString("")
-	DefaultEnvironmentKubernetesOs                   = sys.OsLinux
-	DefaultEnvironmentKubernetesArch                 = sys.ArchAmd64
-	DefaultEnvironmentKubernetesServiceAccountName   = template.MustNewString("")
-	DefaultEnvironmentKubernetesImage                = template.MustNewString("alpine")
-	DefaultEnvironmentKubernetesImagePullPolicy      = PullPolicyIfAbsent
-	DefaultEnvironmentKubernetesImagePullSecretName  = template.MustNewString("")
-	DefaultEnvironmentKubernetesImagePullCredentials = template.MustNewString("")
-	DefaultEnvironmentKubernetesReadyTimeout         = template.DurationOf(5 * time.Minute)
-	DefaultEnvironmentKubernetesRemoveTimeout        = 1 * time.Minute
+	DefaultEnvironmentKubernetesName                         = template.MustNewString("bifroest-{{.session.id | toString | sha256sum | trunc 32}}")
+	DefaultEnvironmentKubernetesNamespace                    = template.MustNewString("")
+	DefaultEnvironmentKubernetesOs                           = sys.OsLinux
+	DefaultEnvironmentKubernetesArch                         = sys.ArchAmd64
+	DefaultEnvironmentKubernetesServiceAccountName           = template.MustNewString("")
+	DefaultEnvironmentKubernetesAutomountServiceAccountToken = template.BoolOf(true)
+	DefaultEnvironmentKubernetesImage                        = template.MustNewString("alpine")
+	DefaultEnvironmentKubernetesImagePullPolicy              = PullPolicyIfAbsent
+	DefaultEnvironmentKubernetesImagePullSecretName          = template.MustNewString("")
+	DefaultEnvironmentKubernetesImagePullCredentials         = template.MustNewString("")
+	DefaultEnvironmentKubernetesReadyTimeout                 = template.DurationOf(5 * time.Minute)
+	DefaultEnvironmentKubernetesRemoveTimeout                = 1 * time.Minute
 
 	DefaultEnvironmentKubernetesCapabilities = template.MustNewStrings()
 	DefaultEnvironmentKubernetesPrivileged   = template.BoolOf(false)
@@ -58,21 +59,22 @@ type EnvironmentKubernetes struct {
 	Config  template.TextMarshaller[kubernetes.Kubeconfig, *kubernetes.Kubeconfig] `yaml:"config,omitempty"`
 	Context template.String                                                        `yaml:"context,omitempty"`
 
-	Name                 template.String   `yaml:"name"`
-	Namespace            template.String   `yaml:"namespace,omitempty"`
-	Os                   sys.Os            `yaml:"os"`
-	Arch                 sys.Arch          `yaml:"arch"`
-	ServiceAccountName   template.String   `yaml:"serviceAccountName,omitempty"`
-	Image                template.String   `yaml:"image"`
-	ImagePullPolicy      PullPolicy        `yaml:"imagePullPolicy,omitempty"`
-	ImagePullSecretName  template.String   `yaml:"imagePullSecretName,omitempty"`
-	ImagePullCredentials template.String   `yaml:"imagePullCredentials,omitempty" sensitive:"true"`
-	ReadyTimeout         template.Duration `yaml:"readyTimeout,omitempty"`
-	RemoveTimeout        time.Duration     `yaml:"removeTimeout,omitempty"`
-	Capabilities         template.Strings  `yaml:"capabilities,omitempty"`
-	Privileged           template.Bool     `yaml:"privileged,omitempty"`
-	DnsServers           template.Strings  `yaml:"dnsServers,omitempty"`
-	DnsSearch            template.Strings  `yaml:"dnsSearch,omitempty"`
+	Name                         template.String   `yaml:"name"`
+	Namespace                    template.String   `yaml:"namespace,omitempty"`
+	Os                           sys.Os            `yaml:"os"`
+	Arch                         sys.Arch          `yaml:"arch"`
+	ServiceAccountName           template.String   `yaml:"serviceAccountName,omitempty"`
+	AutomountServiceAccountToken template.Bool     `yaml:"automountServiceAccountToken,omitempty"`
+	Image                        template.String   `yaml:"image"`
+	ImagePullPolicy              PullPolicy        `yaml:"imagePullPolicy,omitempty"`
+	ImagePullSecretName          template.String   `yaml:"imagePullSecretName,omitempty"`
+	ImagePullCredentials         template.String   `yaml:"imagePullCredentials,omitempty" sensitive:"true"`
+	ReadyTimeout                 template.Duration `yaml:"readyTimeout,omitempty"`
+	RemoveTimeout                time.Duration     `yaml:"removeTimeout,omitempty"`
+	Capabilities                 template.Strings  `yaml:"capabilities,omitempty"`
+	Privileged                   template.Bool     `yaml:"privileged,omitempty"`
+	DnsServers                   template.Strings  `yaml:"dnsServers,omitempty"`
+	DnsSearch                    template.Strings  `yaml:"dnsSearch,omitempty"`
 
 	ShellCommand template.Strings `yaml:"shellCommand,omitempty"`
 	ExecCommand  template.Strings `yaml:"execCommand,omitempty"`
@@ -101,6 +103,9 @@ func (this *EnvironmentKubernetes) SetDefaults() error {
 		fixedDefault("os", func(v *EnvironmentKubernetes) *sys.Os { return &v.Os }, DefaultEnvironmentKubernetesOs),
 		fixedDefault("arch", func(v *EnvironmentKubernetes) *sys.Arch { return &v.Arch }, DefaultEnvironmentKubernetesArch),
 		fixedDefault("serviceAccountName", func(v *EnvironmentKubernetes) *template.String { return &v.ServiceAccountName }, DefaultEnvironmentKubernetesServiceAccountName),
+		fixedDefault("automountServiceAccountToken", func(v *EnvironmentKubernetes) *template.Bool {
+			return &v.AutomountServiceAccountToken
+		}, DefaultEnvironmentKubernetesAutomountServiceAccountToken),
 		fixedDefault("image", func(v *EnvironmentKubernetes) *template.String { return &v.Image }, DefaultEnvironmentKubernetesImage),
 		fixedDefault("imagePullPolicy", func(v *EnvironmentKubernetes) *PullPolicy { return &v.ImagePullPolicy }, DefaultEnvironmentKubernetesImagePullPolicy),
 		fixedDefault("imagePullSecretName", func(v *EnvironmentKubernetes) *template.String { return &v.ImagePullSecretName }, DefaultEnvironmentKubernetesImagePullSecretName),
@@ -139,6 +144,7 @@ func (this *EnvironmentKubernetes) Trim() error {
 		noopTrim[EnvironmentKubernetes]("os"),
 		noopTrim[EnvironmentKubernetes]("arch"),
 		noopTrim[EnvironmentKubernetes]("serviceAccountName"),
+		noopTrim[EnvironmentKubernetes]("automountServiceAccountToken"),
 		noopTrim[EnvironmentKubernetes]("image"),
 		noopTrim[EnvironmentKubernetes]("imagePullPolicy"),
 		noopTrim[EnvironmentKubernetes]("imagePullSecretName"),
@@ -177,6 +183,9 @@ func (this *EnvironmentKubernetes) Validate() error {
 		func(v *EnvironmentKubernetes) (string, validator) { return "os", &v.Os },
 		func(v *EnvironmentKubernetes) (string, validator) { return "arch", &v.Arch },
 		func(v *EnvironmentKubernetes) (string, validator) { return "serviceAccountName", &v.ServiceAccountName },
+		func(v *EnvironmentKubernetes) (string, validator) {
+			return "automountServiceAccountToken", &v.AutomountServiceAccountToken
+		},
 		func(v *EnvironmentKubernetes) (string, validator) { return "image", &v.Image },
 		notZeroValidate("image", func(v *EnvironmentKubernetes) *template.String { return &v.Image }),
 		func(v *EnvironmentKubernetes) (string, validator) { return "imagePullPolicy", &v.ImagePullPolicy },
@@ -246,6 +255,7 @@ func (this EnvironmentKubernetes) isEqualTo(other *EnvironmentKubernetes) bool {
 		isEqual(&this.Os, &other.Os) &&
 		isEqual(&this.Arch, &other.Arch) &&
 		isEqual(&this.ServiceAccountName, &other.ServiceAccountName) &&
+		isEqual(&this.AutomountServiceAccountToken, &other.AutomountServiceAccountToken) &&
 		isEqual(&this.Image, &other.Image) &&
 		isEqual(&this.ImagePullPolicy, &other.ImagePullPolicy) &&
 		isEqual(&this.ImagePullSecretName, &other.ImagePullSecretName) &&

@@ -69,7 +69,8 @@ func TestPolicyRegressionProductionSessionTargetEncoding(t *testing.T) {
 		require.NoError(t, err)
 		expected, err := session.NewTarget("kubernetes", map[string]string{
 			"resolver": "environment-v1", "backend": "https://fixture.invalid", "os": "linux", "arch": sys.ArchAmd64.String(),
-			"name": "work-candidate", "namespace": "fixture", "serviceAccountName": "service", "image": "image", "user": "alice", "group": "10001", "directory": "/workspace",
+			"name": "work-candidate", "namespace": "fixture", "serviceAccountName": "service", "automountServiceAccountToken": "true",
+			"image": "image", "user": "alice", "group": "10001", "directory": "/workspace",
 			"capabilities": `["NET_RAW"]`, "dnsServers": `["192.0.2.53"]`, "dnsSearch": `["example.invalid"]`, "privileged": "false", "portForwardingAllowed": "true",
 			"shellCommand": `["sh"]`, "execCommand": `["exec"]`, "sftpCommand": `["sftp"]`,
 		})

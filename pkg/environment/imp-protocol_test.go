@@ -588,3 +588,46 @@ func TestImpProtocolProvisioningMetadata(t *testing.T) {
 	require.Equal(t, "2", pod.Annotations[KubernetesAnnotationImpProtocolRevision])
 	require.Equal(t, executionLifecycleCapability, pod.Annotations[KubernetesAnnotationExecutionLifecycle])
 }
+
+func TestKubernetesServiceAccountTokenAutomountIsOptional(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		config   template.Bool
+		expected *bool
+	}{
+		{name: "omitted defaults enabled", expected: common.P(true)},
+		{name: "disabled", config: template.BoolOf(false), expected: common.P(false)},
+		{name: "enabled", config: template.BoolOf(true), expected: common.P(true)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			conf := &configuration.EnvironmentKubernetes{Os: sys.OsLinux}
+			require.NoError(t, conf.SetDefaults())
+			if !tc.config.IsZero() {
+				conf.AutomountServiceAccountToken = tc.config
+			}
+			conf.Name = template.MustNewString("test-pod")
+
+			ctx, cancel := newSshTestContext()
+			defer cancel()
+			sess := &sshTestStoredSession{id: session.MustNewId()}
+			req := &sshTestTask{context: ctx, connection: &sshTestConnection{context: ctx}, authorization: &sshTestAuthorization{session: sess}}
+			public, _, err := ed25519.GenerateKey(rand.Reader)
+			require.NoError(t, err)
+			key, err := crypto.PublicKeyFromSdk(public)
+			require.NoError(t, err)
+			clientSet := fake.NewSimpleClientset()
+			repo := &KubernetesRepository{
+				flow:         "test",
+				conf:         conf,
+				client:       &protocolKubernetesClient{clientSet: clientSet},
+				alternatives: &protocolTestAlternatives{},
+				imp:          &protocolTestImp{key: key},
+			}
+
+			pod, _, err := repo.resolvePodConfig(req, sess)
+			require.NoError(t, err)
+			require.NotNil(t, pod.Spec.AutomountServiceAccountToken)
+			require.Equal(t, *tc.expected, *pod.Spec.AutomountServiceAccountToken)
+		})
+	}
+}

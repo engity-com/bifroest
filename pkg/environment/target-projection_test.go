@@ -97,7 +97,8 @@ func TestSessionTargetProjectionCompatibilityVectors(t *testing.T) {
 		expected, err := session.NewTarget("kubernetes", map[string]string{
 			"resolver": "environment-v1", "backend": "https://fixture.invalid", "os": "linux", "arch": sys.ArchAmd64.String(),
 			"name": "work-candidate", "namespace": "fixture", "serviceAccountName": "diagnostics",
-			"image": "alpine", "user": "alice", "group": "10001", "directory": "/workspace",
+			"automountServiceAccountToken": "true",
+			"image":                        "alpine", "user": "alice", "group": "10001", "directory": "/workspace",
 			"capabilities": `[]`, "dnsServers": `["192.0.2.53"]`, "dnsSearch": `[]`,
 			"privileged": "false", "portForwardingAllowed": "true",
 			"shellCommand": `[]`, "execCommand": `[]`, "sftpCommand": `[]`,
@@ -119,6 +120,32 @@ func requireProjectionField(t *testing.T, projection TargetProjection, name stri
 	actual, present := projection.Field(name)
 	require.True(t, present, "field %s must be present", name)
 	require.Equal(t, expected, actual)
+}
+
+func TestKubernetesAutomountServiceAccountTokenIsOptionalTargetField(t *testing.T) {
+	ctx := targetTestContext{ctx: t.Context(), principal: "alice"}
+	conf := &configuration.EnvironmentKubernetes{}
+	require.NoError(t, conf.SetDefaults())
+	repo := &KubernetesRepository{conf: conf, client: targetKubernetesBackend{host: "https://fixture.invalid", namespace: "fixture"}}
+
+	defaultTarget, err := repo.ResolveSessionTarget(ctx)
+	require.NoError(t, err)
+	defaultProjection, err := ProjectKubernetesTarget(ctx, conf, KubernetesTargetMetadata{Backend: "https://fixture.invalid", Namespace: "fixture"})
+	require.NoError(t, err)
+	requireProjectionField(t, defaultProjection, "automountServiceAccountToken", true)
+
+	conf.AutomountServiceAccountToken = template.BoolOf(false)
+	disabledTarget, err := repo.ResolveSessionTarget(ctx)
+	require.NoError(t, err)
+	require.NotEqual(t, defaultTarget, disabledTarget)
+	disabledProjection, err := ProjectKubernetesTarget(ctx, conf, KubernetesTargetMetadata{Backend: "https://fixture.invalid", Namespace: "fixture"})
+	require.NoError(t, err)
+	requireProjectionField(t, disabledProjection, "automountServiceAccountToken", false)
+
+	conf.AutomountServiceAccountToken = template.BoolOf(true)
+	enabledTarget, err := repo.ResolveSessionTarget(ctx)
+	require.NoError(t, err)
+	require.NotEqual(t, disabledTarget, enabledTarget)
 }
 
 func TestTargetProjectionsDoNotInitializeRuntimeDependencies(t *testing.T) {
