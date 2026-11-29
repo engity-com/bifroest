@@ -137,8 +137,8 @@ It is used to grant/restrict the direct access to the Kubernetes internal APIs, 
 
 If this is configured, a [kubectl](https://kubernetes.io/docs/reference/kubectl/) installed inside the Pod's image, can access the clusters resources (following the permissions granted via RBAC).
 
-<<property("automountServiceAccountToken", "bool", template_context="../context/authorization.md")>>
-Controls whether Kubernetes mounts the selected ServiceAccount's API token into the session Pod. If omitted, Bifröst leaves the Pod setting unset and Kubernetes applies its normal ServiceAccount and cluster defaults. Set this to `false` to disable the token mount or `true` to explicitly enable it. This controls credentials available to commands running in the session Pod; it does not change the credentials Bifröst uses to create and manage Pods.
+<<property("automountServiceAccountToken", "bool", template_context="../context/authorization.md", default=True)>>
+Controls whether Kubernetes mounts the selected ServiceAccount's API token into the session Pod. Kubernetes defaults this to `true` unless the selected ServiceAccount disables automount. If this property is omitted, Bifröst leaves the Pod setting unset so the ServiceAccount's setting is honored. Set this to `false` to disable the token mount or `true` to explicitly enable it. This controls credentials available to commands running in the session Pod; it does not change the credentials Bifröst uses to create and manage Pods.
 
 <<property("image", "string", template_context="../context/authorization.md", default="alpine")>>
 An OCI/Docker image which should be used for the container. Everything inside this image will be available to the user who is executed via SSH into this Pod's container.
