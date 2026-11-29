@@ -797,7 +797,7 @@ jobs:
     outputs:
       publish: ${{ steps.prepare.outputs.publish }}
     container:
-      image: &package-image ghcr.io/engity-com/build-images/build:debian12-amd64@sha256:331bf01d9aa1419251131f79d131af5c831eba663ee555b0997f4ff2b711ceec
+      image: &package-image ghcr.io/engity-com/build-images/build:debian12-amd64@sha256:54302628bfcbe6574b0b1b12bb6df510813154bb1393ab7cb48b25d59d2ca0ae
     env:
       GITHUB_REF_NAME: ${{ inputs.ref || github.ref_name }}
       GITHUB_SHA: ${{ inputs.commit || github.sha }}

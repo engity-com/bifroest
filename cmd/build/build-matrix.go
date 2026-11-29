@@ -6,13 +6,13 @@ import (
 	"github.com/engity-com/bifroest/pkg/sys"
 )
 
-const binaryLinuxAmd64Image = "ghcr.io/engity-com/build-images/build:debian12-amd64@sha256:331bf01d9aa1419251131f79d131af5c831eba663ee555b0997f4ff2b711ceec"
+const binaryLinuxAmd64Image = "ghcr.io/engity-com/build-images/build:debian12-amd64@sha256:54302628bfcbe6574b0b1b12bb6df510813154bb1393ab7cb48b25d59d2ca0ae"
 
 var binaryLinuxExtendedImages = map[sys.Arch]string{
-	sys.Arch386:   "ghcr.io/engity-com/build-images/build:debian12-386@sha256:503eba3c2f186462bf279bacbf5e4743539fafc80c7cf32dacfad2e38c07549c",
+	sys.Arch386:   "ghcr.io/engity-com/build-images/build:debian12-386@sha256:cab0febc77d4c1a21eddf1741355bea6a5ee46a9f326fa74fa67241306b6cf43",
 	sys.ArchAmd64: binaryLinuxAmd64Image,
-	sys.ArchArmV7: "ghcr.io/engity-com/build-images/build:debian12-armv7@sha256:e9d976c35f0f5b5e965d48ea0c4c312c589eaf9223e1a7a3b1caa9e1cb00f391",
-	sys.ArchArm64: "ghcr.io/engity-com/build-images/build:debian12-arm64@sha256:5b8aaba9f2039bdddeeaae9735dacd67563b81ad70d302ca1e8b7bb036bedff0",
+	sys.ArchArmV7: "ghcr.io/engity-com/build-images/build:debian12-armv7@sha256:22ddd290636dddbe7f4bcfabea01fb43bff8db7fb3548a50b84311ea562bd715",
+	sys.ArchArm64: "ghcr.io/engity-com/build-images/build:debian12-arm64@sha256:f12b007861c923b9994d47edf5a21f2abeacf7f9cd418623998b654368886270",
 }
 
 type buildMatrix[T any] struct {
