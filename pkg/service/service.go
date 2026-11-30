@@ -115,6 +115,14 @@ func (this *Service) Run(ctx context.Context) (rErr error) {
 	if err := this.Configuration.Validate(); err != nil {
 		return err
 	}
+	if this.Configuration.Http != nil && this.Configuration.Http.AllowLoopbackHttp {
+		this.logger().Warn("HTTP loopback development opt-in is enabled; use test identities only")
+	}
+	for _, flow := range this.Configuration.Flows {
+		if settings := configuration.OidcSettings(flow.Authorization.V); settings != nil && settings.AllowLoopbackHttp {
+			this.logger().With("flow", flow.Name).Warn("OIDC HTTP loopback development opt-in is enabled; HTTPS certificate verification remains enabled")
+		}
+	}
 	monitor, err := newServiceMonitoring(this.Configuration, this.Watch.IsEnabled())
 	if err != nil {
 		return errors.Config.Newf("cannot prepare monitoring: %w", err)

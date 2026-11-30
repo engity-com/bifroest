@@ -12,7 +12,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"github.com/engity-com/bifroest/pkg/uuidtext"
 	"net/url"
 	"strings"
 	"sync"
@@ -20,7 +19,11 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/engity-com/bifroest/pkg/uuidtext"
+
 	"golang.org/x/crypto/ssh"
+
+	"github.com/engity-com/bifroest/internal/loopback"
 )
 
 var ErrProof = errors.New("invalid HTTP public-key possession proof")
@@ -38,7 +41,7 @@ type Scope struct {
 
 func (this Scope) valid() bool {
 	parsed, err := url.Parse(this.Origin)
-	if err != nil || parsed.Scheme != "https" || parsed.Hostname() == "" || parsed.User != nil || parsed.Path != "" || parsed.RawQuery != "" || parsed.ForceQuery || parsed.Fragment != "" || strings.Contains(this.Origin, "#") || parsed.Opaque != "" || len(this.Origin) > 1024 {
+	if err != nil || !loopback.BrowserTransportURL(parsed) || parsed.Hostname() == "" || parsed.User != nil || parsed.Path != "" || parsed.RawQuery != "" || parsed.ForceQuery || parsed.Fragment != "" || strings.Contains(this.Origin, "#") || parsed.Opaque != "" || len(this.Origin) > 1024 {
 		return false
 	}
 	if len(this.User) > 256 || !utf8.ValidString(this.User) || strings.ContainsFunc(this.User, unicode.IsControl) {

@@ -17,7 +17,7 @@ Authenticates users through an external [identity provider (IdP)](https://openid
 
 Authorization Code can offer security advantages with a suitable setup; neither flow is automatically safer. WebUI access requires HTTPS with either flow.
 
-For a complete setup, see the [OIDC login guide](../../../guides/oidc.md).
+For a complete setup, see the [OIDC login guide](../../../guides/oidc/index.md).
 
 ## Examples
 

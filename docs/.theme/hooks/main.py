@@ -1,28 +1,31 @@
 import os
 import posixpath
 
-from mkdocs.structure.files import Files
+from jinja2.filters import do_striptags
 from mkdocs.structure.pages import Page
 
 
 # noinspection PyUnusedLocal
-def on_page_markdown(markdown: str, page: Page, config, files: Files):
+def on_page_context(context, page: Page, config, nav):
+    # Match the theme's final document title, after Markdown rendering.
     is_homepage = page.is_homepage or page.file.dest_path == "index.html"
-    title = page.meta.get("title", page.title)
-    if not is_homepage:
-        title = f"{title} - {config.site_name}"
+    if page.meta.get("title"):
+        title = f"{page.meta['title']} - {config.site_name}"
+    elif page.title and not page.is_homepage:
+        title = f"{do_striptags(page.title)} - {config.site_name}"
+    else:
+        title = config.site_name
 
-    description = page.meta["description"] if "description" in page.meta else config.site_description
+    description = page.meta.get("description") or config.site_description
     url = ("{}".
            format(posixpath.join(config.site_url or ".", config.extra["social_banner"])).
            replace(os.path.sep, "/")
            )
 
-    page.meta["meta"] = page.meta.get("meta", []) + [
-        {"property": "og:locale", "content": "en"},
+    metadata = [
+        {"property": "og:locale", "content": "en_US"},
         {"property": "og:type", "content": "website" if is_homepage else "article"},
         {"property": "og:title", "content": title},
-        {"property": "og:description", "content": description},
         {"property": "og:image", "content": url},
         {"property": "og:image:type", "content": "image/png"},
         {"property": "og:image:width", "content": "1280"},
@@ -32,6 +35,12 @@ def on_page_markdown(markdown: str, page: Page, config, files: Files):
         {"name": "twitter:site", "content": "@ENGITY_com"},
         {"name": "twitter:card", "content": "summary_large_image"},
         {"name": "twitter:title", "content": title},
-        {"name": "twitter:description", "content": description},
         {"name": "twitter:image", "content": url}
     ]
+    if description:
+        metadata += [
+            {"property": "og:description", "content": description},
+            {"name": "twitter:description", "content": description},
+        ]
+    page.meta["meta"] = page.meta.get("meta", []) + metadata
+    return context

@@ -18,7 +18,7 @@ description: Download Bifröst packages and select container images or a Helm ch
 
 ### Archives {: #archive }
 
-Archives include the executable, README, configuration examples, license texts and `THIRD_PARTY_NOTICES.txt`. For Linux local-account password authentication through PAM, choose [Extended](#linux-extended); choose [Generic](#linux-generic) when you do not need PAM and want no additional shared-library dependencies.
+Archives include the executable, `README.md`, `SECURITY.md`, browser build metadata, license texts and `THIRD_PARTY_NOTICES.txt`. For Linux local-account password authentication through PAM, choose [Extended](#linux-extended); choose [Generic](#linux-generic) when you do not need PAM and want no additional shared-library dependencies.
 
 For a GitHub Actions job, [Setup Bifröst](github-actions.md) downloads and verifies the matching archive and adds the executable to `PATH` for you.
 

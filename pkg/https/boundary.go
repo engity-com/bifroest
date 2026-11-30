@@ -1,9 +1,11 @@
 package https
 
 import (
+	"context"
 	"crypto/tls"
 	"encoding/base64"
 	"fmt"
+	"net"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -66,15 +68,37 @@ func httpBoundary(conf *configuration.Http, next http.Handler, tunnelEnabled boo
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("Cache-Control", "no-store")
-		h.Set("Strict-Transport-Security", "max-age=31536000")
+		loopback := conf.IsLoopbackHttp()
+		if !loopback {
+			h.Set("Strict-Transport-Security", "max-age=31536000")
+		}
 		h.Set("Cross-Origin-Opener-Policy", "same-origin")
 		h.Set("Cross-Origin-Resource-Policy", "same-origin")
 		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
 		proxy := conf.Upstream.IsReverseProxy()
-		if (!proxy || conf.Tls.IsEnabled()) && (r.TLS == nil || r.TLS.Version < tls.VersionTLS12) || r.URL == nil || r.URL.IsAbs() || r.URL.Opaque != "" || r.URL.User != nil || r.Method == http.MethodConnect {
+		if !loopback && (!proxy || conf.Tls.IsEnabled()) && (r.TLS == nil || r.TLS.Version < tls.VersionTLS12) || r.URL == nil || r.URL.IsAbs() || r.URL.Opaque != "" || r.URL.User != nil || r.Method == http.MethodConnect {
 			reject("transport")
 			http.Error(w, "direct HTTPS request required", http.StatusBadRequest)
 			return
+		}
+		if loopback {
+			peerHost, _, peerErr := net.SplitHostPort(r.RemoteAddr)
+			peer, ipErr := netip.ParseAddr(peerHost)
+			local, localOK := r.Context().Value(http.LocalAddrContextKey).(net.Addr)
+			localHost := ""
+			if localOK {
+				localHost, _, _ = net.SplitHostPort(local.String())
+			}
+			localIP, localErr := netip.ParseAddr(localHost)
+			authority, authorityErr := url.Parse("http://" + r.Host)
+			if r.TLS != nil || peerErr != nil || ipErr != nil || !bnet.IsLoopbackHTTPAddress(peer) ||
+				!localOK || localErr != nil || !bnet.IsLoopbackHTTPAddress(localIP) ||
+				authorityErr != nil || !bnet.IsLoopbackHTTPURL(authority) {
+				reject("transport")
+				http.Error(w, "direct loopback HTTP request required", http.StatusBadRequest)
+				return
+			}
+			r = r.WithContext(context.WithValue(r.Context(), loopbackHTTPContextKey{}, true))
 		}
 		if proxy {
 			normalized, err := proxyRequest(conf.Upstream, r)
@@ -91,7 +115,7 @@ func httpBoundary(conf *configuration.Http, next http.Handler, tunnelEnabled boo
 			http.Error(w, "request authority is not configured", http.StatusMisdirectedRequest)
 			return
 		}
-		if !proxy {
+		if !proxy && !loopback {
 			name := r.TLS.ServerName
 			if name == "" && len(canonical) == 1 {
 				if _, err := netip.ParseAddr(strings.Trim(host, "[]")); err == nil {
@@ -137,7 +161,11 @@ func httpBoundary(conf *configuration.Http, next http.Handler, tunnelEnabled boo
 		oidcNavigation := oidcCallback || oidcDocument
 		if len(origins) == 1 && !oidcNavigation {
 			origin, err := url.Parse(origins[0])
-			if err != nil || origin.Scheme != "https" || origin.User != nil || origin.Path != "" || origin.RawQuery != "" || origin.ForceQuery || strings.Contains(origins[0], "#") || origin.Opaque != "" || !sameHTTPSAuthority(origin.Host, r.Host) {
+			scheme := "https"
+			if loopback {
+				scheme = "http"
+			}
+			if err != nil || origin.Scheme != scheme || origin.User != nil || origin.Path != "" || origin.RawQuery != "" || origin.ForceQuery || strings.Contains(origins[0], "#") || origin.Opaque != "" || !sameHTTPAuthority(scheme, origin.Host, r.Host) {
 				reject("origin")
 				http.Error(w, "cross-origin request rejected", http.StatusForbidden)
 				return
@@ -156,19 +184,22 @@ func httpBoundary(conf *configuration.Http, next http.Handler, tunnelEnabled boo
 	}), nil
 }
 
-func sameHTTPSAuthority(a, b string) bool {
+func sameHTTPAuthority(scheme, a, b string) bool {
 	hostA, errA := bnet.CanonicalHttpHost(a)
 	hostB, errB := bnet.CanonicalHttpHost(b)
 	if errA != nil || errB != nil || hostA != hostB {
 		return false
 	}
 	port := func(authority string) string {
-		parsed, err := url.Parse("https://" + authority)
+		parsed, err := url.Parse(scheme + "://" + authority)
 		if err != nil {
 			return ""
 		}
 		if value := parsed.Port(); value != "" {
 			return value
+		}
+		if scheme == "http" {
+			return "80"
 		}
 		return "443"
 	}

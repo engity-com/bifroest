@@ -138,6 +138,20 @@ func TestRuntimeReuseDoesNotReinterpretOidcGrantUnderNewAuthority(t *testing.T) 
 	require.Same(t, svc.generation, svc.runtime.sessionOwner(sess))
 }
 
+func TestRuntimeReuseRechecksDummyLoginAllowed(t *testing.T) {
+	svc := runtimeResourcesFixture(t)
+	svc.Watch, svc.runtime.watch = configuration.WatchModeReuse, configuration.WatchModeReuse
+	original := runtimeAdmissionTestPassword(t, svc, "correct")
+	require.True(t, original.IsAuthorized())
+	require.NotNil(t, original.FindSession())
+	next := runtimeSshCandidate(t, svc, func(conf *configuration.Configuration) {
+		conf.Flows[0].Environment.V.(*configuration.EnvironmentDummy).LoginAllowed = template.BoolOf(false)
+	})
+	runtimeSshActivate(t, svc, next)
+	require.False(t, runtimeAdmissionTestPassword(t, next, "correct").IsAuthorized(),
+		"session reuse must not bypass the newly admitted dummy policy")
+}
+
 func TestRuntimeReuseCannotCrossEnvironmentTypeBoundaryOrReviveRemovedFlow(t *testing.T) {
 	registry := runtimeGenerationTestRegistry(t)
 	registry.watch = configuration.WatchModeReuse

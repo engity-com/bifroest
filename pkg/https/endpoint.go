@@ -7,6 +7,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/netip"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -42,6 +43,7 @@ type Endpoint struct {
 	plainReady        atomic.Bool
 	closed            atomic.Bool
 	done              chan struct{}
+	loopbackHTTP      bool
 }
 
 func NewEndpoint(conf *configuration.Http, options EndpointOptions) (*Endpoint, error) {
@@ -77,7 +79,7 @@ func NewEndpoint(conf *configuration.Http, options EndpointOptions) (*Endpoint, 
 	if handler == nil {
 		handler = http.HandlerFunc(unimplementedBrowserHandler)
 	}
-	endpoint := &Endpoint{tls: manager, binding: binding, grace: conf.GracefulShutdownTimeout.Native(), observeConnection: options.ObserveConnection, done: make(chan struct{})}
+	endpoint := &Endpoint{tls: manager, binding: binding, grace: conf.GracefulShutdownTimeout.Native(), observeConnection: options.ObserveConnection, done: make(chan struct{}), loopbackHTTP: conf.IsLoopbackHttp()}
 	boundary, err := httpBoundary(conf, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !endpoint.Ready() {
 			http.Error(w, "HTTPS is not ready", http.StatusServiceUnavailable)
@@ -134,6 +136,16 @@ func (this *Endpoint) Ready() bool {
 	return !this.closed.Load() && (this.binding != nil && this.binding.Ready() || this.binding == nil && this.plainReady.Load())
 }
 func (this *Endpoint) Serve(listener net.Listener) error {
+	if this.loopbackHTTP {
+		tcp, ok := listener.Addr().(*net.TCPAddr)
+		if !ok {
+			return fmt.Errorf("loopback HTTP requires a TCP loopback listener")
+		}
+		address, _ := netip.AddrFromSlice(tcp.IP)
+		if tcp.Zone != "" || !bnet.IsLoopbackHTTPAddress(address) {
+			return fmt.Errorf("loopback HTTP cannot serve a non-loopback listener")
+		}
+	}
 	if this.observeConnection != nil {
 		listener = observedListener{Listener: listener, observe: this.observeConnection}
 	}

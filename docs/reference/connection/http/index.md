@@ -26,6 +26,13 @@ Selects what the listener serves:
 
 `acmeTlsAlpnOnly` requires [`tls`](#property-tls) with enabled ACME and uses `addresses` and `domains`. It cannot use reverse-proxy mode.
 
+<<property("allowLoopbackHttp", "bool", default=False)>>
+Development-only opt-in for direct HTTP without TLS. Set `tls: null`, bind **every** listener to `127.0.0.1` or `[::1]`, and use only `localhost`, `127.0.0.1` or `[::1]` in `domains`. Wildcard/private-network listeners and reverse-proxy or ACME-only mode are rejected.
+
+The server also checks the actual local and peer socket addresses, Host and exact browser Origin, including its port. Forwarded headers cannot enable the exception. Configuring TLS still uses HTTPS with normal verification; this option never disables certificate checks. Changing the mode requires a restart.
+
+Use only disposable test identities. HTTP development cookies cannot use the production `Secure`/`__Host-` protection; they use a separate origin-specific name, remain host-only and `HttpOnly`/`SameSite=Lax`, and retain transaction/browser binding. Loopback does not isolate different local users or processes. See the [local Keycloak guide](../../../guides/oidc/keycloak-oidc-ssh.md).
+
 <<property("webUi", "WebUI", "#webui")>>
 Controls the browser workspace and its API independently of SSH tunnels and the login page.
 
@@ -42,7 +49,7 @@ Addresses to listen on; at least one is required when enabled.
 Accepted public host names or IP addresses, without schemes, ports, paths or wildcards. With backend TLS enabled, each needs a matching certificate. [Flow requirements](../../flow.md#http-requirements) can restrict this list further.
 
 <<property("tls", "TLS or name", "../../transports/tls/index.md")>>
-An inline [TLS definition](../../transports/tls/index.md) or the name of an entry in the root `tls` map. Omitted or `""` selects `tls.default` if defined; otherwise no TLS is configured. Set `tls: null` to disable TLS explicitly, including when a default exists. An unencrypted backend requires trusted [reverse-proxy mode](#upstream). `tls: {}` selects inline TLS with the default certificate files, not `tls.default`.
+An inline [TLS definition](../../transports/tls/index.md) or the name of an entry in the root `tls` map. Omitted or `""` selects `tls.default` if defined; otherwise no TLS is configured. Set `tls: null` to disable TLS explicitly, including when a default exists. An unencrypted backend requires trusted [reverse-proxy mode](#upstream) or the explicit [HTTP loopback development opt-in](#property-allowLoopbackHttp). `tls: {}` selects inline TLS with the default certificate files, not `tls.default`.
 
 <<property("upstream", "Upstream", "#upstream")>>
 Direct HTTPS or an explicitly trusted reverse proxy, including public path and port defaults.

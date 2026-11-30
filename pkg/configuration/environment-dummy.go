@@ -7,8 +7,9 @@ import (
 )
 
 var (
-	DefaultEnvironmentDummyExitCode = template.Int64Of(0)
-	DefaultEnvironmentDummyBanner   = template.MustNewString("")
+	DefaultEnvironmentDummyLoginAllowed = template.BoolOf(true)
+	DefaultEnvironmentDummyExitCode     = template.Int64Of(0)
+	DefaultEnvironmentDummyBanner       = template.MustNewString("")
 
 	_ = RegisterEnvironmentV(func() EnvironmentV {
 		return &EnvironmentDummy{}
@@ -16,12 +17,16 @@ var (
 )
 
 type EnvironmentDummy struct {
-	ExitCode template.Int64  `yaml:"exitCode,omitempty"`
-	Banner   template.String `yaml:"banner,omitempty"`
+	// An empty policy denies access; omitting it during serialization would
+	// incorrectly restore the default true when the configuration is reloaded.
+	LoginAllowed template.Bool   `yaml:"loginAllowed"`
+	ExitCode     template.Int64  `yaml:"exitCode,omitempty"`
+	Banner       template.String `yaml:"banner,omitempty"`
 }
 
 func (this *EnvironmentDummy) SetDefaults() error {
 	return setDefaults(this,
+		fixedDefault("loginAllowed", func(v *EnvironmentDummy) *template.Bool { return &v.LoginAllowed }, DefaultEnvironmentDummyLoginAllowed),
 		fixedDefault("exitCode", func(v *EnvironmentDummy) *template.Int64 { return &v.ExitCode }, DefaultEnvironmentDummyExitCode),
 		fixedDefault("banner", func(v *EnvironmentDummy) *template.String { return &v.Banner }, DefaultEnvironmentDummyBanner),
 	)
@@ -29,6 +34,7 @@ func (this *EnvironmentDummy) SetDefaults() error {
 
 func (this *EnvironmentDummy) Trim() error {
 	return trim(this,
+		noopTrim[EnvironmentDummy]("loginAllowed"),
 		noopTrim[EnvironmentDummy]("exitCode"),
 		noopTrim[EnvironmentDummy]("banner"),
 	)
@@ -36,6 +42,7 @@ func (this *EnvironmentDummy) Trim() error {
 
 func (this *EnvironmentDummy) Validate() error {
 	return validate(this,
+		func(v *EnvironmentDummy) (string, validator) { return "loginAllowed", &v.LoginAllowed },
 		func(v *EnvironmentDummy) (string, validator) { return "exitCode", &v.ExitCode },
 		func(v *EnvironmentDummy) (string, validator) { return "banner", &v.Banner },
 	)
@@ -56,14 +63,15 @@ func (this EnvironmentDummy) IsEqualTo(other any) bool {
 	case EnvironmentDummy:
 		return this.isEqualTo(&v)
 	case *EnvironmentDummy:
-		return this.isEqualTo(v)
+		return v != nil && this.isEqualTo(v)
 	default:
 		return false
 	}
 }
 
 func (this EnvironmentDummy) isEqualTo(other *EnvironmentDummy) bool {
-	return isEqual(&this.ExitCode, &other.ExitCode) &&
+	return isEqual(&this.LoginAllowed, &other.LoginAllowed) &&
+		isEqual(&this.ExitCode, &other.ExitCode) &&
 		isEqual(&this.Banner, &other.Banner)
 }
 

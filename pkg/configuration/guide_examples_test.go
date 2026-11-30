@@ -23,11 +23,16 @@ func TestGuideConfigurations(t *testing.T) {
 	hostsFile := filepath.Join(t.TempDir(), "target_known_hosts")
 	require.NoError(t, os.WriteFile(hostsFile, []byte(knownhosts.Line([]string{"target.example.org"}, sshKey)+"\n"), 0600))
 
-	for _, name := range []string{"ssh-gateway", "oidc", "recording", "management", "evidence", "keys"} {
+	for _, name := range []string{"ssh-gateway", "oidc/index", "oidc/keycloak-oidc-ssh", "recording", "management", "evidence", "keys"} {
 		t.Run(name, func(t *testing.T) {
 			markdown, err := os.ReadFile(filepath.Join("..", "..", "docs", "guides", name+".md"))
 			require.NoError(t, err)
-			yamlExample := firstGuideYAML(t, string(markdown))
+			var yamlExample string
+			if name == "oidc/keycloak-oidc-ssh" {
+				yamlExample = keycloakGuideConfiguration(t)
+			} else {
+				yamlExample = firstGuideYAML(t, string(markdown))
+			}
 			yamlExample = strings.ReplaceAll(yamlExample, "/etc/engity/bifroest/management_authorized_keys", keyFile)
 			yamlExample = strings.ReplaceAll(yamlExample, "/etc/engity/bifroest/evidence-recipient.pub", keyFile)
 			if name == "ssh-gateway" || name == "keys" {
@@ -35,13 +40,71 @@ func TestGuideConfigurations(t *testing.T) {
 				yamlExample = strings.ReplaceAll(yamlExample, "/etc/engity/bifroest/gateway-clients.pub", keyFile)
 				yamlExample = strings.ReplaceAll(yamlExample, "/etc/engity/bifroest/target_known_hosts", hostsFile)
 			}
-			if name == "oidc" {
+			if name == "oidc/index" {
 				require.Contains(t, yamlExample, "offline_access")
 			}
 			var conf Configuration
 			require.NoError(t, conf.LoadFromYaml(strings.NewReader(yamlExample), name+".md"))
 		})
 	}
+}
+
+func TestKeycloakGuideGroupAccess(t *testing.T) {
+	var conf Configuration
+	require.NoError(t, conf.LoadFromYaml(strings.NewReader(keycloakGuideConfiguration(t)), "keycloak-oidc-ssh.md"))
+	require.Len(t, conf.Flows, 1)
+	auth, ok := conf.Flows[0].Authorization.V.(*AuthorizationOidcAuthorizationCode)
+	require.True(t, ok)
+	require.Equal(t, "bifroest-ssh", auth.ClientId.String())
+	require.Equal(t, "http://localhost:8081/login/callback", auth.RedirectURL())
+	require.True(t, auth.AllowLoopbackHttp)
+	require.True(t, conf.Http.IsLoopbackHttp())
+	scopes, err := auth.Scopes.Render(nil)
+	require.NoError(t, err)
+	require.Equal(t, []string{"openid", "profile", "email"}, scopes)
+	require.True(t, auth.RetrieveIdToken)
+	require.Equal(t, RememberMeForbidden.String(), conf.Flows[0].Authorization.RememberMe.String())
+	require.Equal(t, "proactive", auth.RefreshToken.Mode)
+	require.Equal(t, "lostAccess", auth.ForceDisposeSessionOn)
+	env, ok := conf.Flows[0].Environment.V.(*EnvironmentDummy)
+	require.True(t, ok)
+
+	for _, tc := range []struct {
+		name    string
+		claims  map[string]any
+		allowed bool
+		wantErr bool
+	}{
+		{"allowed-group", map[string]any{"groups": []any{"/bifroest-ssh"}}, true, false},
+		{"multiple-groups", map[string]any{"groups": []any{"/other", "/bifroest-ssh"}}, true, false},
+		{"different-group", map[string]any{"groups": []any{"/other"}}, false, false},
+		{"same-name-under-another-parent", map[string]any{"groups": []any{"/another-team/bifroest-ssh"}}, false, false},
+		{"child-group", map[string]any{"groups": []any{"/bifroest-ssh/child"}}, false, false},
+		{"missing-leading-slash", map[string]any{"groups": []any{"bifroest-ssh"}}, false, false},
+		{"empty-groups", map[string]any{"groups": []any{}}, false, false},
+		{"null-claim", map[string]any{"groups": nil}, false, false},
+		{"missing-claim", map[string]any{}, false, true},
+		{"string-instead-of-array", map[string]any{"groups": "/bifroest-ssh"}, false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			allowed, err := env.LoginAllowed.Render(map[string]any{
+				"authorization": map[string]any{"idToken": tc.claims},
+			})
+			if tc.wantErr {
+				require.Error(t, err)
+			} else {
+				require.NoError(t, err)
+			}
+			require.Equal(t, tc.allowed, allowed)
+		})
+	}
+}
+
+func keycloakGuideConfiguration(t *testing.T) string {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join("..", "..", "contrib", "examples", "keycloak", "configuration.yaml"))
+	require.NoError(t, err)
+	return string(raw)
 }
 
 func firstGuideYAML(t *testing.T, markdown string) string {

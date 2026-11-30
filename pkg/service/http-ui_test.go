@@ -232,7 +232,9 @@ func testBrowserLoginUi(t *testing.T, requestUser bool, mode string, configure .
 				worker.Name = "worker"
 				worker.DiscoverAsSlug = "Worker"
 				worker.Requirement.Http.IncludedSlug = common.MustNewRegexp("^Worker$")
-				worker.Environment.V = &configuration.EnvironmentDummy{}
+				dummy := &configuration.EnvironmentDummy{}
+				require.NoError(t, dummy.SetDefaults())
+				worker.Environment.V = dummy
 				worker.Authorization.V = &configuration.AuthorizationSimple{Entries: configuration.AuthorizationSimpleEntries{{Name: "bob", Password: bfcrypto.Password("plain:correct")}}}
 				conf.Flows = append(conf.Flows, worker)
 			}

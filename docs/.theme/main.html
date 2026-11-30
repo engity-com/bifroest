@@ -1,5 +1,14 @@
 {%- extends "base.html" %}
 
+{%- block extrahead %}
+{{ super() }}
+{% if page and page.meta %}
+{% for meta in page.meta.get("meta", []) %}
+<meta{{ meta | xmlattr }}>
+{% endfor %}
+{% endif %}
+{%- endblock %}
+
 {%- block header %}
 <div data-md-component="outdated" data-md-color-scheme="default" hidden>
   <aside class="md-banner md-banner--warning">

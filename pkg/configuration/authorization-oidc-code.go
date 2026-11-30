@@ -213,10 +213,14 @@ func (this *Configuration) validateOidcDomains() error {
 			}
 			port = address.Port
 		}
-		if port != 443 {
+		scheme, defaultPort := "https", 443
+		if this.Http.IsLoopbackHttp() {
+			scheme, defaultPort = "http", 80
+		}
+		if port != defaultPort {
 			host += ":" + strconv.Itoa(port)
 		}
-		conf.origin = "https://" + host
+		conf.origin = scheme + "://" + host
 	}
 	return nil
 }

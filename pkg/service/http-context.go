@@ -30,6 +30,9 @@ func requestWebScope(r *http.Request, slug string) (webScope, error) {
 		return webScope{}, err
 	}
 	origin, err := bnet.CanonicalHttpsOrigin(r.Host)
+	if https.LoopbackHTTP(r) {
+		origin, err = bnet.CanonicalLoopbackHTTPOrigin(r.Host)
+	}
 	if err != nil {
 		return webScope{}, err
 	}

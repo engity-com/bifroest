@@ -5,7 +5,11 @@ import { required } from './required.ts';
 // Actual app -> independent login tab -> IdP -> SPA callback -> original
 // access issuance. Chromium enforces TLS, CSP, cookies and cross-site navigation.
 const origin = required(process.argv[2]);
-assert.match(origin, /^https:\/\/app\.example\.org:[0-9]+$/);
+const loopback = process.env.BIFROEST_TEST_LOOPBACK_HTTP === '1';
+assert.match(
+    origin,
+    loopback ? /^http:\/\/127\.0\.0\.1:[0-9]+$/ : /^https:\/\/app\.example\.org:[0-9]+$/,
+);
 const prefix = process.env.BIFROEST_TEST_HTTP_PREFIX ?? '';
 const base = origin + prefix;
 const publicPath = (path: string) => prefix + path;
@@ -14,7 +18,7 @@ const browser = await chromium.launch({
     args: ['--host-resolver-rules=MAP app.example.org 127.0.0.1', '--no-proxy-server'],
 });
 try {
-    const context = await browser.newContext({ ignoreHTTPSErrors: true });
+    const context = await browser.newContext({ ignoreHTTPSErrors: !loopback });
     context.setDefaultTimeout(10_000);
     if (prefix !== '') {
         await context.route(`${base}/api/v1/remember/resume`, async (route) => {
@@ -101,7 +105,7 @@ try {
             }
         }
         assert(step);
-        const link = required(/https:\/\/\S+/u.exec(step.message)?.[0]);
+        const link = required(/https?:\/\/\S+/u.exec(step.message)?.[0]);
         const reply = await post(
             'login/reply',
             { slug: 'Work', sequence: step.sequence },
@@ -109,12 +113,12 @@ try {
         );
         assert.equal(reply.status, 202);
         const binding = (await context.cookies(origin)).filter((cookie) =>
-            cookie.name.startsWith('__Host-bifroest-oidc-init-'),
+            cookie.name.startsWith(loopback ? 'bifroest-loopback-' : '__Host-bifroest-oidc-init-'),
         );
         assert.equal(binding.length, 1);
-        assert(required(binding[0]).secure && required(binding[0]).httpOnly);
+        assert(required(binding[0]).secure === !loopback && required(binding[0]).httpOnly);
         assert.equal(await initiatingPage.evaluate(() => document.cookie), '');
-        const victim = await browser.newContext({ ignoreHTTPSErrors: true });
+        const victim = await browser.newContext({ ignoreHTTPSErrors: !loopback });
         try {
             const page = await victim.newPage();
             const decision = page.waitForResponse(
@@ -459,6 +463,16 @@ try {
         process.stdout.write(
             'PASS: real OIDC redirect, automatic popup, lean assets and final accepted outcome\n',
         );
+    }
+    if (loopback) {
+        const cookies = await context.cookies(origin);
+        assert(cookies.some((cookie) => cookie.name.startsWith('bifroest-loopback-')));
+        assert(
+            cookies.every(
+                (cookie) => !cookie.secure && cookie.httpOnly && cookie.sameSite === 'Lax',
+            ),
+        );
+        assert(cookies.every((cookie) => !cookie.name.startsWith('__Host-')));
     }
 } finally {
     await browser.close();

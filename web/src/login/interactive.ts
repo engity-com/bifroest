@@ -1,5 +1,6 @@
 import { type Http, isToken, object, time } from '../remember/http';
 import { RememberMeError } from '../remember/protocol';
+import { browserTransportURL } from '../shared/transport';
 
 export interface LoginStep {
     readonly sequence: string;
@@ -91,7 +92,7 @@ function step(value: unknown, key: boolean): Step {
                 throw new RememberMeError('invalid-step');
             }
             const url = new URL(info.url);
-            if (url.protocol !== 'https:' || url.username || url.password) {
+            if (!browserTransportURL(url) || url.username || url.password) {
                 throw new RememberMeError('invalid-step');
             }
             device = Object.freeze({ userCode: info.userCode, url: url.href });

@@ -6,9 +6,11 @@ description: Set up OIDC login for SSH and the WebUI with Authorization Code and
 
 Sign in through your identity provider, then open a session with a normal SSH client or the WebUI. This example uses Authorization Code with PKCE and runs the session in Docker.
 
+Using Keycloak? Follow [SSH SSO with Keycloak and OIDC](keycloak-oidc-ssh.md) for a fully local setup with Docker or Podman, a realm JSON import and a group-restricted dummy environment.
+
 ## Prerequisites
 
-* A Linux [Bifröst host service](../setup/on-host.md) with access to Docker.
+* A Linux [Bifröst host service](../../setup/on-host.md) with access to Docker.
 * A domain pointing to Bifröst, with TCP port 443 reachable.
 * An OIDC provider and the `sub` claim of the user you want to allow.
 
@@ -98,7 +100,7 @@ Keep the original tab open; reloading it loses the pending login.
 | --- | --- |
 | SSH only, with browser approval | Keep global HTTPS enabled; set the flow's `http.enabled` to `false`. `/` then returns `404` if no HTTP-enabled flow remains. |
 | SSH without Bifröst HTTPS | Enable Device Authorization at the IdP and use `type: oidcDeviceAuth`. Follow the IdP's verification instructions instead of the Bifröst approval step. |
-| Saved access | Configure [`rememberMe`](../reference/authorization/oidc/authorization-code.md#property-rememberMe). Session and refresh checks still apply. |
+| Saved access | Configure [`rememberMe`](../../reference/authorization/oidc/authorization-code.md#property-rememberMe). Session and refresh checks still apply. |
 
 ## Troubleshooting
 
@@ -110,6 +112,6 @@ Keep the original tab open; reloading it loses the pending login.
 
 ## Next steps
 
-* [Authorization Code reference](../reference/authorization/oidc/authorization-code.md#refresh-token) covers refresh checks and access-loss behavior.
-* [Docker reference](../reference/environment/docker.md) explains workload privileges and isolation.
-* [Device Authorization reference](../reference/authorization/oidc/device-authorization.md) covers the alternative flow without a Bifröst HTTP connection for SSH.
+* [Authorization Code reference](../../reference/authorization/oidc/authorization-code.md#refresh-token) covers refresh checks and access-loss behavior.
+* [Docker reference](../../reference/environment/docker.md) explains workload privileges and isolation.
+* [Device Authorization reference](../../reference/authorization/oidc/device-authorization.md) covers the alternative flow without a Bifröst HTTP connection for SSH.

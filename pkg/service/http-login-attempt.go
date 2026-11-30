@@ -21,6 +21,7 @@ import (
 
 	"github.com/engity-com/bifroest/pkg/audit"
 	"github.com/engity-com/bifroest/pkg/authorization"
+	bnet "github.com/engity-com/bifroest/pkg/net"
 )
 
 const (
@@ -147,7 +148,7 @@ func (this *webService) startAttempt(w http.ResponseWriter, r *http.Request, sco
 		}
 		// The cookie name is a one-way index, not the control bearer. Its secret
 		// value never enters a JSON response, ticket, URL or browser JavaScript.
-		oidcAttempt.initiator = oidcInitiatorBinding{name: "__Host-bifroest-oidc-init-" + base64.RawURLEncoding.EncodeToString(index[:]), hash: sha256.Sum256([]byte(initiatorCookie))}
+		oidcAttempt.initiator = oidcInitiatorBinding{name: oidcCookiePrefix(scope.Origin) + "oidc-init-" + base64.RawURLEncoding.EncodeToString(index[:]), hash: sha256.Sum256([]byte(initiatorCookie))}
 	}
 	attempt := &webLoginAttempt{web: this.forService(this.service), releaseRuntime: sync.OnceFunc(releaseResult), oidcAuthentication: oidcAttempt, loginMethod: loginMethod, conn: conn, peer: peer, method: method, primaryKey: key, expires: expires, stopContext: cancel, stopShutdown: stopShutdown, done: make(chan struct{})}
 	attempt.idle = time.AfterFunc(webAttemptIdleTimeout, cancel)
@@ -303,7 +304,7 @@ func (this *webInteractiveRequest) SendOidcInfo(ctx context.Context, message str
 // SSH clients retain their existing plain-text device authorization message.
 func (this *webInteractiveRequest) SendOidcDeviceInfo(code, address string) error {
 	target, err := url.Parse(address)
-	if err != nil || target.Scheme != "https" || target.Host == "" || target.User != nil || len(address) > 4096 || strings.IndexFunc(address, unicode.IsControl) >= 0 || len(code) == 0 || len(code) > 256 || !utf8.ValidString(code) || strings.IndexFunc(code, unicode.IsControl) >= 0 {
+	if err != nil || !bnet.IsBrowserTransportURL(target) || target.Host == "" || target.User != nil || len(address) > 4096 || strings.IndexFunc(address, unicode.IsControl) >= 0 || len(code) == 0 || len(code) > 256 || !utf8.ValidString(code) || strings.IndexFunc(code, unicode.IsControl) >= 0 {
 		return fmt.Errorf("invalid device authorization instructions")
 	}
 	_, err = this.attempt.exchange(webLoginStep{Kind: "info", Device: &webOidcDeviceInfo{UserCode: code, URL: target.String()}})

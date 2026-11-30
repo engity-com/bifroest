@@ -2,6 +2,8 @@ package configuration
 
 import (
 	"fmt"
+	stdnet "net"
+	"net/netip"
 	"slices"
 	"strings"
 	"time"
@@ -27,6 +29,7 @@ const DefaultHttpMaxHeaderBytes = uint32(1 << 20)
 // starts a listener, reads certificates or initiates ACME requests.
 type Http struct {
 	Enabled                 HttpMode         `yaml:"enabled,omitempty"`
+	AllowLoopbackHttp       bool             `yaml:"allowLoopbackHttp,omitempty"`
 	WebUi                   HttpComponent    `yaml:"webUi,omitempty"`
 	SshTunnel               HttpComponent    `yaml:"sshTunnel,omitempty"`
 	LoginFlow               HttpComponent    `yaml:"loginFlow,omitempty"`
@@ -55,6 +58,10 @@ func (this *Http) IsListenerEnabled() bool {
 }
 func (this *Http) IsAcmeTlsAlpnOnly() bool {
 	return this != nil && this.Enabled == HttpAcmeTlsAlpnOnly
+}
+
+func (this *Http) IsLoopbackHttp() bool {
+	return this != nil && this.AllowLoopbackHttp && !this.Tls.IsEnabled() && !this.Upstream.IsReverseProxy()
 }
 
 func (this *Http) SetDefaults() error {
@@ -123,6 +130,26 @@ func (this *Http) validate(requireResolvedTLS bool) error {
 	if err := this.Upstream.Validate(); err != nil {
 		return configurationFieldError(this, "upstream", err)
 	}
+	if this.AllowLoopbackHttp {
+		if this.Upstream.IsReverseProxy() || this.IsAcmeTlsAlpnOnly() {
+			return fmt.Errorf("[allowLoopbackHttp] cannot be combined with reverse proxy or ACME-only mode")
+		}
+		for _, domain := range this.Domains {
+			if !net.IsLoopbackHTTPHost(domain) {
+				return fmt.Errorf("[allowLoopbackHttp] domains must be localhost, 127.0.0.1 or [::1]")
+			}
+		}
+		for _, address := range this.Addresses {
+			tcp, ok := address.Get().(*stdnet.TCPAddr)
+			if !ok {
+				return fmt.Errorf("[allowLoopbackHttp] requires loopback TCP listeners")
+			}
+			ip, _ := netip.AddrFromSlice(tcp.IP)
+			if tcp.Zone != "" || !net.IsLoopbackHTTPAddress(ip) {
+				return fmt.Errorf("[allowLoopbackHttp] requires listeners bound to 127.0.0.1 or [::1]")
+			}
+		}
+	}
 	tlsPending := !requireResolvedTLS && (this.Tls == nil && !this.tlsExplicitNull || this.Tls != nil && this.Tls.implicit)
 	if this.IsAcmeTlsAlpnOnly() {
 		if !tlsPending && !this.Tls.IsEnabled() || this.Upstream.IsReverseProxy() {
@@ -139,7 +166,7 @@ func (this *Http) validate(requireResolvedTLS bool) error {
 			}
 		}
 	}
-	if !tlsPending && this.IsEnabled() && !this.Tls.IsEnabled() && !this.Upstream.IsReverseProxy() {
+	if !tlsPending && this.IsEnabled() && !this.Tls.IsEnabled() && !this.Upstream.IsReverseProxy() && !this.AllowLoopbackHttp {
 		return fmt.Errorf("[tls] required unless upstream.mode is reverseProxy")
 	}
 	for _, field := range []struct {
@@ -186,7 +213,7 @@ func (this *Http) UnmarshalYAML(node *yaml.Node) error {
 		type raw Http
 		return decodeHttpFields(node, (*raw)(target), map[string]string{
 			"webUi": "!!map", "sshTunnel": "!!map", "loginFlow": "!!map",
-			"enabled": "!!bool|!!str", "addresses": "!!seq/!!str", "domains": "!!seq/!!str", "tls": "!!map|!!str|!!null", "upstream": "!!map",
+			"enabled": "!!bool|!!str", "allowLoopbackHttp": "!!bool", "addresses": "!!seq/!!str", "domains": "!!seq/!!str", "tls": "!!map|!!str|!!null", "upstream": "!!map",
 			"startupTimeout": "!!str", "readHeaderTimeout": "!!str", "idleTimeout": "!!str", "gracefulShutdownTimeout": "!!str", "maxHeaderBytes": "!!int",
 			"rememberMe": "!!map", "assetsDirectory": "!!str", "customCss": "!!seq/!!str", "customJs": "!!seq/!!str", "customHtmlHead": "!!str", "customHtmlBody": "!!str",
 		})
@@ -221,7 +248,7 @@ func (this *Http) IsEqualTo(other any) bool {
 	}
 }
 func (this *Http) isEqualTo(other *Http) bool {
-	return this.Enabled == other.Enabled && this.WebUi.IsEqualTo(other.WebUi) && this.SshTunnel.IsEqualTo(other.SshTunnel) && this.LoginFlow.IsEqualTo(other.LoginFlow) &&
+	return this.Enabled == other.Enabled && this.AllowLoopbackHttp == other.AllowLoopbackHttp && this.WebUi.IsEqualTo(other.WebUi) && this.SshTunnel.IsEqualTo(other.SshTunnel) && this.LoginFlow.IsEqualTo(other.LoginFlow) &&
 		this.Addresses.IsEqualTo(other.Addresses) && this.Domains.IsEqualTo(other.Domains) && this.Tls.IsEqualTo(other.Tls) &&
 		(this.Tls != nil || this.tlsExplicitNull == other.tlsExplicitNull) && this.Upstream.IsEqualTo(other.Upstream) &&
 		this.StartupTimeout.IsEqualTo(other.StartupTimeout) && this.ReadHeaderTimeout.IsEqualTo(other.ReadHeaderTimeout) && this.IdleTimeout.IsEqualTo(other.IdleTimeout) &&

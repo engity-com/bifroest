@@ -331,6 +331,7 @@ func startOidcWeb(t *testing.T, handler http.Handler) (string, string, http.Hand
 func TestOidcCodeWebLoginUsesRealPKCEAndExistingSessionPolicy(t *testing.T) {
 	svc, handler, provider, recorder := oidcCodeFixture(t, func(conf *configuration.Configuration, _ *oidcCodeProvider) {
 		conf.Flows[0].Authorization.V.(*configuration.AuthorizationOidcAuthorizationCode).Ssh.LoginMessage = template.MustNewString("SSH-only text without a browser link")
+		conf.Flows[0].Environment.V.(*configuration.EnvironmentDummy).LoginAllowed = template.MustNewBool(`{{ eq .authorization.idToken.sub "verified-subject" }}`)
 	})
 	login := func() *webAccess {
 		token, link, handler := startOidcWeb(t, handler)
@@ -360,6 +361,33 @@ func TestOidcCodeWebLoginUsesRealPKCEAndExistingSessionPolicy(t *testing.T) {
 	require.Equal(t, 1, webSessionCount(t, svc))
 }
 
+func TestOidcCodeWebLoginEnforcesDummyLoginAllowed(t *testing.T) {
+	for _, tc := range []struct {
+		name, policy string
+		status       int
+	}{
+		{"denied", `{{ eq .authorization.idToken.sub "not-the-verified-subject" }}`, http.StatusUnauthorized},
+		{"template-error", `{{ fail "dummy policy unavailable" }}`, http.StatusServiceUnavailable},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			svc, handler, provider, recorder := oidcCodeFixture(t, func(conf *configuration.Configuration, _ *oidcCodeProvider) {
+				conf.Flows[0].Environment.V.(*configuration.EnvironmentDummy).LoginAllowed = template.MustNewBool(tc.policy)
+			})
+			token, link, handler := startOidcWeb(t, handler)
+			browser := openOidcBrowser(t, handler, provider, link)
+			require.Equal(t, http.StatusOK, oidcCallbackRequest(handler, browser.callback, browser.cookie).Code)
+			finished := finishWebAttempt(t, handler, token, "Work")
+			require.Equal(t, tc.status, finished.Code, finished.Body.String())
+			require.Equal(t, "denied", oidcView(t, oidcAPI(handler, "status", map[string]string{"id": browser.id}, browser.cookie)).Status)
+			require.Zero(t, webSessionCount(t, svc))
+			require.Empty(t, auditEventsNamed(recorder.eventsSnapshot(), audit.EventNameAuthenticationCompleted))
+			svc.web.mutex.Lock()
+			defer svc.web.mutex.Unlock()
+			require.Empty(t, svc.web.access)
+		})
+	}
+}
+
 func serveOidcSSH(t *testing.T, svc *service, p *oidcCodeProvider) string {
 	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
@@ -380,7 +408,7 @@ func serveOidcSSH(t *testing.T, svc *service, p *oidcCodeProvider) string {
 }
 
 func TestOidcCodeSSHNeedsExplicitApprovalWithoutHTTPWorkloadAccess(t *testing.T) {
-	for _, decision := range []string{"approve", "deny", "wrong-code", "policy-denied", "policy-fallback", "audit-failed", "custom-message", "external-link"} {
+	for _, decision := range []string{"approve", "deny", "wrong-code", "policy-denied", "policy-fallback", "dummy-policy-denied", "dummy-policy-error", "audit-failed", "custom-message", "external-link"} {
 		t.Run(decision, func(t *testing.T) { oidcCodeSSHDecision(t, decision) })
 	}
 }
@@ -392,6 +420,12 @@ func oidcCodeSSHDecision(t *testing.T, decision string) {
 		}
 		for i := range conf.Flows {
 			conf.Flows[i].Http.Enabled = commonBool(false)
+		}
+		if decision == "dummy-policy-denied" {
+			conf.Flows[0].Environment.V.(*configuration.EnvironmentDummy).LoginAllowed = template.MustNewBool(`{{ eq .authorization.idToken.sub "not-the-verified-subject" }}`)
+		}
+		if decision == "dummy-policy-error" {
+			conf.Flows[0].Environment.V.(*configuration.EnvironmentDummy).LoginAllowed = template.MustNewBool(`{{ fail "dummy policy unavailable" }}`)
 		}
 		if decision == "policy-denied" || decision == "policy-fallback" {
 			if decision == "policy-fallback" {
@@ -490,7 +524,7 @@ func oidcCodeSSHDecision(t *testing.T, decision string) {
 	require.Len(t, view.Choices, 3)
 	require.Contains(t, view.Choices, comparison[1])
 	action := decision
-	if decision == "policy-denied" || decision == "policy-fallback" || decision == "audit-failed" || decision == "custom-message" || decision == "external-link" {
+	if decision == "policy-denied" || decision == "policy-fallback" || strings.HasPrefix(decision, "dummy-policy-") || decision == "audit-failed" || decision == "custom-message" || decision == "external-link" {
 		action = "approve"
 	}
 	code := comparison[1]

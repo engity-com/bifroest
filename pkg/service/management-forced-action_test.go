@@ -248,7 +248,9 @@ func TestForcedManagementActionReferenceSSHAndHTTPUseSameOperationTargetAndForma
 					worker.Name = "worker"
 					worker.DiscoverAsSlug = "Worker"
 					worker.Requirement.Http.IncludedSlug = common.MustNewRegexp("^Worker$")
-					worker.Environment.V = &configuration.EnvironmentDummy{}
+					dummy := &configuration.EnvironmentDummy{}
+					require.NoError(t, dummy.SetDefaults())
+					worker.Environment.V = dummy
 					conf.Flows = append(conf.Flows, worker)
 				})
 				svc := server.service
