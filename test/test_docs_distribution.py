@@ -308,13 +308,6 @@ class DocsDistributionTest(TestCase):
         anchors = set(re.findall(r'id="([^"]+)"', page)) | set(re.findall(r'\{:\s*#([^\s}]+)', page))
         self.assertLessEqual(expected, anchors)
 
-    def test_upgrade_notes_explain_separate_example_downloads(self):
-        page = (ROOT / 'docs/setup/upgrade.md').read_text(encoding='utf-8')
-        self.assertIn('Executable archives no longer include the `contrib` directory.', page)
-        self.assertIn('<<asset_url("contrib")>>', page)
-        self.assertIn('Existing installed configuration files are unchanged.', page)
-        self.assertIn('(distribution.md#archive)', page)
-
     def test_rendered_examples_select_the_documentation_release(self):
         page = (ROOT / 'docs/setup/distribution.md').read_text(encoding='utf-8')
         template = jinja2.Environment(

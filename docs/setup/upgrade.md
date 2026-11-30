@@ -8,10 +8,6 @@ These notes apply to an upgrade from any v0.7.x release to <<release_name()>>. T
 
 <p id="upgrade-predecessor" data-release="<<release_name()>>" hidden></p>
 
-## Executable archives
-
-Executable archives no longer include the `contrib` directory. If your installation or update scripts copy example configurations or service definitions from an extracted archive, download those files from the matching release's [source tree](<<asset_url("contrib")>>) instead. Existing installed configuration files are unchanged. See [downloads and distributions](distribution.md#archive) for the archive contents.
-
 ## Session storage
 
 ### `session.storage` (filesystem)
