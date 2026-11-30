@@ -8,12 +8,14 @@ import (
 	"io"
 	gos "os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
 
 	bib "github.com/engity-com/bifroest/internal/build"
+	"github.com/engity-com/bifroest/internal/build/browser"
 	"github.com/engity-com/bifroest/internal/build/images"
 	"github.com/engity-com/bifroest/pkg/common"
 	"github.com/engity-com/bifroest/pkg/sys"
@@ -143,12 +145,11 @@ func TestReleaseLicenseImageItems(t *testing.T) {
 	}
 }
 
-func TestReleaseArchivesKeepLicensesAndNoticesWithoutSeparateNoticeDownloads(t *testing.T) {
+func TestDefaultReleaseArchivesKeepLicensesAndNoticesWithoutContrib(t *testing.T) {
 	for _, targetOs := range []sys.Os{sys.OsLinux, sys.OsDarwin, sys.OsWindows} {
 		t.Run(targetOs.String(), func(t *testing.T) {
 			build, bc := testReleaseManifestBuild(t)
 			build.buildContextP.Store(bc)
-			build.archive.includedResources = nil
 			platform := &bib.Platform{Os: targetOs, Arch: sys.ArchAmd64, Edition: sys.EditionGeneric}
 			binary := testReleaseManifestFile(t, bc, platform, buildArtifactTypeBinary, "binary", "binary", nil)
 			notice := testReleaseManifestFile(t, bc, platform, buildArtifactTypeNotice, "notice.txt", "third-party notices", nil)
@@ -156,6 +157,7 @@ func TestReleaseArchivesKeepLicensesAndNoticesWithoutSeparateNoticeDownloads(t *
 			binary.thirdPartyLicenseInventory = testThirdPartyLicenseInventory()
 			testBrowserManifest(t, binary)
 			t.Chdir(filepath.Join("..", ".."))
+			require.DirExists(t, "contrib", "exercise default packaging with contrib present")
 
 			archive, err := build.archive.create(t.Context(), binary)
 			require.NoError(t, err)
@@ -184,9 +186,16 @@ func TestReleaseArchivesKeepLicensesAndNoticesWithoutSeparateNoticeDownloads(t *
 				contents = readTarFileContents(t, compressed)
 			}
 			require.Equal(t, "third-party notices", contents[thirdPartyNoticesFilename])
+			require.Equal(t, "binary", contents[targetOs.AppendExtToFilename(build.prefix)])
+			require.NotEmpty(t, contents["README.md"])
+			require.NotEmpty(t, contents["SECURITY.md"])
+			require.NotEmpty(t, contents[browser.ArchiveFilename])
 			require.NotEmpty(t, contents["LICENSE"])
 			require.NotEmpty(t, contents["LICENSES/Apache-2.0.txt"])
 			require.NotEmpty(t, contents["LICENSES/"+goToolchainLicenseFile])
+			for name := range contents {
+				require.NotContains(t, strings.Split(filepath.ToSlash(name), "/"), "contrib", name)
+			}
 			require.False(t, notice.t.canBePublished())
 		})
 	}

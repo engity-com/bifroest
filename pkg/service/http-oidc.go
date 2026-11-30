@@ -18,6 +18,7 @@ import (
 	"github.com/engity-com/bifroest/pkg/authorization"
 	"github.com/engity-com/bifroest/pkg/configuration"
 	bconn "github.com/engity-com/bifroest/pkg/connection"
+	bnet "github.com/engity-com/bifroest/pkg/net"
 )
 
 const (
@@ -393,14 +394,31 @@ func (this *webService) Login(req authorization.InteractiveRequest, client *auth
 	}
 }
 
-func oidcCookieName(id string) string { return "__Host-bifroest-oidc-" + id }
+func oidcCookiePrefix(origin string) string {
+	value, _ := url.Parse(origin)
+	if bnet.IsLoopbackHTTPURL(value) {
+		// Cookies are not port-isolated. Give each HTTP development origin its
+		// own namespace, and never reuse the production __Host- cookie names.
+		sum := sha256.Sum256([]byte(origin))
+		return fmt.Sprintf("bifroest-loopback-%x-", sum[:8])
+	}
+	return "__Host-bifroest-"
+}
 
-func oidcCookie(w http.ResponseWriter, id, value string, expires time.Time) {
-	setOidcCookie(w, oidcCookieName(id), value, expires)
+func oidcCookieName(id string, origin ...string) string {
+	value := ""
+	if len(origin) > 0 {
+		value = origin[0]
+	}
+	return oidcCookiePrefix(value) + "oidc-" + id
+}
+
+func oidcCookie(w http.ResponseWriter, id, value string, expires time.Time, origin ...string) {
+	setOidcCookie(w, oidcCookieName(id, origin...), value, expires)
 }
 
 func setOidcCookie(w http.ResponseWriter, name, value string, expires time.Time) {
-	http.SetCookie(w, &http.Cookie{Name: name, Value: value, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode, Expires: expires})
+	http.SetCookie(w, &http.Cookie{Name: name, Value: value, Path: "/", Secure: !strings.HasPrefix(name, "bifroest-loopback-"), HttpOnly: true, SameSite: http.SameSiteLaxMode, Expires: expires})
 }
 
 func oidcBoundCookie(r *http.Request, name string, expected [32]byte) bool {
@@ -422,7 +440,7 @@ func (this oidcInitiatorBinding) matches(r *http.Request) bool {
 }
 
 func oidcBound(r *http.Request, tx *oidcBrowserTransaction) bool {
-	return tx.id != "" && oidcBoundCookie(r, oidcCookieName(tx.id), tx.binding)
+	return tx.id != "" && oidcBoundCookie(r, oidcCookieName(tx.id, tx.origin), tx.binding)
 }
 
 // Documents never start/consume/exchange a login. Even a callback only loads
@@ -542,7 +560,7 @@ func (this *webService) serveOidcAPI(w http.ResponseWriter, r *http.Request) {
 			cookie, _ := r.Cookie(tx.initiator.name) // Already validated above.
 			setOidcCookie(w, tx.initiator.name, cookie.Value, expires.Add(time.Minute))
 		}
-		oidcCookie(w, id, binding, expires.Add(time.Minute))
+		oidcCookie(w, id, binding, expires.Add(time.Minute), tx.origin)
 		view := this.oidcViewLocked(tx)
 		view.URL = tx.client.CodeAuthorizationURLFor(state, nonce, verifier, tx.redirect)
 		webJSONResponse(w, 200, view)

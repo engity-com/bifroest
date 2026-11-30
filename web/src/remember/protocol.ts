@@ -1,3 +1,4 @@
+import { browserTransportURL } from '../shared/transport';
 import { resourceID, uuidEqual } from '../shared/uuid';
 export interface Scope {
     readonly origin: string;
@@ -54,7 +55,7 @@ export function validateScope(scope: Scope): void {
         throw new RememberMeError('unavailable');
     }
     if (
-        parsed.protocol !== 'https:' ||
+        !browserTransportURL(parsed) ||
         parsed.origin !== scope.origin ||
         parsed.hostname.endsWith('.') ||
         scope.origin.length > 320 ||

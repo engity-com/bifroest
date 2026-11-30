@@ -41,6 +41,7 @@ type OidcDeviceAuthAuthorizer struct {
 	issuer             string
 	provider           *coidc.Provider
 	verifier           *coidc.IDTokenVerifier
+	httpClient         *http.Client
 	refreshLocks       OidcSessionLocks
 	sharedRefreshLocks *OidcSessionLocks
 }
@@ -75,9 +76,10 @@ func newOidcAuthorizer(ctx context.Context, flow configuration.FlowName, conf *c
 	if issuer == nil {
 		return failf("issuer is empty")
 	}
-	if err := requireOidcHttpsEndpoint("issuer", issuer.String()); err != nil {
+	if err := requireOidcEndpoint("issuer", issuer.String(), conf.AllowLoopbackHttp); err != nil {
 		return fail(err)
 	}
+	ctx = oidcHTTPContext(ctx, conf.AllowLoopbackHttp)
 
 	provider, err := coidc.NewProvider(ctx, issuer.String())
 	if err != nil {
@@ -108,9 +110,18 @@ func newOidcAuthorizer(ctx context.Context, flow configuration.FlowName, conf *c
 	var metadata struct {
 		TokenEndpointAuthMethodsSupported []string `json:"token_endpoint_auth_methods_supported"`
 		CodeChallengeMethodsSupported     []string `json:"code_challenge_methods_supported"`
+		JwksURL                           string   `json:"jwks_uri"`
+		UserInfoURL                       string   `json:"userinfo_endpoint"`
 	}
 	if err := provider.Claims(&metadata); err != nil {
 		return failf("cannot evaluate OIDC provider metadata: %w", err)
+	}
+	for name, endpoint := range map[string]string{"JWKS endpoint": metadata.JwksURL, "UserInfo endpoint": metadata.UserInfoURL} {
+		if endpoint != "" {
+			if err := requireOidcEndpoint(name, endpoint, conf.AllowLoopbackHttp); err != nil {
+				return fail(err)
+			}
+		}
 	}
 	if code != nil {
 		openid := false
@@ -134,14 +145,14 @@ func newOidcAuthorizer(ctx context.Context, flow configuration.FlowName, conf *c
 	if err != nil {
 		return fail(err)
 	}
-	if err := requireOidcHttpsEndpoint("token endpoint", endpoint.TokenURL); err != nil {
+	if err := requireOidcEndpoint("token endpoint", endpoint.TokenURL, conf.AllowLoopbackHttp); err != nil {
 		return fail(err)
 	}
 	grantEndpoint, grantName := endpoint.DeviceAuthURL, "device authorization endpoint"
 	if code != nil {
 		grantEndpoint, grantName = endpoint.AuthURL, "authorization endpoint"
 	}
-	if err := requireOidcHttpsEndpoint(grantName, grantEndpoint); err != nil {
+	if err := requireOidcEndpoint(grantName, grantEndpoint, conf.AllowLoopbackHttp); err != nil {
 		return fail(err)
 	}
 
@@ -163,6 +174,7 @@ func newOidcAuthorizer(ctx context.Context, flow configuration.FlowName, conf *c
 		}),
 	}
 	result.sharedRefreshLocks, _ = ctx.Value(oidcSessionLocksContextKey{}).(*OidcSessionLocks)
+	result.httpClient, _ = ctx.Value(oauth2.HTTPClient).(*http.Client)
 	if code != nil {
 		result.oauth2Config.RedirectURL = code.RedirectURL()
 		if result.oauth2Config.RedirectURL == "" {
@@ -211,14 +223,7 @@ func sameOrigin(left, right *url.URL) bool {
 }
 
 func requireOidcHttpsEndpoint(name, raw string) error {
-	endpoint, err := url.Parse(raw)
-	if err != nil {
-		return errors.Config.Newf("%s is invalid: %w", name, err)
-	}
-	if !strings.EqualFold(endpoint.Scheme, "https") || endpoint.Host == "" {
-		return errors.Config.Newf("%s must be an absolute HTTPS URL", name)
-	}
-	return nil
+	return requireOidcEndpoint(name, raw, false)
 }
 
 func effectiveOriginPort(value *url.URL) string {
@@ -238,8 +243,8 @@ func effectiveOriginPort(value *url.URL) string {
 	}
 }
 
-func withBasicClientAuthentication(ctx context.Context, endpoint, clientId, clientSecret string) (context.Context, error) {
-	if err := requireOidcHttpsEndpoint("client authentication endpoint", endpoint); err != nil {
+func withBasicClientAuthentication(ctx context.Context, endpoint, clientId, clientSecret string, allowLoopback ...bool) (context.Context, error) {
+	if err := requireOidcEndpoint("client authentication endpoint", endpoint, len(allowLoopback) > 0 && allowLoopback[0]); err != nil {
 		return nil, err
 	}
 	target, err := url.Parse(endpoint)
@@ -265,8 +270,8 @@ func withBasicClientAuthentication(ctx context.Context, endpoint, clientId, clie
 	return context.WithValue(ctx, oauth2.HTTPClient, &copyOfClient), nil
 }
 
-func withSameOriginRedirects(ctx context.Context, endpoint string) (context.Context, error) {
-	if err := requireOidcHttpsEndpoint("OAuth endpoint", endpoint); err != nil {
+func withSameOriginRedirects(ctx context.Context, endpoint string, allowLoopback ...bool) (context.Context, error) {
+	if err := requireOidcEndpoint("OAuth endpoint", endpoint, len(allowLoopback) > 0 && allowLoopback[0]); err != nil {
 		return nil, err
 	}
 	target, err := url.Parse(endpoint)
@@ -570,7 +575,7 @@ func (this *OidcDeviceAuthAuthorizer) refreshSession(ctx context.Context, sess s
 		ctx, cancel = context.WithDeadline(ctx, deadline)
 		defer cancel()
 	}
-	ctx, err := withSameOriginRedirects(ctx, this.oauth2Config.Endpoint.TokenURL)
+	ctx, err := withSameOriginRedirects(this.httpContext(ctx), this.oauth2Config.Endpoint.TokenURL, this.conf != nil && this.conf.AllowLoopbackHttp)
 	if err != nil {
 		return retry, false, fmt.Errorf("cannot prepare OIDC refresh: %w", err)
 	}
@@ -994,14 +999,14 @@ func (this *OidcDeviceAuthAuthorizer) initiateDeviceAuth(ctx context.Context) (*
 		options []oauth2.AuthCodeOption
 		err     error
 	)
-	ctx, err = withSameOriginRedirects(ctx, this.oauth2Config.Endpoint.DeviceAuthURL)
+	ctx, err = withSameOriginRedirects(this.httpContext(ctx), this.oauth2Config.Endpoint.DeviceAuthURL, this.allowLoopbackHTTP())
 	if err != nil {
 		return failf("cannot prepare device authorization redirect policy: %w", err)
 	}
 	if this.oauth2Config.Endpoint.AuthStyle == oauth2.AuthStyleInParams {
 		options = append(options, oauth2.SetAuthURLParam("client_secret", this.oauth2Config.ClientSecret))
 	} else {
-		ctx, err = withBasicClientAuthentication(ctx, this.oauth2Config.Endpoint.DeviceAuthURL, this.oauth2Config.ClientID, this.oauth2Config.ClientSecret)
+		ctx, err = withBasicClientAuthentication(ctx, this.oauth2Config.Endpoint.DeviceAuthURL, this.oauth2Config.ClientID, this.oauth2Config.ClientSecret, this.allowLoopbackHTTP())
 		if err != nil {
 			return failf("cannot prepare device client authentication: %w", err)
 		}
@@ -1009,6 +1014,13 @@ func (this *OidcDeviceAuthAuthorizer) initiateDeviceAuth(ctx context.Context) (*
 	response, err := this.oauth2Config.DeviceAuth(ctx, options...)
 	if err != nil {
 		return failf("cannot initiate successful device auth: %w", err)
+	}
+	for _, endpoint := range []string{response.VerificationURI, response.VerificationURIComplete} {
+		if endpoint != "" {
+			if err := requireOidcEndpoint("device verification URI", endpoint, this.allowLoopbackHTTP()); err != nil {
+				return fail(err)
+			}
+		}
 	}
 
 	return response, err
@@ -1030,7 +1042,7 @@ func (this *OidcDeviceAuthAuthorizer) retrieveDeviceAuthToken(ctx context.Contex
 		return failf(errors.System, "no device auth response provided")
 	}
 
-	ctx, err := withSameOriginRedirects(ctx, this.oauth2Config.Endpoint.TokenURL)
+	ctx, err := withSameOriginRedirects(this.httpContext(ctx), this.oauth2Config.Endpoint.TokenURL, this.allowLoopbackHTTP())
 	if err != nil {
 		return failf(errors.Network, "cannot prepare token endpoint redirect policy: %w", err)
 	}
@@ -1104,7 +1116,7 @@ func (this *OidcDeviceAuthAuthorizer) getUserInfo(ctx context.Context, token *oi
 		ctx = context.Background()
 	}
 
-	result, err := this.provider.UserInfo(ctx, oauth2.StaticTokenSource(token.Token))
+	result, err := this.provider.UserInfo(this.httpContext(ctx), oauth2.StaticTokenSource(token.Token))
 	if err != nil {
 		if this.code != nil {
 			return failf(errors.Permission, "OIDC UserInfo request failed")

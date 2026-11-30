@@ -81,7 +81,7 @@ func (this *OidcDeviceAuthAuthorizer) ExchangeCodeFor(ctx context.Context, code,
 	if this.code == nil {
 		return nil, fmt.Errorf("code grant unavailable")
 	}
-	ctx, err := withSameOriginRedirects(ctx, this.oauth2Config.Endpoint.TokenURL)
+	ctx, err := withSameOriginRedirects(this.httpContext(ctx), this.oauth2Config.Endpoint.TokenURL, this.allowLoopbackHTTP())
 	if err != nil {
 		return nil, fmt.Errorf("code exchange unavailable")
 	}

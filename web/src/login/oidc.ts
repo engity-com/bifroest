@@ -145,7 +145,12 @@ export async function oidcRequest(
             throw new OidcError();
         }
         if (
-            url.protocol !== 'https:' ||
+            // Keep this lean login entry independent of worker protocol chunks.
+            (url.protocol !== 'https:' &&
+                !(
+                    url.protocol === 'http:' &&
+                    ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+                )) ||
             url.username ||
             url.password ||
             value.status !== 'redirected' ||

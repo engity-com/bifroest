@@ -1,11 +1,13 @@
-// Extract only HTTPS links without embedded credentials, never HTML. Automatic
+import { browserTransportURL } from '../shared/transport';
+
+// Extract HTTPS or literal HTTP loopback links, without credentials or HTML. Automatic
 // OIDC navigation additionally validates the exact same-origin ticket route.
 export function verificationLink(message: string): string | null {
-    for (const value of message.match(/\bhttps:\/\/[^\s<>"']+/gu) ?? []) {
+    for (const value of message.match(/\bhttps?:\/\/[^\s<>"']+/gu) ?? []) {
         try {
             const parsed = new URL(value);
             if (
-                parsed.protocol === 'https:' &&
+                browserTransportURL(parsed) &&
                 parsed.username === '' &&
                 parsed.password === '' &&
                 parsed.hostname !== ''

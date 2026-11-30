@@ -31,7 +31,10 @@ Controls saved browser and SSH access. Current session and refresh checks still 
 <<property("issuer", "URL", "../../data-type.md#url", template_context="../../context/core.md", required=True)>>
 Issuer URL supplied by the IdP, for example `https://idp.example.org/realms/company`.
 
-The issuer and discovered device-authorization/token endpoints must use HTTPS. For a private CA, configure `SSL_CERT_FILE` in the Bifröst service environment.
+The issuer and discovered endpoints must use HTTPS unless the local-development exception below is enabled. For a private CA, configure `SSL_CERT_FILE` in the Bifröst service environment.
+
+<<property("allowLoopbackHttp", "bool", default=False)>>
+Permit HTTP only for `localhost`, `127.0.0.1` and `[::1]` IdP URLs. The same [endpoint, proxy and connection restrictions](authorization-code.md#property-allowLoopbackHttp) as Authorization Code apply, including to device verification links. This does not enable an HTTP listener on Bifröst or disable HTTPS certificate verification. Use disposable local test identities only.
 
 <<property("clientId", "string", template_context="../../context/core.md", required=True)>>
 Client ID registered at the IdP.

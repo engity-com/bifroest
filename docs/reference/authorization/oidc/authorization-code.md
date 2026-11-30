@@ -41,7 +41,12 @@ Controls saved browser and SSH access. Current session and refresh checks still 
 <<property("issuer", "URL", "../../data-type.md#url", template_context="../../context/core.md", required=True)>>
 Issuer URL supplied by the IdP, for example `https://idp.example.org/realms/company`.
 
-The issuer and discovered authorization/token endpoints must use HTTPS. For a private CA, configure `SSL_CERT_FILE` in the Bifröst service environment.
+The issuer and discovered endpoints must use HTTPS unless the following local-development exception is enabled. For a private CA, configure `SSL_CERT_FILE` in the Bifröst service environment.
+
+<<property("allowLoopbackHttp", "bool", default=False)>>
+Allow HTTP only for IdP URLs using `localhost`, `127.0.0.1` or `[::1]`. Discovery, authorization, token, JWKS and UserInfo URLs and network requests are checked; HTTP redirects to other hosts are rejected. Local HTTP bypasses environment proxies, resolves `localhost` only to literal loopback addresses and checks the actual connection before sending HTTP data. HTTPS keeps normal certificate verification.
+
+This authorizer setting does not enable HTTP on Bifröst itself. For a local HTTP callback/WebUI, also set [`http.allowLoopbackHttp`](../../connection/http/index.md#property-allowLoopbackHttp) and bind the listener to loopback. Use disposable test identities only; a container service name or private network is not loopback.
 
 <<property("clientId", "string", template_context="../../context/core.md", required=True)>>
 Client ID registered at the IdP.
@@ -152,7 +157,7 @@ domain: gateway.example.org
 loginTimeout: 2m
 ```
 
-For a complete SSH and WebUI configuration, see the [OIDC login guide](../../../guides/oidc.md#configuration).
+For a complete SSH and WebUI configuration, see the [OIDC login guide](../../../guides/oidc/index.md#configuration).
 
 Changing an existing flow's grant requires a new login; it does not migrate saved access.
 

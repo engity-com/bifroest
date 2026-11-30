@@ -1,0 +1,66 @@
+{
+  "realm": "company",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "groups": [{ "name": "bifroest-ssh" }],
+  "clients": [
+    {
+      "clientId": "bifroest-ssh",
+      "protocol": "openid-connect",
+      "clientAuthenticatorType": "client-secret",
+      "publicClient": false,
+      "fullScopeAllowed": false,
+      "secret": "local-demo-client-secret",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://localhost:8081/login/callback"],
+      "webOrigins": [],
+      "defaultClientScopes": ["profile", "email"],
+      "optionalClientScopes": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "oauth2.device.authorization.grant.enabled": "false",
+        "use.refresh.tokens": "true"
+      },
+      "protocolMappers": [
+        {
+          "name": "bifroest-groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "claim.name": "groups",
+            "full.path": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "enabled": true,
+      "firstName": "Alice",
+      "lastName": "Demo",
+      "email": "alice@example.test",
+      "emailVerified": true,
+      "groups": ["/bifroest-ssh"],
+      "credentials": [{ "type": "password", "value": "alice-demo-only", "temporary": false }]
+    },
+    {
+      "username": "bob",
+      "enabled": true,
+      "firstName": "Bob",
+      "lastName": "Demo",
+      "email": "bob@example.test",
+      "emailVerified": true,
+      "groups": [],
+      "credentials": [{ "type": "password", "value": "bob-demo-only", "temporary": false }]
+    }
+  ]
+}

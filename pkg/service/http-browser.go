@@ -22,6 +22,7 @@ import (
 	"github.com/engity-com/bifroest/pkg/authorization"
 	"github.com/engity-com/bifroest/pkg/configuration"
 	bconn "github.com/engity-com/bifroest/pkg/connection"
+	"github.com/engity-com/bifroest/pkg/https"
 	"github.com/engity-com/bifroest/pkg/webui"
 )
 
@@ -628,7 +629,16 @@ func (this *webService) describe(w http.ResponseWriter, r *http.Request) {
 		webError(w, http.StatusServiceUnavailable, "discovery unavailable")
 		return
 	}
-	description, err := this.service.authorizerDiscovery.DescribeHttpLogin(r.Host, slug)
+	describe := func(slug string) (authorization.HttpLoginDescription, error) {
+		if https.LoopbackHTTP(r) {
+			if provider, ok := this.service.authorizerDiscovery.(authorization.HttpOriginLoginDescriber); ok {
+				return provider.DescribeHttpLoginOrigin(scope.Origin, slug)
+			}
+			return authorization.HttpLoginDescription{}, fmt.Errorf("loopback HTTP discovery unavailable")
+		}
+		return this.service.authorizerDiscovery.DescribeHttpLogin(r.Host, slug)
+	}
+	description, err := describe(slug)
 	if err != nil {
 		webError(w, http.StatusServiceUnavailable, "discovery unavailable")
 		return
@@ -643,7 +653,7 @@ func (this *webService) describe(w http.ResponseWriter, r *http.Request) {
 	}
 	root := description
 	if slug != "" {
-		root, err = this.service.authorizerDiscovery.DescribeHttpLogin(r.Host, "")
+		root, err = describe("")
 		if err != nil {
 			webError(w, http.StatusServiceUnavailable, "discovery unavailable")
 			return

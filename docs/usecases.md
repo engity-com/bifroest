@@ -38,7 +38,7 @@ session:
   maxTimeout: 5m
 ```
 
-These are **example values**, not a claim that adding this snippet guarantees the deadline. Account and process cleanup depends on the selected [environment](reference/environment/index.md). Validate the complete path, including other login methods and targets, against your organization's actual control. See the [OIDC guide](guides/oidc.md) for a first login.
+These are **example values**, not a claim that adding this snippet guarantees the deadline. Account and process cleanup depends on the selected [environment](reference/environment/index.md). Validate the complete path, including other login methods and targets, against your organization's actual control. See the [OIDC guide](guides/oidc/index.md) for a first login.
 
 If your requirement is only the capability to disable remote access within a deadline, measure that operation separately; it is not proof that every session or credential of a departing person has been revoked.
 

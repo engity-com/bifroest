@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -67,22 +66,14 @@ func (this BrowserBindingSpec) Validate() error {
 		return ErrInvalidBrowserBinding
 	}
 	parsed, err := url.Parse(this.Origin)
-	if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil || parsed.Path != "" || parsed.RawQuery != "" || parsed.ForceQuery || parsed.Fragment != "" || parsed.RawFragment != "" {
+	if err != nil || !bnet.IsBrowserTransportURL(parsed) || parsed.Host == "" || parsed.User != nil || parsed.Path != "" || parsed.RawQuery != "" || parsed.ForceQuery || parsed.Fragment != "" || parsed.RawFragment != "" {
 		return ErrInvalidBrowserBinding
 	}
-	host, err := bnet.CanonicalHttpHost(parsed.Host)
-	if err != nil {
-		return ErrInvalidBrowserBinding
+	canonical, err := bnet.CanonicalHttpsOrigin(parsed.Host)
+	if parsed.Scheme == "http" {
+		canonical, err = bnet.CanonicalLoopbackHTTPOrigin(parsed.Host)
 	}
-	authority := host
-	if port := parsed.Port(); port != "" {
-		number, err := strconv.ParseUint(port, 10, 16)
-		if err != nil || number == 0 || number == 443 {
-			return ErrInvalidBrowserBinding
-		}
-		authority += ":" + strconv.FormatUint(number, 10)
-	}
-	if this.Origin != "https://"+authority || len(this.Origin) > 320 || bnet.ValidateHttpSlug(this.Slug) != nil {
+	if err != nil || this.Origin != canonical || len(this.Origin) > 320 || bnet.ValidateHttpSlug(this.Slug) != nil {
 		return ErrInvalidBrowserBinding
 	}
 	if this.Identity.Validate() != nil || this.Target.Validate() != nil || len(this.User) > 256 || !utf8.ValidString(this.User) || strings.ContainsFunc(this.User, unicode.IsControl) {

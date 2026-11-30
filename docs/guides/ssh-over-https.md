@@ -59,5 +59,5 @@ Use a curl build with working WSS duplex support and replace only `ProxyCommand`
 ## Next steps
 
 * [SSH gateway to an OpenSSH server](ssh-gateway.md) routes authenticated sessions to a private SSH target.
-* [OIDC login](oidc.md) adds identity-provider authentication to SSH connections.
+* [OIDC login](oidc/index.md) adds identity-provider authentication to SSH connections.
 * [HTTP connection reference](../reference/connection/http/index.md#ssh-tunnel) covers tunnel switches, TLS configuration and curl compatibility.

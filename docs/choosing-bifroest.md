@@ -13,7 +13,7 @@ Bifröst combines **who may connect** with **where their session runs** in confi
 
 * **OpenSSH when direct SSH is unavailable:** Use [OpenSSH and curl over HTTPS or WSS](guides/ssh-over-https.md) where your network permits that transport. No Bifröst-specific tunnel client, direct SSH listener or WebUI login is required. Normal SSH authentication, host-key checks, SFTP and forwarding policies still apply.
 * **Browser shells and management:** Enable [HTTPS browser access](guides/browser-access.md) when users cannot install an SSH client. Terminal flows open shells; authorized management flows can inspect sessions and disconnect or dispose of them. Direct SSH does not require HTTPS, and an SSH tunnel does not require the browser interface.
-* **OIDC access with standard clients:** Use [Authorization Code with PKCE or Device Authorization](guides/oidc.md) through SSH or the WebUI. Code Flow requires Bifröst HTTPS, but workload flows can remain SSH-only.
+* **OIDC access with standard clients:** Use [Authorization Code with PKCE or Device Authorization](guides/oidc/index.md) through SSH or the WebUI. Code Flow requires Bifröst HTTPS, but workload flows can remain SSH-only.
 * **Reconnect without repeating every login:** [RememberMe](reference/data-type.md#rememberme) lets supported authorizations remember an SSH key or browser after successful login, reducing repeated password/MFA or IdP prompts. Access checks, revocation and session lifetimes still apply; it does not restore the previous shell.
 
 ### Session environments

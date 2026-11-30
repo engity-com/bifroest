@@ -15,6 +15,13 @@ import (
 )
 
 type upstreamContextKey struct{}
+type loopbackHTTPContextKey struct{}
+
+// LoopbackHTTP is set only after direct transport/peer/authority validation.
+func LoopbackHTTP(r *http.Request) bool {
+	value, _ := r.Context().Value(loopbackHTTPContextKey{}).(bool)
+	return value
+}
 
 // UpstreamRequest is validated ingress metadata, separate from backend TLS.
 type UpstreamRequest struct {

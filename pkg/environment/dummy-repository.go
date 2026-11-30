@@ -28,8 +28,8 @@ type DummyRepository struct {
 	conf *configuration.EnvironmentDummy
 }
 
-func (this *DummyRepository) WillBeAccepted(_ Context) (bool, error) {
-	return true, nil
+func (this *DummyRepository) WillBeAccepted(ctx Context) (bool, error) {
+	return this.conf.LoginAllowed.Render(ctx)
 }
 
 func (this *DummyRepository) DoesSupportPty(_ Context, _ essh.Pty) (bool, error) {
@@ -37,6 +37,13 @@ func (this *DummyRepository) DoesSupportPty(_ Context, _ essh.Pty) (bool, error)
 }
 
 func (this *DummyRepository) Ensure(req Request) (Environment, error) {
+	accepted, err := this.WillBeAccepted(req)
+	if err != nil {
+		return nil, err
+	}
+	if !accepted {
+		return nil, ErrNotAcceptable
+	}
 	sess := req.Authorization().FindSession()
 	if sess == nil {
 		return nil, errors.System.Newf("authorization without session")

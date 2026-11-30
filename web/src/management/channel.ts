@@ -8,6 +8,7 @@ import { isCatalogWarmupResponse } from '../remember/catalog-error';
 import type { AccessSnapshot } from '../remember/client';
 import { type ArtifactResponseImage, object } from '../remember/http';
 import { RememberMeError } from '../remember/protocol';
+import { sameWebSocketOrigin, webSocketProtocol } from '../shared/transport';
 import { publicPath } from '../shared/upstream';
 import { resourceID } from '../shared/uuid';
 import {
@@ -83,9 +84,7 @@ export class ManagementConnection {
         access: { snapshot(): AccessSnapshot; managementToken(): string },
         changed: (state: TerminalState) => void,
         factory: SocketFactory = (url, selected) => {
-            const check = new URL(url);
-            check.protocol = 'https:';
-            if (check.origin !== location.origin) {
+            if (!sameWebSocketOrigin(url, location.origin)) {
                 throw new Error('foreign management origin');
             }
             return new WebSocket(url, selected);
@@ -105,7 +104,7 @@ export class ManagementConnection {
         });
         void this.#ready.catch(() => {});
         const url = new URL(publicPath('/api/v1/management/channel'), snapshot.scope.origin);
-        url.protocol = 'wss:';
+        url.protocol = webSocketProtocol(snapshot.scope.origin);
         this.#socket = factory(url.href, protocol);
         this.#socket.binaryType = 'arraybuffer';
         this.#openTimer = setTimeout(() => this.#stop('timeout'), 5000);

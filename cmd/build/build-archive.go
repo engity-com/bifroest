@@ -24,7 +24,6 @@ func newBuildArchive(b *build) *buildArchive {
 		includedResources: []string{
 			"README.md",
 			"SECURITY.md",
-			"contrib/**/*",
 		},
 	}
 }

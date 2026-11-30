@@ -1,6 +1,7 @@
 import type { AccessSnapshot } from '../remember';
 import { object } from '../remember/http';
 import { RememberMeError } from '../remember/protocol';
+import { sameWebSocketOrigin, webSocketProtocol } from '../shared/transport';
 import { publicPath } from '../shared/upstream';
 import { resourceID } from '../shared/uuid';
 import {
@@ -62,9 +63,7 @@ const uuid = { test: resourceID };
 const encoder = new TextEncoder();
 
 function nativeSocket(url: string, selected: string): Socket {
-    const parsed = new URL(url);
-    parsed.protocol = 'https:';
-    if (parsed.origin !== location.origin) {
+    if (!sameWebSocketOrigin(url, location.origin)) {
         throw new Error('foreign terminal origin');
     }
     return new WebSocket(url, selected);
@@ -143,7 +142,7 @@ export class TerminalConnection {
         this.#onState = onState;
         this.#pty = task.pty;
         const url = new URL(publicPath('/api/v1/terminal'), scope.origin);
-        url.protocol = 'wss:';
+        url.protocol = webSocketProtocol(scope.origin);
         this.#proof = () => access.terminalToken();
         this.#socket = factory(url.href, protocol);
         this.#socket.binaryType = 'arraybuffer';

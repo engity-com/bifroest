@@ -15,6 +15,19 @@ This feature is usually only makes sense for cases where you want to create dumm
 <<property("type", "Environment Type", default="dummy", required=True)>>
 Has to be set to `dummy` to enable the dummy environment.
 
+<<property("loginAllowed", "bool", template_context="../context/authorization.md", default=True)>>
+Whether an authenticated user may enter this environment. Evaluated before a successful login is accepted and checked again when ensuring the environment. `false` or a template evaluation error denies access, before the banner is displayed.
+
+<h4 id="property-loginAllowed-examples">Example</h4>
+
+```yaml
+# Allows users with the field `shell` is equal to `true`
+# in their ID Token returned by the IdP to login.
+loginAllowed: '{{ eq .authorization.idToken.shell "true" }}'
+```
+
+The IdP must include the `shell` claim in the ID token. A missing or malformed claim must not be treated as permission to enter. The dummy still provides no shell or command execution.
+
 <<property("banner", "string", template_context="../context/authorization.md", default="")>>
 Will be displayed to the user upon connection to its environment.
 

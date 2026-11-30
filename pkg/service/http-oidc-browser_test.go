@@ -23,6 +23,7 @@ import (
 	"github.com/engity-com/bifroest/pkg/configuration"
 	"github.com/engity-com/bifroest/pkg/https"
 	bnet "github.com/engity-com/bifroest/pkg/net"
+	"github.com/engity-com/bifroest/pkg/template"
 )
 
 func TestBrowserOidcCodeRedirectWithRealCookies(t *testing.T) {
@@ -35,6 +36,10 @@ func TestBrowserOidcCodeRedirectWithRealCookies(t *testing.T) {
 	t.Run("WebUI-forwarded-ticket", func(t *testing.T) { browserOidcCode(t, false, "forwarded") })
 	t.Run("SSH", func(t *testing.T) { browserOidcCode(t, true, "") })
 	t.Run("SSH-login-only", func(t *testing.T) { browserOidcCode(t, true, "login-only") })
+	t.Run("Loopback-WebUI", func(t *testing.T) { browserOidcCode(t, false, "loopback") })
+	t.Run("Loopback-SSH", func(t *testing.T) { browserOidcCode(t, true, "loopback") })
+	t.Run("Loopback-forwarded-ticket", func(t *testing.T) { browserOidcCode(t, false, "loopback-forwarded") })
+	t.Run("Loopback-saved-management", func(t *testing.T) { browserOidcCode(t, false, "loopback-named") })
 	t.Run("Proxy-WebUI", func(t *testing.T) { browserOidcCode(t, false, "", "/team/bifroest") })
 	t.Run("Proxy-WebUI-named", func(t *testing.T) { browserOidcCode(t, false, "named", "/team/bifroest") })
 	t.Run("Proxy-WebUI-request-port", func(t *testing.T) { browserOidcCode(t, false, "request-port", "/team/bifroest") })
@@ -44,6 +49,7 @@ func TestBrowserOidcCodeRedirectWithRealCookies(t *testing.T) {
 }
 
 func browserOidcCode(t *testing.T, isSSH bool, mode string, prefixes ...string) {
+	loopback := strings.HasPrefix(mode, "loopback")
 	prefix := ""
 	if len(prefixes) != 0 {
 		prefix = prefixes[0]
@@ -63,8 +69,18 @@ func browserOidcCode(t *testing.T, isSSH bool, mode string, prefixes ...string) 
 	customCSS := filepath.Join(t.TempDir(), "custom.css")
 	require.NoError(t, os.WriteFile(customJS, []byte(`window.oidcCustomEvents = []; addEventListener('bifroest:configure', ({detail}) => { window.oidcCustomEvents.push('configure'); detail.title = 'Fixture sign-in'; }); addEventListener('bifroest:ready', () => window.oidcCustomEvents.push('ready'));`), 0600))
 	require.NoError(t, os.WriteFile(customCSS, []byte(`.bifroest-login-card { --login-custom-check: applied; }`), 0600))
-	svc, _, p, _ := oidcCodeFixture(t, func(conf *configuration.Configuration, _ *oidcCodeProvider) {
+	svc, _, p, _ := oidcCodeFixture(t, func(conf *configuration.Configuration, p *oidcCodeProvider) {
 		conf.Http.Addresses = bnet.NetAddresses{bnet.MustNewAddress(backend.Addr().String())}
+		if loopback {
+			p.server.Close()
+			p.server = httptest.NewServer(http.HandlerFunc(p.serveCode))
+			code := conf.Flows[0].Authorization.V.(*configuration.AuthorizationOidcAuthorizationCode)
+			code.Issuer = template.MustNewUrl(p.server.URL)
+			code.AllowLoopbackHttp = true
+			conf.Http.AllowLoopbackHttp = true
+			conf.Http.Tls = nil
+			conf.Http.Domains = configuration.HttpDomains{"127.0.0.1"}
+		}
 		if prefix != "" {
 			conf.Http.Tls = nil
 			conf.Http.Upstream = configuration.HttpUpstream{Mode: "reverseProxy", TrustedPeers: configuration.HttpTrustedPeers{"127.0.0.1"}, DefaultPrefix: prefix, DefaultPort: uint16(listener.Addr().(*net.TCPAddr).Port)}
@@ -77,7 +93,7 @@ func browserOidcCode(t *testing.T, isSSH bool, mode string, prefixes ...string) 
 		if mode == "login-only" {
 			conf.Http.WebUi.Enabled = new(false)
 		}
-		if mode == "named" {
+		if mode == "named" || mode == "loopback-named" {
 			conf.Flows[0].Http.RequestUser = commonBool(true)
 			conf.Flows[0].Environment.V = &configuration.EnvironmentManagement{}
 		}
@@ -136,8 +152,15 @@ func browserOidcCode(t *testing.T, isSSH bool, mode string, prefixes ...string) 
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	publicOrigin := "https://app.example.org:" + strconv.Itoa(listener.Addr().(*net.TCPAddr).Port)
+	if loopback {
+		publicOrigin = "http://" + listener.Addr().String()
+	}
 	arguments := []string{filepath.Join(root, "web", "test", "https-oidc.ts"), publicOrigin}
-	if mode != "" && mode != "login-only" && mode != "request-port" {
+	if mode == "loopback-forwarded" {
+		arguments = append(arguments, "forwarded")
+	} else if mode == "loopback-named" {
+		arguments = append(arguments, "named")
+	} else if mode != "" && mode != "login-only" && mode != "request-port" && mode != "loopback" {
 		arguments = append(arguments, mode)
 	}
 	if isSSH {
@@ -156,7 +179,7 @@ func browserOidcCode(t *testing.T, isSSH bool, mode string, prefixes ...string) 
 		}()
 		select {
 		case message := <-messages:
-			link := regexp.MustCompile(`https://\S+`).FindString(message)
+			link := regexp.MustCompile(`https?://\S+`).FindString(message)
 			comparison := regexp.MustCompile(`code "([3479CDFHJKMNPRTUVWXY]{2})"`).FindStringSubmatch(message)
 			require.Len(t, comparison, 2)
 			arguments = append(arguments, link, comparison[1])
@@ -174,6 +197,9 @@ func browserOidcCode(t *testing.T, isSSH bool, mode string, prefixes ...string) 
 	}
 	command := exec.CommandContext(ctx, bun, arguments...)
 	command.Env = append(os.Environ(), "BIFROEST_TEST_HTTP_PREFIX="+prefix)
+	if loopback {
+		command.Env = append(command.Env, "BIFROEST_TEST_LOOPBACK_HTTP=1")
+	}
 	command.Dir = filepath.Join(root, "web")
 	output, err := command.CombinedOutput()
 	require.NoError(t, err, "%s", output)
@@ -186,7 +212,7 @@ func browserOidcCode(t *testing.T, isSSH bool, mode string, prefixes ...string) 
 			t.Fatal("no SSH login document navigation observed")
 		}
 	}
-	if mode == "forwarded" {
+	if mode == "forwarded" || mode == "loopback-forwarded" {
 		require.Zero(t, p.logins.Load())
 		require.Zero(t, webSessionCount(t, svc))
 		return

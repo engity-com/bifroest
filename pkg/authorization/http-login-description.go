@@ -1,6 +1,8 @@
 package authorization
 
 import (
+	"net/url"
+
 	"github.com/engity-com/bifroest/pkg/configuration"
 	"github.com/engity-com/bifroest/pkg/connection"
 	"github.com/engity-com/bifroest/pkg/errors"
@@ -36,6 +38,12 @@ type HttpLoginDescriber interface {
 	DescribeHttpLogin(authority, slug string) (HttpLoginDescription, error)
 }
 
+// HttpOriginLoginDescriber preserves scheme/port from a validated HTTP adapter.
+// Legacy callers of DescribeHttpLogin continue to describe HTTPS only.
+type HttpOriginLoginDescriber interface {
+	DescribeHttpLoginOrigin(origin, slug string) (HttpLoginDescription, error)
+}
+
 var _ HttpLoginDescriber = (*AuthorizerFacade)(nil)
 
 // Trusted authorizer adapters may expose their configured code-grant metadata
@@ -68,6 +76,22 @@ func (this *AuthorizerFacade) DescribeHttpLogin(authority, slug string) (HttpLog
 	if err != nil {
 		return HttpLoginDescription{}, err
 	}
+	return this.DescribeHttpLoginOrigin(origin, slug)
+}
+
+func (this *AuthorizerFacade) DescribeHttpLoginOrigin(origin, slug string) (HttpLoginDescription, error) {
+	parsed, err := url.Parse(origin)
+	if err != nil || !net.IsBrowserTransportURL(parsed) || parsed.User != nil || parsed.Path != "" || parsed.RawQuery != "" || parsed.Fragment != "" {
+		return HttpLoginDescription{}, errors.Config.Newf("invalid HTTP login origin")
+	}
+	canonical, err := net.CanonicalHttpsOrigin(parsed.Host)
+	if parsed.Scheme == "http" {
+		canonical, err = net.CanonicalLoopbackHTTPOrigin(parsed.Host)
+	}
+	if err != nil || canonical != origin {
+		return HttpLoginDescription{}, errors.Config.Newf("invalid HTTP login origin")
+	}
+	authority := parsed.Host
 	selection, err := (connection.Selection{Transport: connection.TransportHttp, Host: authority, Slug: slug}).Canonical()
 	if err != nil {
 		return HttpLoginDescription{}, err

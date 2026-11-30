@@ -31,11 +31,12 @@ var (
 )
 
 type AuthorizationOidcDeviceAuth struct {
-	Issuer       template.Url         `yaml:"issuer"`
-	ClientId     template.String      `yaml:"clientId" sensitive:"true"`
-	ClientSecret template.String      `yaml:"clientSecret" sensitive:"true"`
-	Scopes       template.Strings     `yaml:"scopes"`
-	Ssh          AuthorizationOidcSsh `yaml:"ssh,omitempty"`
+	AllowLoopbackHttp bool                 `yaml:"allowLoopbackHttp,omitempty"`
+	Issuer            template.Url         `yaml:"issuer"`
+	ClientId          template.String      `yaml:"clientId" sensitive:"true"`
+	ClientSecret      template.String      `yaml:"clientSecret" sensitive:"true"`
+	Scopes            template.Strings     `yaml:"scopes"`
+	Ssh               AuthorizationOidcSsh `yaml:"ssh,omitempty"`
 
 	RetrieveIdToken       bool                          `yaml:"retrieveIdToken,omitempty"`
 	RetrieveUserInfo      bool                          `yaml:"retrieveUserInfo,omitempty"`
@@ -44,6 +45,7 @@ type AuthorizationOidcDeviceAuth struct {
 }
 
 func (this *AuthorizationOidcDeviceAuth) SetDefaults() error {
+	this.AllowLoopbackHttp = false
 	return setDefaults(this,
 		fixedDefault("issuer", func(v *AuthorizationOidcDeviceAuth) *template.Url { return &v.Issuer }, DefaultAuthorizationOidcDefaultIssuer),
 		fixedDefault("clientId", func(v *AuthorizationOidcDeviceAuth) *template.String { return &v.ClientId }, DefaultAuthorizationOidcDefaultClientId),
@@ -123,6 +125,9 @@ func (this AuthorizationOidcDeviceAuth) IsEqualTo(other any) bool {
 }
 
 func (this AuthorizationOidcDeviceAuth) isEqualTo(other *AuthorizationOidcDeviceAuth) bool {
+	if this.AllowLoopbackHttp != other.AllowLoopbackHttp {
+		return false
+	}
 	forceDisposeSessionOn := this.ForceDisposeSessionOn
 	if forceDisposeSessionOn == "" {
 		forceDisposeSessionOn = DefaultAuthorizationOidcForceDisposeSessionOn

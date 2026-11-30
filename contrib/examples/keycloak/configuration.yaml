@@ -1,0 +1,39 @@
+ssh:
+  addresses: ["127.0.0.1:2222"]
+  keys:
+    hostKeys: ["./gateway-host-key"]
+http:
+  enabled: true
+  # Local demo only: allow plain HTTP on loopback.
+  allowLoopbackHttp: true
+  addresses: ["127.0.0.1:8081"]
+  domains: [localhost]
+  tls: null # Plain HTTP, not disabled HTTPS certificate verification.
+session:
+  type: fs
+  storage: ./state/sessions
+  maxTimeout: 1h
+
+flows:
+  - name: keycloak-demo
+    discoverAsSlug: Keycloak
+    http:
+      requestUser: false
+    requirement:
+      http:
+        includedSlug: "^Keycloak$"
+    authorization:
+      type: oidcAuthorizationCode
+      # Local demo only: allow HTTP to the loopback IdP.
+      allowLoopbackHttp: true
+      issuer: http://localhost:8080/realms/company
+      clientId: bifroest-ssh
+      # Public demo credential from import/company-realm.json.
+      clientSecret: local-demo-client-secret
+      scopes: [openid, profile, email]
+      retrieveIdToken: true
+    environment:
+      type: dummy
+      loginAllowed: >-
+        {{ has "/bifroest-ssh" .authorization.idToken.groups }}
+      banner: "OIDC login successful.\n"
