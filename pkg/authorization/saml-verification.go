@@ -296,6 +296,67 @@ func samlSigningKeySupported(key crypto.PublicKey) bool {
 	}
 }
 
+func parseSamlSigningCertificate(value string) (*x509.Certificate, error) {
+	der, err := base64.StdEncoding.DecodeString(strings.Join(strings.Fields(value), ""))
+	if err != nil {
+		return nil, errors.New("invalid IdP signing certificate")
+	}
+	cert, err := x509.ParseCertificate(der)
+	if err != nil {
+		return nil, errors.New("invalid IdP signing certificate")
+	}
+	if !samlSigningKeySupported(cert.PublicKey) {
+		return nil, errors.New("SAML signing keys require RSA with at least 2048 bits or ECDSA with at least 256 bits")
+	}
+	if cert.KeyUsage != 0 && cert.KeyUsage&x509.KeyUsageDigitalSignature == 0 {
+		return nil, errors.New("IdP signing certificate does not permit digital signatures")
+	}
+	return cert, nil
+}
+
+// Each verification gets a private, time-filtered trust set. Keep the loaded
+// snapshot intact so preloaded rollover certificates can become valid later,
+// without mutating metadata shared by concurrent logins.
+func samlProviderForVerification(sp *saml.ServiceProvider, now time.Time) (*saml.ServiceProvider, error) {
+	if sp == nil || sp.IDPMetadata == nil {
+		return nil, errSamlVerification
+	}
+	metadata := *sp.IDPMetadata
+	metadata.IDPSSODescriptors = slices.Clone(metadata.IDPSSODescriptors)
+	usable := 0
+	for index := range metadata.IDPSSODescriptors {
+		role := &metadata.IDPSSODescriptors[index]
+		keys := role.KeyDescriptors
+		role.KeyDescriptors = nil
+		for _, key := range keys {
+			if key.Use != "" && key.Use != "signing" {
+				continue
+			}
+			certificates := key.KeyInfo.X509Data.X509Certificates
+			key.KeyInfo.X509Data.X509Certificates = nil
+			for _, encoded := range certificates {
+				cert, err := parseSamlSigningCertificate(encoded.Data)
+				if err != nil {
+					return nil, errSamlVerification
+				}
+				if !now.Before(cert.NotBefore) && now.Before(cert.NotAfter) {
+					key.KeyInfo.X509Data.X509Certificates = append(key.KeyInfo.X509Data.X509Certificates, encoded)
+					usable++
+				}
+			}
+			if len(key.KeyInfo.X509Data.X509Certificates) != 0 {
+				role.KeyDescriptors = append(role.KeyDescriptors, key)
+			}
+		}
+	}
+	if usable == 0 {
+		return nil, errSamlVerification
+	}
+	verification := *sp
+	verification.IDPMetadata = &metadata
+	return &verification, nil
+}
+
 // Normalize every declaration to the same bounded XML/trust validation path.
 // Direct certificates are PEM values, never paths, URLs or private key blocks.
 func samlIDPXML(conf *configuration.AuthorizationSaml) ([]byte, error) {
@@ -398,19 +459,9 @@ func loadSamlProvider(conf *configuration.AuthorizationSaml) (*saml.ServiceProvi
 		}
 		for _, encoded := range key.KeyInfo.X509Data.X509Certificates {
 			certificates++
-			der, err := base64.StdEncoding.DecodeString(strings.Join(strings.Fields(encoded.Data), ""))
+			cert, err := parseSamlSigningCertificate(encoded.Data)
 			if err != nil {
-				return nil, errors.New("invalid IdP signing certificate")
-			}
-			cert, err := x509.ParseCertificate(der)
-			if err != nil {
-				return nil, errors.New("invalid IdP signing certificate")
-			}
-			if !samlSigningKeySupported(cert.PublicKey) {
-				return nil, errors.New("SAML signing keys require RSA with at least 2048 bits or ECDSA with at least 256 bits")
-			}
-			if cert.KeyUsage != 0 && cert.KeyUsage&x509.KeyUsageDigitalSignature == 0 {
-				return nil, errors.New("IdP signing certificate does not permit digital signatures")
+				return nil, err
 			}
 			if !now.Before(cert.NotBefore) && now.Before(cert.NotAfter) {
 				usable++
@@ -555,7 +606,11 @@ func (this *SamlAuthorizer) VerifyResponse(ctx context.Context, raw []byte, requ
 		shape.issueInstant.Before(now.Add(-90*time.Second)) {
 		return nil, errSamlVerification
 	}
-	assertion, err := this.sp.ParseXMLResponse(raw, []string{requestID}, this.sp.AcsURL)
+	verification, err := samlProviderForVerification(this.sp, now)
+	if err != nil {
+		return nil, errSamlVerification
+	}
+	assertion, err := verification.ParseXMLResponse(raw, []string{requestID}, verification.AcsURL)
 	if err != nil || ctx.Err() != nil {
 		// Library errors can carry the complete assertion. Never wrap them.
 		return nil, errSamlVerification

@@ -68,6 +68,8 @@ The IdP identifier, Redirect SSO endpoint and trusted signing certificates are r
 
 File, inline XML and direct object settings use the same trust and certificate checks. Metadata is bounded to 256 KiB and at most eight signing certificates, including at least one currently valid certificate. Expired metadata, weak or unusable signing keys and malformed certificates are rejected. Self-signed SAML certificates do not require public Web-PKI trust.
 
+Every response is verified using only trusted certificates whose validity has started and has not ended at verification time. Expired or not-yet-valid certificates in a mixed rollover set cannot authenticate users; preloaded future certificates become eligible when their validity starts.
+
 Trust is loaded as a runtime snapshot, not fetched on login. For certificate rotation, configure overlapping trusted certificates and reload. For files, use a new versioned filename: replacing the contents of an unchanged filename does not itself activate a reload.
 
 <<property("subject", "Subject", "#subject")>>
