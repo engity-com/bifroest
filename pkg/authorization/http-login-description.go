@@ -19,6 +19,7 @@ const (
 	LoginMethodPublicKey           LoginMethod = "public-key"
 	LoginMethodNone                LoginMethod = "none"
 	LoginMethodOidc                LoginMethod = "oidc"
+	LoginMethodSaml                LoginMethod = "saml"
 )
 
 type LoginOption struct {
@@ -62,6 +63,12 @@ func (this *facaded) httpLoginCapabilities(origin string, named bool) Authentica
 		if code := provider.CodeConfiguration(); code != nil {
 			capabilities.OidcAuthorizationCode = capabilities.OidcAuthorizationCode && matchesOidcCodeOrigin(code, origin)
 		}
+	}
+	if provider, ok := this.CloseableAuthorizer.(interface {
+		SamlConfiguration() *configuration.AuthorizationSaml
+	}); ok {
+		conf := provider.SamlConfiguration()
+		capabilities.Saml = capabilities.Saml && conf != nil && conf.Origin() == origin
 	}
 	return capabilities
 }
@@ -143,11 +150,12 @@ func (this *AuthorizerFacade) DescribeHttpLoginOrigin(origin, slug string) (Http
 		add(LoginMethodPassword, capabilities.Password)
 		add(LoginMethodKeyboardInteractive, capabilities.KeyboardInteractive)
 		add(LoginMethodOidc, capabilities.OidcAuthorizationCode)
+		add(LoginMethodSaml, capabilities.Saml)
 		add(LoginMethodPublicKey, capabilities.PublicKey)
 		add(LoginMethodNone, capabilities.Secretless)
 	}
 	for _, named := range []bool{true, false} {
-		for _, method := range []LoginMethod{LoginMethodPassword, LoginMethodKeyboardInteractive, LoginMethodOidc, LoginMethodPublicKey, LoginMethodNone} {
+		for _, method := range []LoginMethod{LoginMethodPassword, LoginMethodKeyboardInteractive, LoginMethodOidc, LoginMethodSaml, LoginMethodPublicKey, LoginMethodNone} {
 			if option, exists := options[optionKey{method, named}]; exists {
 				result.Options = append(result.Options, option)
 			}

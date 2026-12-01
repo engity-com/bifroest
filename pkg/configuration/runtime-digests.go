@@ -53,10 +53,17 @@ func (this *Snapshot) RuntimeDigests(key []byte) (map[FlowName]RuntimeFlowDigest
 				break
 			}
 		}
+		var samlEntityID string
+		var samlACSURLs []string
+		if saml, ok := flow.Authorization.V.(*AuthorizationSaml); ok {
+			samlEntityID, samlACSURLs = saml.EffectiveEntityID(), saml.ACSURLs()
+		}
 		owner, err := digest("owner", struct {
-			Flow     Flow      `yaml:"flow"`
-			Auditlog *Auditlog `yaml:"auditlog"`
-		}{flow, auditlog})
+			Flow         Flow      `yaml:"flow"`
+			Auditlog     *Auditlog `yaml:"auditlog"`
+			SamlEntityID string    `yaml:"samlEntityId,omitempty"`
+			SamlACSURLs  []string  `yaml:"samlAcsUrls,omitempty"`
+		}{flow, auditlog, samlEntityID, samlACSURLs})
 		if err != nil {
 			return nil, err
 		}

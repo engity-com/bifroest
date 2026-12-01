@@ -1,5 +1,6 @@
 from html.parser import HTMLParser
 from pathlib import Path
+import re
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -115,6 +116,40 @@ class DocumentationMetadataTest(TestCase):
                      'OIDC', 'Docker', 'Podman', 'group-based access'):
             self.assertIn(term, metadata['description'])
         self.assertNotIn('dummy', metadata['description'])
+
+    def test_saml_pages_have_individual_search_and_social_metadata(self):
+        for page in ('reference/authorization/saml',
+                     'guides/saml/index',
+                     'guides/saml/google-saml-ssh'):
+            with self.subTest(page=page):
+                source = (DOCS / f'{page}.md').read_text(encoding='utf-8')
+                metadata = yaml.safe_load(source.split('---', 2)[1])
+                target = page[:-5] if page.endswith('index') else page + '/'
+                head = HeadMetadata(self.site / target / 'index.html')
+                self.assertEqual(head.title,
+                                 f"{metadata['title']} - {self.config['site_name']}")
+                self.assertEqual(head.meta.get(('name', 'description')),
+                                 [metadata['description']])
+                self.assertEqual(head.meta.get(('property', 'og:title')), [head.title])
+                self.assertEqual(head.links.get('canonical'),
+                                 [self.config['site_url'] + target])
+
+    def test_saml_reference_renders_nested_properties_in_the_outline(self):
+        page = (self.site / 'reference/authorization/saml/index.html').read_text(encoding='utf-8')
+        headings = {
+            anchor: int(level)
+            for level, anchor in re.findall(r'<h([1-6])\b[^>]*\bid="([^"]+)"', page)
+        }
+        for anchor in ['idp-property-entityId', 'idp-property-ssoUrl',
+                       'idp-property-signingCertificates', 'idp-property-wantAuthnRequestsSigned',
+                       'subject-property-attribute', 'subject-property-nameFormat',
+                       'attributes-property-groups', 'attributes-property-groupsNameFormat']:
+            with self.subTest(anchor=anchor):
+                self.assertEqual(4, headings[anchor])
+                self.assertIn(f'href="#{anchor}"', page)
+        for anchor in ['context', 'examples', 'compatibility']:
+            self.assertEqual(2, headings[anchor])
+        self.assertIn('href="../../context/authorization/#saml"', page)
 
     def test_keycloak_has_canonical_and_sitemap_urls(self):
         url = self.config['site_url'] + KEYCLOAK

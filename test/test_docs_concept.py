@@ -83,6 +83,56 @@ class ConceptDocumentationTest(TestCase):
                 source = source / 'index.md' if source.is_dir() else source.with_suffix('.md')
                 self.assertTrue(source.is_file())
 
+    def test_saml_is_discoverable_from_the_welcome_and_choosing_pages(self):
+        for relative in ('index.md', 'choosing-bifroest.md'):
+            with self.subTest(page=relative):
+                text = (DOCS / relative).read_text(encoding='utf-8')
+                links = re.findall(r'\]\(([^)]+)\)', text)
+                self.assertIn('guides/saml/index.md', links)
+                self.assertTrue(any(target.split('#', 1)[0] == 'reference/authorization/saml.md'
+                                    for target in links))
+
+    def test_workflow_comparison_has_a_sourced_saml_row(self):
+        text = (DOCS / 'choosing-bifroest.md').read_text(encoding='utf-8')
+        section = text.split('## Feature and workflow comparison', 1)[1].split('\n## ', 1)[0]
+        rows = [line.strip().strip('|').split('|') for line in section.splitlines()
+                if line.startswith('|')]
+        headers = [cell.strip() for cell in rows[0]]
+        saml_rows = [row for row in rows[2:] if re.search(r'\bSAML\b', row[0])]
+        self.assertEqual(1, len(saml_rows))
+        self.assertEqual(len(headers), len(saml_rows[0]))
+        cells = dict(zip(headers, saml_rows[0]))
+        self.assertIn('](reference/authorization/saml.md)', cells['Bifröst'])
+        self.assertIn(':material-check-circle:', cells['Bifröst'])
+        self.assertIn('no RememberMe', cells['Bifröst'])
+        self.assertIn('https://man.openbsd.org/sshd_config#AuthenticationMethods', cells['OpenSSH `sshd`'])
+        self.assertIn(':material-help-circle-outline:', cells['Warpgate'])
+        self.assertIn('https://warpgate.null.page/sso/', cells['Warpgate'])
+        self.assertIn('Enterprise', cells['Teleport'])
+        self.assertIn('https://goteleport.com/docs/zero-trust-access/sso/integrate-idp/', cells['Teleport'])
+
+    def test_workflow_comparison_distinguishes_ldap_from_idp_integration(self):
+        text = (DOCS / 'choosing-bifroest.md').read_text(encoding='utf-8')
+        section = text.split('## Feature and workflow comparison', 1)[1].split('\n## ', 1)[0]
+        rows = [line.strip().strip('|').split('|') for line in section.splitlines()
+                if line.startswith('|')]
+        headers = [cell.strip() for cell in rows[0]]
+        ldap_rows = [row for row in rows[2:] if re.search(r'\bLDAP\b', row[0])]
+        self.assertEqual(1, len(ldap_rows))
+        self.assertEqual(len(headers), len(ldap_rows[0]))
+        cells = dict(zip(headers, ldap_rows[0]))
+        self.assertIn(':material-minus-circle-outline:', cells['Bifröst'])
+        self.assertIn('No native LDAP connector', cells['Bifröst'])
+        self.assertIn('](guides/oidc/index.md)', cells['Bifröst'])
+        self.assertIn('](guides/saml/index.md)', cells['Bifröst'])
+        self.assertIn('PAM/SSSD', cells['OpenSSH `sshd`'])
+        self.assertIn('https://documentation.ubuntu.com/server/how-to/sssd/with-ldap/', cells['OpenSSH `sshd`'])
+        self.assertIn('SSH public-key sync', cells['Warpgate'])
+        self.assertIn('https://warpgate.null.page/ldap/', cells['Warpgate'])
+        self.assertIn(':material-swap-horizontal:', cells['Teleport'])
+        self.assertIn('Enterprise', cells['Teleport'])
+        self.assertIn('https://goteleport.com/docs/zero-trust-access/sso/integrate-idp/adfs/', cells['Teleport'])
+
     def test_setup_terms_link_to_operational_documentation(self):
         links = re.findall(r'\[([^]]+)\]\(([^)]+)\)', PAGE.read_text())
         expected = (

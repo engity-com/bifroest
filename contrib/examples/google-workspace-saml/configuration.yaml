@@ -1,0 +1,41 @@
+ssh:
+  addresses: ["127.0.0.1:2222"]
+  keys:
+    hostKeys: ["./gateway-host-key"]
+http:
+  enabled: true
+  # Local test on the browser's own computer; adapt the listener and hostname/IP as needed.
+  addresses: ["127.0.0.1:8443"]
+  domains: [127.0.0.1]
+  tls:
+    # Self-signed, temporary certificate for local testing only. Never use in production.
+    dummy: true
+    # Production alternative: remove dummy, use your real DNS name and make public
+    # TCP 443 reach Bifroest for ACME validation. This does not work for 127.0.0.1.
+    # acme:
+    #   acceptTerms: true
+    #   email: admin@example.org
+    #   storage: ./state/acme
+session:
+  type: fs
+  storage: ./state/sessions
+  maxTimeout: 8h
+flows:
+  - name: google
+    discoverAsSlug: Google
+    http:
+      requestUser: false
+    requirement:
+      http:
+        includedSlug: "^Google$"
+    authorization:
+      type: saml
+      idpFile: ./GoogleIDPMetadata.xml
+      attributes:
+        groups: Groups
+      maxAuthenticationAge: 8h
+    environment:
+      type: dummy
+      loginAllowed: >-
+        {{ has "bifroest-ssh" .authorization.groups }}
+      banner: "SAML login successful.\n"

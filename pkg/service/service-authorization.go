@@ -220,6 +220,9 @@ func (this *service) handleKeyboardInteractiveChallenge(ctx essh.Context, _ goss
 		return false, nil
 	}
 
+	if err := this.registerAuthenticationExpiry(auth); err != nil {
+		return false, err
+	}
 	// A browser must not publish success for an expired/revoked session or a
 	// changed target merely because the provider identity was valid earlier.
 	if this.web != nil {

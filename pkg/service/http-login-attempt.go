@@ -137,8 +137,11 @@ func (this *webService) startAttempt(w http.ResponseWriter, r *http.Request, sco
 	expires, _ := ctx.Deadline()
 	loginMethod := authorization.LoginMethodKeyboardInteractive
 	var initiatorCookie string
-	if r.URL.Path == webAPI+"login/oidc" {
+	if r.URL.Path == webAPI+"login/oidc" || r.URL.Path == webAPI+"login/saml" {
 		loginMethod = authorization.LoginMethodOidc
+		if r.URL.Path == webAPI+"login/saml" {
+			loginMethod = authorization.LoginMethodSaml
+		}
 		initiatorCookie, err = oidcRandom()
 		if err != nil {
 			stopShutdown()
@@ -177,7 +180,7 @@ func (this *webService) startAttempt(w http.ResponseWriter, r *http.Request, sco
 		context.AfterFunc(ctx, func() { conn.monitoringAttempt.finish("", "abandoned") })
 	}
 	this.mutex.Unlock()
-	if loginMethod == authorization.LoginMethodOidc {
+	if loginMethod == authorization.LoginMethodOidc || loginMethod == authorization.LoginMethodSaml {
 		setOidcCookie(w, oidcAttempt.initiator.name, initiatorCookie, expires)
 	}
 	started = true
@@ -324,7 +327,7 @@ func (this *webInteractiveRequest) Prompt(message string, echo bool) (string, er
 }
 
 func (this *webService) handleAttempt(w http.ResponseWriter, r *http.Request, scope webScope, peer netip.Addr, values map[string]string) {
-	if r.URL.Path == webAPI+"login/interactive" || r.URL.Path == webAPI+"login/oidc" || r.URL.Path == webAPI+"login/public-key" {
+	if r.URL.Path == webAPI+"login/interactive" || r.URL.Path == webAPI+"login/oidc" || r.URL.Path == webAPI+"login/saml" || r.URL.Path == webAPI+"login/public-key" {
 		isKey := r.URL.Path == webAPI+"login/public-key"
 		expected := 2
 		if isKey {
@@ -368,7 +371,7 @@ func (this *webService) handleAttempt(w http.ResponseWriter, r *http.Request, sc
 	}
 	// The control bearer remains necessary, but is not sufficient for an OIDC
 	// claim, reply or cancellation from another browser profile.
-	if attempt.loginMethod == authorization.LoginMethodOidc && !attempt.oidcAuthentication.initiator.matches(r) {
+	if (attempt.loginMethod == authorization.LoginMethodOidc || attempt.loginMethod == authorization.LoginMethodSaml) && !attempt.oidcAuthentication.initiator.matches(r) {
 		webError(w, http.StatusUnauthorized, "login attempt denied")
 		return
 	}

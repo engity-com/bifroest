@@ -28,6 +28,7 @@ type EndpointOptions struct {
 	ValidateFiles     func() error
 	Binding           *transporttls.Binding
 	Challenges        *transporttls.Registry
+	SamlACS           func(*http.Request) bool
 }
 
 // Endpoint serves already-bound listeners. The caller must bind every SSH and
@@ -80,13 +81,13 @@ func NewEndpoint(conf *configuration.Http, options EndpointOptions) (*Endpoint, 
 		handler = http.HandlerFunc(unimplementedBrowserHandler)
 	}
 	endpoint := &Endpoint{tls: manager, binding: binding, grace: conf.GracefulShutdownTimeout.Native(), observeConnection: options.ObserveConnection, done: make(chan struct{}), loopbackHTTP: conf.IsLoopbackHttp()}
-	boundary, err := httpBoundary(conf, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	boundary, err := httpBoundaryWithSaml(conf, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !endpoint.Ready() {
 			http.Error(w, "HTTPS is not ready", http.StatusServiceUnavailable)
 			return
 		}
 		handler.ServeHTTP(w, r)
-	}), conf.SshTunnel.IsEnabled(), options.ObserveRejection)
+	}), conf.SshTunnel.IsEnabled(), options.SamlACS, options.ObserveRejection)
 	if err != nil {
 		if manager != nil {
 			_ = manager.Close()

@@ -169,7 +169,14 @@ func (this *AuthorizerFacade) AuthorizeInteractive(req InteractiveRequest) (Auth
 				origin = provider.HttpLoginOrigin()
 			}
 			caps := candidate.httpLoginCapabilities(origin, req.Connection().Remote().User() != "")
-			if selected.HttpLoginMethod() == LoginMethodOidc && !caps.OidcAuthorizationCode || selected.HttpLoginMethod() != LoginMethodOidc && !caps.KeyboardInteractive {
+			possible := caps.KeyboardInteractive
+			switch selected.HttpLoginMethod() {
+			case LoginMethodOidc:
+				possible = caps.OidcAuthorizationCode
+			case LoginMethodSaml:
+				possible = caps.Saml
+			}
+			if !possible {
 				continue
 			}
 		}

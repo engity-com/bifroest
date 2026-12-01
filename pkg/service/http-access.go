@@ -55,6 +55,9 @@ func webAccessKey(token string) ([32]byte, bool) {
 }
 
 func (this *webService) issue(scope webScope, base *environmentContext, credential authentication.SessionCredential, pinned *session.BrowserBindingSpec) (string, *webAccess, error) {
+	if err := this.service.registerAuthenticationExpiry(base.Authorization()); err != nil {
+		return "", nil, err
+	}
 	identity, err := base.Authentication()
 	if err != nil {
 		return "", nil, err
@@ -90,6 +93,9 @@ func (this *webService) issue(scope webScope, base *environmentContext, credenti
 		}
 	}()
 	access := &webAccess{owner: this.service, revision: this.flowRevision(base.Authorization().Flow()), release: releaseRuntime, scope: scope, auth: base.Authorization(), identity: identity, target: target, user: base.Connection().Remote().User(), credential: credential, keepAlive: webKeepAliveView(keepAlive), expires: time.Now().Add(webAccessLifetime), children: make(map[*terminalConnection]struct{})}
+	if bounded, ok := access.auth.(authorization.AuthenticationExpiryProvider); ok && bounded.AuthenticationExpiresAt().Before(access.expires) {
+		access.expires = bounded.AuthenticationExpiresAt()
+	}
 	this.mutex.Lock()
 	defer this.mutex.Unlock()
 	this.pruneLocked(time.Now())

@@ -56,7 +56,7 @@ func (this *service) prepareHTTPS() error {
 		this.sshTunnel.monitoring = this.monitoring
 	}
 	options := https.EndpointOptions{ValidateKey: this.validateHTTPSKey, Handler: http.HandlerFunc(this.serveHTTPS),
-		Binding: this.tlsBindings["http"], Challenges: &this.tlsChallenges, ValidateFiles: this.validateTLSFiles}
+		Binding: this.tlsBindings["http"], Challenges: &this.tlsChallenges, ValidateFiles: this.validateTLSFiles, SamlACS: this.isSamlACS}
 	if this.monitoring != nil {
 		options.ObserveRequest = this.monitoring.observeHTTPRequest
 		options.ObserveConnection = this.monitoring.httpConnectionOpened

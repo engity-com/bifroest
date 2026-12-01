@@ -40,6 +40,7 @@ type runtimeResources struct {
 
 	keysMutex    sync.Mutex
 	sshKeys      map[*service][]crypto.PublicKey
+	samlKeys     map[*service][]crypto.PublicKey
 	tlsKeys      []crypto.PublicKey
 	actionsMutex sync.Mutex
 	actions      map[sessionConnectionKey]*runtimeSessionAction
@@ -68,6 +69,7 @@ func (this *runtimeResources) track(svc *service) {
 		err := svc.closeGeneration()
 		this.keysMutex.Lock()
 		delete(this.sshKeys, svc)
+		delete(this.samlKeys, svc)
 		this.keysMutex.Unlock()
 		this.mutex.Lock()
 		delete(this.views, svc)
@@ -176,6 +178,7 @@ func (this *service) prepareGeneration(ctx context.Context, conf configuration.C
 			resultErr = goerrors.Join(resultErr, prepared.closeGeneration())
 			shared.keysMutex.Lock()
 			delete(shared.sshKeys, prepared)
+			delete(shared.samlKeys, prepared)
 			shared.keysMutex.Unlock()
 		}
 	}(candidate)
@@ -205,6 +208,9 @@ func (this *service) prepareGeneration(ctx context.Context, conf configuration.C
 
 func (this *service) borrowResources(owner *service) error {
 	this.sessions, this.alternatives, this.imp = owner.sessions, owner.alternatives, owner.imp
+	if owner.web != nil {
+		this.web = owner.web.forService(this)
+	}
 	this.https = owner.https
 	this.tlsManagers, this.tlsBindings, this.tlsSourceNames = owner.tlsManagers, owner.tlsBindings, owner.tlsSourceNames
 	this.sessionConnections.runtime = this.runtime
@@ -356,12 +362,16 @@ func (this *service) prepareGenerationProviders(ctx context.Context) (err error)
 	authorizerContext := authorization.WithOidcSessionLocks(ctx, &this.resources.oidcLocks)
 	if web := this.resources.owner.web; web != nil {
 		authorizerContext = authorization.WithOidcBrowser(authorizerContext, web)
+		authorizerContext = authorization.WithSamlBrowser(authorizerContext, web.forService(this), &web.samlReplays)
 	}
 	authorizer, err := authorization.NewAuthorizerFacadeWithObserver(authorizerContext, &this.Configuration.Flows, this.observeFlowAuthorization)
 	if err != nil {
 		return err
 	}
 	this.authorizer, this.authorizerDiscovery = authorizer, authorizer
+	if err := this.resources.reserveSamlKeys(this); err != nil {
+		return err
+	}
 	this.houseKeeper.prepare(this)
 	this.oidcRefresh.prepare(this)
 	this.environments, err = this.resources.environments.NewWithManagement(ctx, &this.Configuration.Flows, this)
@@ -402,6 +412,9 @@ func (this *runtimeResources) reserveSSHKeys(ctx context.Context, svc *service) 
 	defer this.keysMutex.Unlock()
 	var publicKeys []crypto.PublicKey
 	forbiddenKeys := append(append([]crypto.PublicKey(nil), this.owner.auditProtectedKeys...), this.tlsKeys...)
+	for _, keys := range this.samlKeys {
+		forbiddenKeys = append(forbiddenKeys, keys...)
+	}
 	for _, key := range keys {
 		public := key.PublicKey()
 		for _, forbidden := range forbiddenKeys {
@@ -422,6 +435,13 @@ func (this *runtimeResources) validateTLSKey(key stdcrypto.PublicKey) error {
 	}
 	this.keysMutex.Lock()
 	defer this.keysMutex.Unlock()
+	for _, keys := range this.samlKeys {
+		for _, other := range keys {
+			if public.IsEqualTo(other) {
+				return fmt.Errorf("TLS keys must be distinct from SAML SP signing keys")
+			}
+		}
+	}
 	for _, keys := range this.sshKeys {
 		for _, other := range keys {
 			if public.IsEqualTo(other) {
@@ -435,5 +455,45 @@ func (this *runtimeResources) validateTLSKey(key stdcrypto.PublicKey) error {
 		}
 	}
 	this.tlsKeys = append(this.tlsKeys, public)
+	return nil
+}
+
+func (this *runtimeResources) reserveSamlKeys(svc *service) error {
+	providers, ok := svc.authorizer.(interface {
+		SamlAuthorizer(configuration.FlowName) *authorization.SamlAuthorizer
+	})
+	if !ok {
+		return nil
+	}
+	this.keysMutex.Lock()
+	defer this.keysMutex.Unlock()
+	var reserved []crypto.PublicKey
+	for _, flow := range svc.Configuration.Flows {
+		provider := providers.SamlAuthorizer(flow.Name)
+		if provider == nil || provider.SigningPublicKey() == nil {
+			continue
+		}
+		key, err := crypto.PublicKeyFromSdk(provider.SigningPublicKey())
+		if err != nil {
+			return fmt.Errorf("cannot inspect SAML SP signing key")
+		}
+		forbidden := append(append([]crypto.PublicKey(nil), this.owner.auditProtectedKeys...), this.tlsKeys...)
+		// The initial generation's SSH keys were inspected before constructing
+		// runtime providers; retained/reloaded generations use sshKeys below.
+		forbidden = append(forbidden, this.owner.httpsForbiddenKeys...)
+		for _, keys := range this.sshKeys {
+			forbidden = append(forbidden, keys...)
+		}
+		for _, other := range forbidden {
+			if key.IsEqualTo(other) {
+				return fmt.Errorf("SAML SP signing keys must be distinct from SSH, TLS and audit keys")
+			}
+		}
+		reserved = append(reserved, key)
+	}
+	if this.samlKeys == nil {
+		this.samlKeys = make(map[*service][]crypto.PublicKey)
+	}
+	this.samlKeys[svc] = reserved
 	return nil
 }

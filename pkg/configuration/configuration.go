@@ -131,6 +131,9 @@ func (this *Configuration) Validate() error {
 	if err := this.validateOidcDomains(); err != nil {
 		return err
 	}
+	if err := this.validateSamlDomains(); err != nil {
+		return err
+	}
 	return this.validateRecordingSessionStoragePathOverlaps()
 }
 
@@ -222,15 +225,15 @@ func (this *Configuration) LoadFromYaml(reader io.Reader, fn string) error {
 		return errors.Newf(errors.Config, "configuration file %q must contain exactly one YAML document", fn)
 	}
 
-	if err := buf.Validate(); err != nil {
-		return errors.Newf(errors.Config, "configuration file %q contains problems: %w", fn, err)
-	}
-
 	switch fn {
 	case "<anonymous>":
 		buf.Filename = ""
 	default:
 		buf.Filename = fn
+	}
+
+	if err := buf.Validate(); err != nil {
+		return errors.Newf(errors.Config, "configuration file %q contains problems: %w", fn, err)
 	}
 
 	*this = buf

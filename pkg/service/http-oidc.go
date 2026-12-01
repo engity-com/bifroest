@@ -68,6 +68,12 @@ type oidcBrowserTransaction struct {
 	result                               *authorization.OidcCodeResult
 	done                                 chan *authorization.OidcCodeResult
 	retainUntil                          time.Time
+	// Shared browser confirmation state, with protocol-specific verified results.
+	samlClient                       *authorization.SamlAuthorizer
+	samlResult                       *authorization.SamlResult
+	samlDone                         chan *authorization.SamlResult
+	samlRequest, samlURL, samlReturn string
+	samlRevision                     *runtimeFlowRevision
 }
 
 type oidcBrowserView struct {
@@ -122,6 +128,18 @@ func (this *webService) finishOidcLocked(tx *oidcBrowserTransaction, phase, reas
 	tx.phase, tx.reason = phase, reason
 	tx.retainUntil = time.Now().Add(time.Minute)
 	tx.result, tx.choices = nil, nil
+	tx.samlResult = nil
+	tx.samlReturn, tx.samlURL = "", ""
+	if tx.samlDone != nil {
+		select {
+		case <-tx.samlDone:
+		default:
+		}
+		select {
+		case tx.samlDone <- nil:
+		default:
+		}
+	}
 	tx.verifier, tx.nonce, tx.state = "", "", ""
 	// A simultaneous timeout may win before Login receives its buffered result.
 	// Terminal records must not retain that token through the notification queue.
@@ -212,7 +230,9 @@ func (this *webService) finishOidcAuthentication(attempt *oidcAuthentication, ac
 	}
 	if accepted && len(attempt.transactions) != 0 {
 		tx := attempt.current
-		if tx == nil || tx.phase != "authorizing" || oidcTransactionError(tx) != nil {
+		if tx == nil || tx.phase != "authorizing" || oidcTransactionError(tx) != nil ||
+			tx.samlClient != nil && (tx.samlResult == nil || !time.Now().Before(tx.samlResult.ExpiresAt()) ||
+				!this.flowCurrent(tx.samlClient.Flow(), tx.samlRevision)) {
 			accepted = false
 			if tx != nil && oidcTransactionError(tx) != nil {
 				this.expireOidcLocked(tx)
@@ -263,7 +283,7 @@ func (this *webService) Login(req authorization.InteractiveRequest, client *auth
 	// A denied candidate may fall through to another flow using the SAME OIDC
 	// configuration. Keep its verified primary result, not a second SSO login.
 	for _, previous := range attempt.transactions {
-		if previous.phase == "authorizing" && previous.result != nil {
+		if previous.client != nil && previous.phase == "authorizing" && previous.result != nil {
 			// Display-only SSH wording must not force another SSO/approval when
 			// otherwise equivalent candidate flows share the verified identity.
 			equivalent := *previous.client.CodeConfiguration()
@@ -446,7 +466,8 @@ func oidcBound(r *http.Request, tx *oidcBrowserTransaction) bool {
 // Documents never start/consume/exchange a login. Even a callback only loads
 // the same small SPA; its JavaScript makes a same-origin, cookie-bound API POST.
 func (this *webService) serveOidc(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path != "/login" && r.URL.Path != "/login/" && r.URL.Path != configuration.OidcCallbackPath {
+	if r.URL.Path != "/login" && r.URL.Path != "/login/" && r.URL.Path != configuration.OidcCallbackPath &&
+		r.URL.Path != configuration.SamlBrowserPrefix && r.URL.Path != configuration.SamlBrowserPrefix+"return" {
 		http.NotFound(w, r)
 		return
 	}
@@ -465,9 +486,17 @@ func (this *webService) serveOidc(w http.ResponseWriter, r *http.Request) {
 }
 
 func (this *webService) oidcViewLocked(tx *oidcBrowserTransaction) oidcBrowserView {
-	view := oidcBrowserView{ID: tx.id, Status: tx.phase, SSH: tx.ssh, Flow: string(tx.client.CodeFlow()), Error: tx.reason}
+	var flow configuration.FlowName
+	if tx.samlClient != nil {
+		flow = tx.samlClient.Flow()
+	} else {
+		flow = tx.client.CodeFlow()
+	}
+	view := oidcBrowserView{ID: tx.id, Status: tx.phase, SSH: tx.ssh, Flow: string(flow), Error: tx.reason}
 	if tx.phase == "approval" && tx.result != nil {
 		view.Principal, view.Choices, view.CSRF = tx.result.Identity.Principal, append([]string(nil), tx.choices...), tx.csrf
+	} else if tx.phase == "approval" && tx.samlResult != nil {
+		view.Principal, view.Choices, view.CSRF = tx.samlResult.Identity().Principal, append([]string(nil), tx.choices...), tx.csrf
 	}
 	return view
 }
@@ -478,8 +507,16 @@ func (this *webService) serveOidcAPI(w http.ResponseWriter, r *http.Request) {
 		webError(w, 405, "POST required")
 		return
 	}
-	action := strings.TrimPrefix(r.URL.Path, webAPI+"oidc/")
+	protocol := "oidc"
+	if strings.HasPrefix(r.URL.Path, webAPI+"saml/") {
+		protocol = "saml"
+	}
+	action := strings.TrimPrefix(r.URL.Path, webAPI+protocol+"/")
 	fields := map[string][]string{"start": {"ticket"}, "status": {"id"}, "callback": {"query"}, "approve": {"id", "csrf", "code"}, "deny": {"id", "csrf"}}
+	if protocol == "saml" {
+		delete(fields, "callback")
+		fields["finalize"] = []string{"handle"}
+	}
 	allowed, exists := fields[action]
 	if !exists {
 		http.NotFound(w, r)
@@ -512,6 +549,10 @@ func (this *webService) serveOidcAPI(w http.ResponseWriter, r *http.Request) {
 		this.oidcCallback(w, r, values["query"])
 		return
 	}
+	if action == "finalize" {
+		this.finalizeSaml(w, r, values["handle"])
+		return
+	}
 	scope, err := requestWebScope(r, "")
 	if err != nil {
 		webError(w, 400, "invalid origin")
@@ -528,7 +569,7 @@ func (this *webService) serveOidcAPI(w http.ResponseWriter, r *http.Request) {
 	} else if oidcValidToken(values["id"]) {
 		tx = this.oidcBrowsers[sha256.Sum256([]byte(values["id"]))]
 	}
-	if tx == nil || tx.origin != scope.Origin || tx.prefix != scope.Prefix {
+	if tx == nil || (tx.samlClient != nil) != (protocol == "saml") || tx.origin != scope.Origin || tx.prefix != scope.Prefix {
 		webError(w, 401, "login unavailable")
 		return
 	}
@@ -553,6 +594,14 @@ func (this *webService) serveOidcAPI(w http.ResponseWriter, r *http.Request) {
 		tx.id, tx.binding, tx.state, tx.nonce, tx.verifier, tx.csrf, tx.phase = id, sha256.Sum256([]byte(binding)), state, nonce, verifier, csrf, "redirected"
 		tx.stateKey = sha256.Sum256([]byte(state))
 		this.oidcBrowsers[sha256.Sum256([]byte(id))], this.oidcStates[sha256.Sum256([]byte(state))] = tx, tx
+		if tx.samlClient != nil {
+			tx.samlRequest, tx.samlURL, err = tx.samlClient.AuthenticationRequest(state)
+			if err != nil {
+				this.finishOidcLocked(tx, "denied", "unavailable")
+				webError(w, 503, "login unavailable")
+				return
+			}
+		}
 		expires, _ := tx.ctx.Deadline()
 		if !tx.ssh {
 			// Once the selected flow is known, shorten the initiating cookie to
@@ -562,7 +611,11 @@ func (this *webService) serveOidcAPI(w http.ResponseWriter, r *http.Request) {
 		}
 		oidcCookie(w, id, binding, expires.Add(time.Minute), tx.origin)
 		view := this.oidcViewLocked(tx)
-		view.URL = tx.client.CodeAuthorizationURLFor(state, nonce, verifier, tx.redirect)
+		if tx.samlClient != nil {
+			view.URL = tx.samlURL
+		} else {
+			view.URL = tx.client.CodeAuthorizationURLFor(state, nonce, verifier, tx.redirect)
+		}
 		webJSONResponse(w, 200, view)
 		return
 	}
@@ -574,13 +627,17 @@ func (this *webService) serveOidcAPI(w http.ResponseWriter, r *http.Request) {
 	if action == "start" || action == "status" {
 		view := this.oidcViewLocked(tx)
 		if tx.phase == "redirected" {
-			view.URL = tx.client.CodeAuthorizationURLFor(tx.state, tx.nonce, tx.verifier, tx.redirect)
+			if tx.samlClient != nil {
+				view.URL = tx.samlURL
+			} else {
+				view.URL = tx.client.CodeAuthorizationURLFor(tx.state, tx.nonce, tx.verifier, tx.redirect)
+			}
 		}
 		webJSONResponse(w, 200, view)
 		return
 	}
-	if tx.phase != "approval" || tx.result == nil || !oidcEqual(values["csrf"], tx.csrf) {
-		if tx.phase == "approval" && tx.result != nil {
+	if tx.phase != "approval" || tx.result == nil && tx.samlResult == nil || !oidcEqual(values["csrf"], tx.csrf) {
+		if tx.phase == "approval" && (tx.result != nil || tx.samlResult != nil) {
 			this.monitoring().httpRejected(r, "csrf")
 		}
 		webError(w, 409, "login decision unavailable")
@@ -595,7 +652,11 @@ func (this *webService) serveOidcAPI(w http.ResponseWriter, r *http.Request) {
 	} else {
 		tx.phase = "authorizing"
 		tx.choices = nil
-		tx.done <- tx.result
+		if tx.samlClient != nil {
+			tx.samlDone <- tx.samlResult
+		} else {
+			tx.done <- tx.result
+		}
 	}
 	webJSONResponse(w, 200, this.oidcViewLocked(tx))
 }
@@ -637,7 +698,7 @@ func (this *webService) oidcCallback(w http.ResponseWriter, r *http.Request, raw
 	this.pruneOidcLocked()
 	tx := this.oidcStates[key]
 	_, hasIssuer := query["iss"]
-	if tx == nil || !oidcBound(r, tx) || !tx.ssh && !tx.initiator.matches(r) || scopeErr != nil || tx.origin != scope.Origin || tx.prefix != scope.Prefix || hasIssuer && query.Get("iss") != tx.client.CodeIssuer() {
+	if tx == nil || tx.samlClient != nil || !oidcBound(r, tx) || !tx.ssh && !tx.initiator.matches(r) || scopeErr != nil || tx.origin != scope.Origin || tx.prefix != scope.Prefix || hasIssuer && query.Get("iss") != tx.client.CodeIssuer() {
 		this.oidcMutex.Unlock()
 		webError(w, 401, "callback denied")
 		return
@@ -682,13 +743,19 @@ func (this *webService) oidcCallback(w http.ResponseWriter, r *http.Request, raw
 		return
 	}
 	tx.result = result
+	this.browserCandidateLocked(tx)
+	webJSONResponse(w, 200, this.oidcViewLocked(tx))
+}
+
+// Verification doesn't publish success. SSH approval and final transport-side
+// policy/environment/audit acceptance still belong to the original attempt.
+func (this *webService) browserCandidateLocked(tx *oidcBrowserTransaction) {
 	if tx.ssh {
 		tx.choices = []string{tx.comparison}
 		for len(tx.choices) < 3 {
 			candidate, codeErr := oidcCode()
 			if codeErr != nil {
 				this.finishOidcLocked(tx, "denied", "unavailable")
-				webJSONResponse(w, 200, this.oidcViewLocked(tx))
 				return
 			}
 			unique := true
@@ -703,7 +770,6 @@ func (this *webService) oidcCallback(w http.ResponseWriter, r *http.Request, raw
 			n, randomErr := rand.Int(rand.Reader, big.NewInt(int64(i+1)))
 			if randomErr != nil {
 				this.finishOidcLocked(tx, "denied", "unavailable")
-				webJSONResponse(w, 200, this.oidcViewLocked(tx))
 				return
 			}
 			j := int(n.Int64())
@@ -712,7 +778,10 @@ func (this *webService) oidcCallback(w http.ResponseWriter, r *http.Request, raw
 		tx.phase = "approval"
 	} else {
 		tx.phase = "authorizing"
-		tx.done <- result
+		if tx.samlClient != nil {
+			tx.samlDone <- tx.samlResult
+		} else {
+			tx.done <- tx.result
+		}
 	}
-	webJSONResponse(w, 200, this.oidcViewLocked(tx))
 }

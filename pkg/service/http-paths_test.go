@@ -44,6 +44,16 @@ func TestHTTPRuntimePathsProtectPrivateStateAndPublicAssetsAtomically(t *testing
 			configureDefaultTestAuditlog(c).IdentityFile = filepath.Join(t.TempDir(), "audit-key")
 			c.Http.CustomJs = configuration.HttpAssetFiles{c.Auditlogs[0].IdentityFile}
 		}, "HTTP customization file overlaps auditlog"},
+		{"custom JS reads SAML SP signing key", func(c *configuration.Configuration) {
+			key := filepath.Join(t.TempDir(), "signing-key.pem")
+			c.Flows[0].Authorization.V = &configuration.AuthorizationSaml{SigningKeyFile: key}
+			c.Http.CustomJs = configuration.HttpAssetFiles{key}
+		}, "HTTP customization file overlaps SAML SP signing key"},
+		{"public overlay contains SAML SP signing key", func(c *configuration.Configuration) {
+			directory := t.TempDir()
+			c.Flows[0].Authorization.V = &configuration.AuthorizationSaml{SigningKeyFile: filepath.Join(directory, "signing-key.pem")}
+			c.Http.AssetsDirectory = directory
+		}, "HTTP asset directory overlaps SAML SP signing key"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			conf := httpListenerTestConfiguration(t)

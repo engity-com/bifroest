@@ -55,6 +55,7 @@ export const messages = {
     savedLoginHint: 'Use your last saved login.',
     loginInteractiveTab: 'Interactive',
     loginOidcTab: 'OIDC',
+    loginSamlTab: 'SAML',
     oidcMethod: 'Sign in through your identity provider in a separate browser tab',
     loginKeyTab: 'SSH key',
     loginNoneTab: 'Continue',

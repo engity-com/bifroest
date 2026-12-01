@@ -20,6 +20,7 @@ type AuthenticationCapabilities struct {
 	Password                     bool
 	KeyboardInteractive          bool
 	OidcAuthorizationCode        bool
+	Saml                         bool
 	PublicKey                    bool
 	Secretless                   bool
 	SessionPublicKey             bool

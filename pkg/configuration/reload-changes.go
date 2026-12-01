@@ -103,6 +103,14 @@ func (this *Snapshot) ChangesTo(next *Snapshot) ReloadChanges {
 }
 
 func effectiveAuthorizationEqual(before, after Authorization) bool {
+	if left, ok := before.V.(*AuthorizationSaml); ok {
+		right, ok := after.V.(*AuthorizationSaml)
+		if !ok || left.EffectiveEntityID() != right.EffectiveEntityID() ||
+			left.Origin() != right.Origin() || left.EffectivePathPrefix() != right.EffectivePathPrefix() ||
+			!slices.Equal(left.ACSURLs(), right.ACSURLs()) {
+			return false
+		}
+	}
 	before.Reference, after.Reference = "", ""
 	before.resolved, after.resolved = false, false
 	return before.IsEqualTo(after)

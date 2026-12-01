@@ -20,6 +20,188 @@ def properties(relative):
 
 
 class DocsConfigurationTypesTest(TestCase):
+    def test_saml_landing_guide_follows_the_oidc_setup_format(self):
+        page = DOCS / 'guides/saml/index.md'
+        guide = page.read_text(encoding='utf-8')
+        oidc = (DOCS / 'guides/oidc/index.md').read_text(encoding='utf-8')
+        headings = lambda text: re.findall(r'^## (.+?)(?: \{:.*)?$', text, re.MULTILINE)
+        expected = headings(oidc)
+        expected[1] = '1. Register the IdP application'
+        self.assertEqual(expected, headings(guide))
+        self.assertEqual(
+            ['Via SSH', 'Via WebUI'],
+            re.findall(r'^### (.+?)(?: \{:.*)?$', guide, re.MULTILINE),
+        )
+        self.assertIn('](google-saml-ssh.md)', guide.split('## Prerequisites', 1)[0])
+        block = re.search(r'^```yaml[^\n]*\n(.*?)^```', guide, re.MULTILINE | re.DOTALL)
+        self.assertIsNotNone(block)
+        conf = yaml.safe_load(block[1])
+        flow, = conf['flows']
+        self.assertEqual('saml-shell', flow['name'])
+        self.assertEqual('saml', flow['authorization']['type'])
+        self.assertEqual('./idp-metadata.xml', flow['authorization']['idpFile'])
+        self.assertNotIn('entityId', flow['authorization'])
+        self.assertEqual('8h', flow['authorization']['maxAuthenticationAge'])
+        self.assertEqual('Groups', flow['authorization']['attributes']['groups'])
+        self.assertEqual('docker', flow['environment']['type'])
+        self.assertEqual('1000:1000', flow['environment']['user'])
+        self.assertEqual('{{ has "bifroest-ssh" .authorization.groups }}', flow['environment']['loginAllowed'])
+        self.assertTrue(conf['tls']['default']['acme']['acceptTerms'])
+        domain, = conf['http']['domains']
+        for value in [
+            f'https://{domain}/login/saml/{flow["name"]}/acs',
+            f'https://{domain}/saml/{flow["name"]}',
+            f'https://{domain}/#{flow["discoverAsSlug"]}',
+            'no browserless refresh',
+            'automatic detection of later IdP account/group changes',
+        ]:
+            self.assertIn(value, guide)
+        self.assertNotIn('GoogleIDPMetadata.xml', guide)
+        self.assertNotIn('rememberMe: allowed', guide)
+        self.assertNotIn('http.tls.dummy', guide)
+        self.assertIn('](saml/index.md)', (DOCS / 'guides/index.md').read_text(encoding='utf-8'))
+        for target in re.findall(r'\]\(([^)]+)\)', guide):
+            if '://' in target or target.startswith('#'):
+                continue
+            self.assertTrue((page.parent / target.split('#', 1)[0]).is_file(), target)
+
+    def test_google_saml_guide_matches_its_local_https_example(self):
+        guide = (DOCS / 'guides/saml/google-saml-ssh.md').read_text(encoding='utf-8')
+        source = (DOCS.parent / 'contrib/examples/google-workspace-saml/configuration.yaml').read_text(encoding='utf-8')
+        example = yaml.safe_load(source)
+        http = example['http']
+        self.assertEqual(['127.0.0.1:8443'], http['addresses'])
+        self.assertEqual(['127.0.0.1'], [str(domain) for domain in http['domains']])
+        self.assertEqual({'dummy': True}, http['tls'])
+        flow = example['flows'][0]
+        self.assertEqual('google', flow['name'])
+        self.assertEqual('Google', flow['discoverAsSlug'])
+        self.assertEqual('^Google$', flow['requirement']['http']['includedSlug'])
+        self.assertEqual('./GoogleIDPMetadata.xml', flow['authorization']['idpFile'])
+        self.assertNotIn('entityId', flow['authorization'])
+        for value in [
+            'https://127.0.0.1:8443/login/saml/google/acs',
+            'https://127.0.0.1:8443/saml/google',
+            'https://127.0.0.1:8443/#Google',
+            'ssh -p 2222 127.0.0.1',
+            'GoogleIDPMetadata.xml',
+            'Never use dummy TLS in production',
+        ]:
+            self.assertIn(value, guide)
+        self.assertEqual(2, guide.count(
+            'If your browser shows a certificate warning, accept it only for this local test.'))
+        self.assertNotIn('certificate error', guide)
+        self.assertIn('    # acme:\n', source)
+        self.assertIn('    #   acceptTerms: true\n', source)
+        self.assertNotIn('certificateFile:', source)
+        self.assertNotIn('privateKeyFile:', source)
+        self.assertNotIn('name: workspace', source)
+        reference = (DOCS / 'reference/authorization/saml.md').read_text(encoding='utf-8')
+        self.assertNotIn('name: workspace', reference)
+
+    def test_google_saml_guide_uses_the_keycloak_walkthrough_structure(self):
+        guide = (DOCS / 'guides/saml/google-saml-ssh.md').read_text(encoding='utf-8')
+        headings = re.findall(r'^## (.+?)(?: \{:.*)?$', guide, re.MULTILINE)
+        self.assertEqual([
+            'What you need', '1. Prepare the example', '2. Configure Google Workspace',
+            '3. Start Bifröst', '4. Log in with', '5. Stop',
+            'Troubleshooting', 'Next steps',
+        ], headings)
+        login = guide.split('### SSH {: #ssh-login }', 1)[1]
+        ssh, browser = login.split('### Browser {: #browser-login }', 1)
+        self.assertEqual(['1', '2', '3', '4'], re.findall(r'^(\d)\. ', ssh, re.MULTILINE))
+        self.assertIn("Accept SSH's host-key prompt", ssh)
+        self.assertIn('**`SAML login successful.`** and disconnects', ssh)
+        self.assertIn('Repeat with the non-member in a private browser window', ssh)
+        self.assertEqual(['1', '2', '3'], re.findall(r'^(\d)\. ', browser, re.MULTILINE))
+        self.assertIn('Repeat with the non-member in a private browser window', browser)
+        self.assertIn('](../../reference/authorization/saml.md#access-and-logout)', guide)
+        self.assertIn('](../../reference/transports/tls/index.md)', guide)
+        # Implementation/test reports and reference detail are not walkthrough steps.
+        self.assertNotIn('synthetic signed IdP', guide)
+        self.assertNotIn('75 configured groups', guide)
+        self.assertNotIn('public TCP 443', guide)
+
+    def test_sso_demo_guides_have_troubleshooting_and_next_steps(self):
+        for relative, authorization in [
+            ('saml/google-saml-ssh.md', 'saml.md#access-and-logout'),
+            ('oidc/keycloak-oidc-ssh.md', 'oidc/authorization-code.md#refresh-token'),
+        ]:
+            with self.subTest(guide=relative):
+                page = DOCS / 'guides' / relative
+                guide = page.read_text(encoding='utf-8')
+                self.assertEqual(['Troubleshooting', 'Next steps'],
+                                 re.findall(r'^## (.+?)(?: \{:.*)?$', guide, re.MULTILINE)[-2:])
+                troubleshooting, next_steps = guide.split('## Troubleshooting\n', 1)[1].split('## Next steps\n', 1)
+                self.assertIn('| Problem | Check |', troubleshooting)
+                self.assertGreaterEqual(len(re.findall(r'^\| ', troubleshooting, re.MULTILINE)), 5)
+                self.assertIn('bifroest-ssh', troubleshooting)
+                self.assertIn('original browser profile', troubleshooting)
+                self.assertEqual(3, len(re.findall(r'^\* ', next_steps, re.MULTILINE)))
+                for target in [
+                    '../../reference/environment/index.md',
+                    '../../reference/transports/tls/index.md',
+                    '../../reference/authorization/' + authorization,
+                ]:
+                    self.assertIn(f']({target})', next_steps)
+                    self.assertTrue((page.parent / target.split('#', 1)[0]).is_file())
+
+    def test_saml_reference_follows_the_authorization_reference_structure(self):
+        text = (DOCS / 'reference/authorization/saml.md').read_text(encoding='utf-8')
+        metadata = yaml.safe_load(text.split('---', 2)[1])
+        self.assertEqual(4, metadata['toc_depth'])
+        self.assertEqual(
+            ['Requirements', 'Login', 'Properties', 'IdP', 'Subject',
+             'Attributes', 'Access and logout', 'Context', 'Examples', 'Compatibility'],
+            re.findall(r'^## (.+)$', text, re.MULTILINE),
+        )
+        context, examples = text.split('## Context\n', 1)[1].split('## Examples\n', 1)
+        self.assertIn('](../context/authorization.md#saml)', context)
+        examples, compatibility = examples.split('## Compatibility\n', 1)
+        self.assertEqual(4, len(re.findall(r'^```yaml$', examples, re.MULTILINE)))
+        self.assertIn('](../../guides/saml/google-saml-ssh.md)', examples)
+        for platform in ('linux', 'darwin', 'windows'):
+            self.assertIn(f'<<dist("{platform}")>>', compatibility)
+        self.assertEqual(3, compatibility.count('<<compatibility_editions('))
+        # Provider-specific identity advice belongs in the provider guide.
+        self.assertNotIn('Google', text.split('## Examples\n', 1)[0])
+
+    def test_saml_nested_settings_have_typed_properties_and_defaults(self):
+        documented = {}
+        for call in properties('reference/authorization/saml.md'):
+            options = {item.arg: ast.literal_eval(item.value) for item in call.keywords}
+            name = ast.literal_eval(call.args[0])
+            prefix = options.get('id_prefix', '')
+            key = prefix + name
+            self.assertNotIn(key, documented)
+            documented[key] = (call, options)
+            if prefix:
+                self.assertEqual(4, options['heading'])
+        for name, title in [('idp', 'IdP or XML'), ('subject', 'Subject'), ('attributes', 'Attributes')]:
+            call, _ = documented[name]
+            self.assertEqual(title, ast.literal_eval(call.args[1]))
+            self.assertEqual('#' + name, ast.literal_eval(call.args[2]))
+        for name, data_type in [('idp-entityId', 'string'), ('idp-ssoUrl', 'string')]:
+            call, options = documented[name]
+            self.assertEqual(data_type, ast.literal_eval(call.args[1]))
+            self.assertTrue(options['required'])
+            self.assertNotIn('default', options)
+        self.assertNotIn('required', documented['entityId'][1])
+        self.assertNotIn('required', documented['idp'][1])
+        self.assertNotIn('idp-metadataFile', documented)
+        self.assertTrue(documented['idp-signingCertificates'][1]['required'])
+        self.assertFalse(documented['idp-wantAuthnRequestsSigned'][1]['default'])
+        self.assertIn('exactly one of `idp` and', (DOCS / 'reference/authorization/saml.md').read_text())
+        for name in ['subject-attribute', 'subject-nameFormat',
+                     'attributes-groups', 'attributes-groupsNameFormat']:
+            call, options = documented[name]
+            self.assertEqual('string', ast.literal_eval(call.args[1]))
+            self.assertEqual('', options['default'])
+        _, age = documented['maxAuthenticationAge']
+        self.assertTrue(age['required'])
+        self.assertNotIn('default', age)
+        self.assertEqual('2m', documented['loginTimeout'][1]['default'])
+
     def test_monitoring_peer_filter_uses_a_shared_data_type(self):
         data_types = (DOCS / 'reference/data-type.md').read_text(encoding='utf-8')
         self.assertIn('## IP Address or Network {: #ip-address-or-network }', data_types)

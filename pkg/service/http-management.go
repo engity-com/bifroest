@@ -3,7 +3,7 @@ package service
 import (
 	"net/http"
 	"strconv"
-	"sync/atomic"
+	"sync"
 	"time"
 
 	"github.com/engity-com/bifroest/pkg/configuration"
@@ -114,7 +114,7 @@ func (this *webService) handleManagement(w http.ResponseWriter, r *http.Request,
 		webError(w, http.StatusForbidden, "management connection denied")
 		return
 	}
-	defer func() { _ = conn.Close(); <-conn.done }()
+	defer transport.finish(conn)
 	if this.service.requireManagementConnection(r.Context(), conn, managementReadPermission(request)) != nil || request.Sensitive && this.service.requireManagementConnection(r.Context(), conn, managementaccess.AuditlogsDownload) != nil {
 		this.service.monitoring.deny(access.auth.Flow(), "management", "policy")
 		webError(w, http.StatusForbidden, "management read denied")
@@ -155,10 +155,10 @@ func (this *webService) deliverManagement(w http.ResponseWriter, conn *terminalC
 		webError(w, http.StatusForbidden, "management access ended")
 		return
 	}
-	transport.writing.Store(true)
+	transport.setWriting(true)
 	_ = transport.controller.SetWriteDeadline(time.Now().Add(20 * time.Second))
 	if conn.IsClosed() || conn.Lifetime().Err() != nil {
-		transport.writing.Store(false)
+		transport.setWriting(false)
 		webError(w, http.StatusForbidden, "management access ended")
 		return
 	}
@@ -172,22 +172,41 @@ func (this *webService) deliverManagement(w http.ResponseWriter, conn *terminalC
 	// Go may still finish its HTTP framing after handler return. A normal lease
 	// close must not expire that write deadline; only concurrent revocation while
 	// actively writing/flush-blocked interrupts the response.
-	transport.writing.Store(false)
+	transport.setWriting(false)
 }
 
 type managementHTTPConnection struct {
 	*webLoginConnection
-	controller *http.ResponseController
-	writing    atomic.Bool
+	controller   *http.ResponseController
+	writingMutex sync.Mutex
+	writing      bool
+}
+
+func (this *managementHTTPConnection) setWriting(writing bool) {
+	this.writingMutex.Lock()
+	defer this.writingMutex.Unlock()
+	this.writing = writing
+}
+
+func (this *managementHTTPConnection) finish(conn *terminalConnection) {
+	// Join any in-flight Close deadline before the handler releases its writer.
+	// conn.done only joins the watcher, not a concurrent transport Close winner.
+	this.setWriting(false)
+	_ = conn.Close()
+	<-conn.done
 }
 
 func (this *managementHTTPConnection) Close() error {
+	// Serialize deadline calls with the end of response delivery, never with
+	// Write/Flush themselves: Close must still interrupt blocked network I/O.
+	this.writingMutex.Lock()
+	defer this.writingMutex.Unlock()
 	// Normal operation ends only after response delivery. Revocation/cancel must
 	// also unblock a slow HTTP/1 or HTTP/2 response, not just cancel Go work.
 	if this.webLoginConnection.IsClosed() {
 		return this.webLoginConnection.Close()
 	}
-	if this.writing.Load() {
+	if this.writing {
 		_ = this.controller.SetWriteDeadline(time.Now())
 	}
 	return this.webLoginConnection.Close()
