@@ -9,7 +9,13 @@ export function discoveryFailure(error: unknown): DiscoveryFailure {
         : 'unavailable';
 }
 
-export type LoginMethod = 'password' | 'keyboard-interactive' | 'oidc' | 'public-key' | 'none';
+export type LoginMethod =
+    | 'password'
+    | 'keyboard-interactive'
+    | 'oidc'
+    | 'saml'
+    | 'public-key'
+    | 'none';
 export interface LoginOption {
     readonly method: LoginMethod;
     readonly requestUser: boolean;

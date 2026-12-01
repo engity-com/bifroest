@@ -52,28 +52,30 @@ type webService struct {
 // One process owns all browser budgets and ephemeral state. Generation/request
 // views borrow this state, never copy its mutexes or restart its accounting.
 type webState struct {
-	cancel          context.CancelFunc
-	operations      *connectionLifecycle
-	mutex           sync.Mutex
-	peers           map[netip.Addr]*webPeerBudget
-	active          int
-	access          map[[32]byte]*webAccess
-	attempts        map[[32]byte]*webLoginAttempt
-	loginWorkers    *connectionLifecycle
-	sockets         int
-	socketPeers     map[netip.Addr]int
-	terminalTimings webTerminalTimings
-	closeOnce       sync.Once
-	closeErr        error
-	remember        map[[32]byte]*webRememberAttempt
-	rememberMutex   sync.Mutex // Durable binding commit/logout and linked-grant publication.
-	assets          *webui.Assets
-	confirmations   map[[32]byte]*webManagementConfirmation
-	oidcMutex       sync.Mutex
-	oidcTickets     map[[32]byte]*oidcBrowserTransaction
-	oidcStates      map[[32]byte]*oidcBrowserTransaction
-	oidcBrowsers    map[[32]byte]*oidcBrowserTransaction
-	oidcExchanges   int
+	cancel                 context.CancelFunc
+	operations             *connectionLifecycle
+	mutex                  sync.Mutex
+	peers                  map[netip.Addr]*webPeerBudget
+	active                 int
+	access                 map[[32]byte]*webAccess
+	attempts               map[[32]byte]*webLoginAttempt
+	loginWorkers           *connectionLifecycle
+	sockets                int
+	socketPeers            map[netip.Addr]int
+	terminalTimings        webTerminalTimings
+	closeOnce              sync.Once
+	closeErr               error
+	remember               map[[32]byte]*webRememberAttempt
+	rememberMutex          sync.Mutex // Durable binding commit/logout and linked-grant publication.
+	assets                 *webui.Assets
+	confirmations          map[[32]byte]*webManagementConfirmation
+	oidcMutex              sync.Mutex
+	oidcTickets            map[[32]byte]*oidcBrowserTransaction
+	oidcStates             map[[32]byte]*oidcBrowserTransaction
+	oidcBrowsers           map[[32]byte]*oidcBrowserTransaction
+	oidcExchanges          int
+	samlReplays            authorization.SamlReplayCache
+	authenticationExpiries authenticationExpiries
 }
 
 func newWebService(svc *service) *webService {
@@ -226,7 +228,7 @@ func (this *webService) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	loginRoute := r.URL.Path == "/login" || strings.HasPrefix(r.URL.Path, oidcBrowserPrefix) || strings.HasPrefix(r.URL.Path, webAPI+"oidc/")
+	loginRoute := r.URL.Path == "/login" || strings.HasPrefix(r.URL.Path, oidcBrowserPrefix) || strings.HasPrefix(r.URL.Path, webAPI+"oidc/") || strings.HasPrefix(r.URL.Path, webAPI+"saml/")
 	if conf != nil && loginRoute && !conf.LoginFlow.IsEnabled() {
 		http.NotFound(w, r)
 		return
@@ -237,6 +239,11 @@ func (this *webService) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		} else {
 			http.NotFound(w, r)
 		}
+		return
+	}
+	if strings.HasPrefix(r.URL.Path, configuration.SamlBrowserPrefix) &&
+		r.URL.Path != configuration.SamlBrowserPrefix && r.URL.Path != configuration.SamlBrowserPrefix+"return" {
+		this.serveSaml(w, r)
 		return
 	}
 	if r.URL.Path == "/login" || strings.HasPrefix(r.URL.Path, oidcBrowserPrefix) {
@@ -255,7 +262,7 @@ func (this *webService) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		this.describe(w, r)
 		return
 	}
-	if strings.HasPrefix(r.URL.Path, webAPI+"oidc/") {
+	if strings.HasPrefix(r.URL.Path, webAPI+"oidc/") || strings.HasPrefix(r.URL.Path, webAPI+"saml/") {
 		this.serveOidcAPI(w, r)
 		return
 	}
@@ -276,7 +283,7 @@ func (this *webService) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch r.URL.Path {
-	case webAPI + "login/password", webAPI + "login/interactive", webAPI + "login/oidc", webAPI + "login/public-key", webAPI + "login/poll", webAPI + "login/reply", webAPI + "login/cancel", webAPI + "access", webAPI + "logout":
+	case webAPI + "login/password", webAPI + "login/interactive", webAPI + "login/oidc", webAPI + "login/saml", webAPI + "login/public-key", webAPI + "login/poll", webAPI + "login/reply", webAPI + "login/cancel", webAPI + "access", webAPI + "logout":
 	case webAPI + "remember/enroll", webAPI + "remember/resume", webAPI + "remember/revoke", webAPI + "remember/prove":
 	case webAPI + "management/flows/list", webAPI + "management/sessions/list", webAPI + "management/sessions/show":
 	case webAPI + "management/auditlogs/list", webAPI + "management/recordings/list":
@@ -298,7 +305,7 @@ func (this *webService) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		webError(w, http.StatusBadRequest, "invalid direct peer")
 		return
 	}
-	isLogin := r.URL.Path == webAPI+"login/password" || r.URL.Path == webAPI+"login/interactive" || r.URL.Path == webAPI+"login/oidc" || r.URL.Path == webAPI+"login/public-key"
+	isLogin := r.URL.Path == webAPI+"login/password" || r.URL.Path == webAPI+"login/interactive" || r.URL.Path == webAPI+"login/oidc" || r.URL.Path == webAPI+"login/saml" || r.URL.Path == webAPI+"login/public-key"
 	isLogin = isLogin || strings.HasPrefix(r.URL.Path, webAPI+"remember/") && r.URL.Path != webAPI+"remember/prove"
 	isLogin = isLogin || r.URL.Path == webAPI+"management/sessions/prepare"
 	isLogin = isLogin || r.URL.Path == webAPI+"management/artifacts/recording" || r.URL.Path == webAPI+"management/artifacts/audit"
@@ -751,7 +758,7 @@ func webRequestFields(path string) []string {
 	switch path {
 	case webAPI + "login/password":
 		return []string{"user", "password"}
-	case webAPI + "login/interactive", webAPI + "login/oidc":
+	case webAPI + "login/interactive", webAPI + "login/oidc", webAPI + "login/saml":
 		return []string{"user"}
 	case webAPI + "login/public-key":
 		return []string{"user", "publicKey"}

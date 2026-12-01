@@ -14,6 +14,7 @@ There are more specialized variants of the authorization available, based on whi
 | [Htpasswd](#htpasswd)          | [Htpasswd](../authorization/htpasswd.md)          |
 | [Local](#local)                | [Local](../authorization/local.md)                |
 | [OpenID Connect (OIDC)](#oidc) | [OpenID Connect (OIDC)](../authorization/oidc/index.md) |
+| [SAML](#saml)                  | [SAML 2.0](../authorization/saml.md)               |
 | [Simple](#simple)              | [Simple](../authorization/simple.md)              |
 | [None](#none)                  | [None](../authorization/none.md)                  |
 
@@ -74,6 +75,32 @@ Holds the token information (like [access token](https://openid.net/specs/openid
 <<property("userInfo", "OIDC UserInfo", "oidc-user-info.md", id_prefix="oidc-", heading=4, optional=True)>>
 
 **Can** hold the [UserInfo](https://openid.net/specs/openid-connect-basic-1_0.html#UserInfo) of the authorized user, if configured and available.
+
+## SAML {: #saml}
+
+Verified fields from the signed assertion; raw XML and OAuth/OIDC tokens
+are not exposed.
+
+<<property("attributes", "map of string lists", id_prefix="saml-", heading=3)>>
+Exact attribute Names mapped to all their string values.
+Use `index .authorization.attributes "urn:example:attribute"` for names that
+are not template identifiers. Duplicate Names are rejected.
+
+<<property("groups", "list of strings", id_prefix="saml-", heading=3)>>
+Values of the explicitly configured groups attribute; an empty list when
+absent. For example, `{{ has "bifroest-ssh" .authorization.groups }}`.
+
+<<property("nameId", "string", id_prefix="saml-", heading=3)>>
+Verified NameID value. It is not necessarily a permanent identifier.
+
+<<property("nameIdFormat", "string", id_prefix="saml-", heading=3)>>
+NameID format supplied by the IdP.
+
+<<property("authenticatedAt", "time", id_prefix="saml-", heading=3)>>
+Verified SAML AuthnInstant, not the time of the latest local activity.
+
+<<property("expiresAt", "time", id_prefix="saml-", heading=3)>>
+Absolute local authentication bound, also limited by an IdP session deadline.
 
 ## Simple
 

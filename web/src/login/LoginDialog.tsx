@@ -83,6 +83,7 @@ const methodMessages: Record<LoginMethod, { label: Message; description: Message
     password: { label: 'loginPasswordTab', description: 'passwordMethod' },
     'keyboard-interactive': { label: 'loginInteractiveTab', description: 'interactiveMethod' },
     oidc: { label: 'loginOidcTab', description: 'oidcMethod' },
+    saml: { label: 'loginSamlTab', description: 'oidcMethod' },
     'public-key': { label: 'loginKeyTab', description: 'keyMethod' },
     none: { label: 'loginNoneTab', description: 'noneMethod' },
 };
@@ -281,7 +282,8 @@ export function LoginDialog({
                             savedSelected ||
                             method === 'public-key' ||
                             method === 'none' ||
-                            method === 'oidc'
+                            method === 'oidc' ||
+                            method === 'saml'
                                 ? 'dialog'
                                 : 'post'
                         }
@@ -289,7 +291,8 @@ export function LoginDialog({
                             savedSelected ||
                             method === 'public-key' ||
                             method === 'none' ||
-                            method === 'oidc'
+                            method === 'oidc' ||
+                            method === 'saml'
                                 ? undefined
                                 : publicPath('/api/v1/login/password')
                         }
@@ -349,13 +352,19 @@ export function LoginDialog({
                             />
                         )}
                         {savedSelected && <Text size="sm">{t('savedLoginHint')}</Text>}
-                        {state.busy && method === 'oidc' && state.oidcLink && (
-                            <Alert color="blue">
-                                <a href={state.oidcLink} target="_blank" rel="noopener noreferrer">
-                                    {t('oidcOpen')}
-                                </a>
-                            </Alert>
-                        )}
+                        {state.busy &&
+                            (method === 'oidc' || method === 'saml') &&
+                            state.oidcLink && (
+                                <Alert color="blue">
+                                    <a
+                                        href={state.oidcLink}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                    >
+                                        {t('oidcOpen')}
+                                    </a>
+                                </Alert>
+                            )}
                         {option?.requestUser && (
                             <TextInput
                                 name="user"

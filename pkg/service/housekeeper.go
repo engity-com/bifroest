@@ -420,6 +420,9 @@ func (this *houseKeeper) inspectOwnedSession(ctx context.Context, sess session.S
 			this.service.oidcRefresh.stop(sess)
 			this.service.sessionConnections.finalSessionDeleted(sess.Flow(), sess.Id())
 			this.service.oidcRefresh.finalSessionDeleted(sess.Flow(), sess.Id())
+			if this.service.web != nil {
+				this.service.web.removeAuthenticationExpiry(sessionConnectionKey{flow: sess.Flow(), id: sess.Id()})
+			}
 			return true, nil
 		})
 		if err := goerrors.Join(deleteErr, deleteAuditErr); err != nil {

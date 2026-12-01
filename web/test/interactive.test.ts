@@ -177,7 +177,7 @@ describe('bounded interactive login and device-flow adapter', () => {
     it('uses the distinct OIDC start route and retains the original tab proof for completion', async () => {
         const server = new InteractiveServer();
         server.steps = [{ ...info, message: 'Open https://app.example.org/login/request/ticket' }];
-        const access = await server.client().interactive('', async () => '', undefined, true);
+        const access = await server.client().interactive('', async () => '', undefined, 'oidc');
         expect(server.requests.map((request) => request.action)).toEqual([
             'login/oidc',
             'login/reply',
@@ -193,7 +193,7 @@ describe('bounded interactive login and device-flow adapter', () => {
     it('confines the initiating cookie to an OIDC control client, never workload or other logins', async () => {
         const transport = vi.fn<Transport>(async () => json({}));
         const original = new Http(scope, transport);
-        const login = original.forOidcLogin();
+        const login = original.forBrowserLogin();
         await login.post('login/oidc', { user: '' }, undefined, 200);
         await login.post('login/poll', {}, attemptToken, 200);
         await login.post('login/reply', { sequence: '1' }, attemptToken, 200);

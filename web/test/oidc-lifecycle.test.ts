@@ -92,7 +92,12 @@ it.each(['accepted', 'denied', 'aborted'] as const)(
         });
         await navigate(`#attempt/${second}`);
         expect(signal?.aborted).toBe(true);
-        expect(request).toHaveBeenCalledWith('status', { id: second }, expect.any(AbortSignal));
+        expect(request).toHaveBeenCalledWith(
+            'status',
+            { id: second },
+            expect.any(AbortSignal),
+            'oidc',
+        );
         await act(async () => {
             if (outcome === 'aborted') {
                 pending.reject(new protocol.OidcError());
@@ -127,6 +132,7 @@ it('keeps a new decision locked when an older decision finishes', async () => {
         'approve',
         expect.objectContaining({ id: second }),
         expect.any(AbortSignal),
+        'oidc',
     );
     expect(choice(host).disabled).toBe(true);
     await act(async () => {

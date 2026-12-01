@@ -199,7 +199,7 @@ export async function interactive(
     user: string,
     handler: StepHandler,
     signal?: AbortSignal,
-    oidc = false,
+    browserLogin: 'oidc' | 'saml' | null = null,
 ): Promise<unknown> {
     return loginAttempt(
         http,
@@ -212,7 +212,7 @@ export async function interactive(
         },
         signal,
         undefined,
-        oidc,
+        browserLogin,
     );
 }
 
@@ -224,10 +224,10 @@ export async function loginAttempt(
     handler: AttemptHandler,
     signal?: AbortSignal,
     publicKey?: string,
-    oidc = false,
+    browserLogin: 'oidc' | 'saml' | null = null,
 ): Promise<unknown> {
     const key = publicKey !== undefined;
-    const loginHttp = oidc ? http.forOidcLogin() : http;
+    const loginHttp = browserLogin === null ? http : http.forBrowserLogin();
     const lifetime = AbortSignal.timeout((key ? 2 : 10) * 60_000);
     const stopped = signal === undefined ? lifetime : AbortSignal.any([signal, lifetime]);
     let token: string | null = null;
@@ -238,7 +238,11 @@ export async function loginAttempt(
     let lastPoll = -Infinity;
     try {
         const start = await loginHttp.post(
-            key ? 'login/public-key' : oidc ? 'login/oidc' : 'login/interactive',
+            key
+                ? 'login/public-key'
+                : browserLogin !== null
+                  ? `login/${browserLogin}`
+                  : 'login/interactive',
             key ? { user, publicKey } : { user },
             undefined,
             202,

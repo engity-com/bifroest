@@ -41,11 +41,23 @@ func Boundary(domains configuration.HttpDomains, next http.Handler) (http.Handle
 	return boundary(domains, next, false)
 }
 
+// BoundaryWithSaml permits cross-site POST only where the trusted matcher
+// identifies a configured ACS. The handler must still verify the complete SAML
+// exchange and original browser possession before granting any access.
+func BoundaryWithSaml(domains configuration.HttpDomains, next http.Handler, acs func(*http.Request) bool) (http.Handler, error) {
+	return httpBoundaryWithSaml(&configuration.Http{Domains: domains}, next, false, acs)
+}
+
 func boundary(domains configuration.HttpDomains, next http.Handler, tunnelEnabled bool, observers ...func(*http.Request, string)) (http.Handler, error) {
 	return httpBoundary(&configuration.Http{Domains: domains}, next, tunnelEnabled, observers...)
 }
 
 func httpBoundary(conf *configuration.Http, next http.Handler, tunnelEnabled bool, observers ...func(*http.Request, string)) (http.Handler, error) {
+	return httpBoundaryWithSaml(conf, next, tunnelEnabled, nil, observers...)
+}
+
+// samlACS is a trusted configuration-only matcher, not request-provided state.
+func httpBoundaryWithSaml(conf *configuration.Http, next http.Handler, tunnelEnabled bool, samlACS func(*http.Request) bool, observers ...func(*http.Request, string)) (http.Handler, error) {
 	canonical, err := conf.Domains.Canonical()
 	if err != nil || len(canonical) == 0 {
 		return nil, fmt.Errorf("HTTPS boundary needs configured domains")
@@ -149,7 +161,8 @@ func httpBoundary(conf *configuration.Http, next http.Handler, tunnelEnabled boo
 		tunnel := tunnelEnabled && r.URL.Path == SshTunnelPath
 		upgrade := r.Header.Get("Upgrade") != ""
 		safe := r.Method == http.MethodGet || r.Method == http.MethodHead
-		if len(origins) > 1 || ((!safe || upgrade) && len(origins) == 0 && !tunnel) {
+		samlPOST := r.Method == http.MethodPost && !upgrade && samlACS != nil && samlACS(r)
+		if len(origins) > 1 || ((!safe || upgrade) && len(origins) == 0 && !tunnel && !samlPOST) {
 			reject("origin")
 			http.Error(w, "same-origin proof required", http.StatusForbidden)
 			return
@@ -159,7 +172,8 @@ func httpBoundary(conf *configuration.Http, next http.Handler, tunnelEnabled boo
 		// link from webmail must work, without exempting API calls, frames or fetches.
 		oidcDocument := safe && !upgrade && (r.URL.Path == "/login" || r.URL.Path == "/login/") && r.Header.Get("Sec-Fetch-Mode") == "navigate" && r.Header.Get("Sec-Fetch-Dest") == "document"
 		oidcNavigation := oidcCallback || oidcDocument
-		if len(origins) == 1 && !oidcNavigation {
+		samlDocument := safe && !upgrade && (r.URL.Path == configuration.SamlBrowserPrefix || r.URL.Path == configuration.SamlBrowserPrefix+"return") && r.Header.Get("Sec-Fetch-Mode") == "navigate" && r.Header.Get("Sec-Fetch-Dest") == "document"
+		if len(origins) == 1 && !oidcNavigation && !samlPOST && !samlDocument {
 			origin, err := url.Parse(origins[0])
 			scheme := "https"
 			if loopback {
@@ -171,7 +185,7 @@ func httpBoundary(conf *configuration.Http, next http.Handler, tunnelEnabled boo
 				return
 			}
 		}
-		if !oidcNavigation && r.Header.Get("Sec-Fetch-Site") == "cross-site" && (!safe || upgrade || r.URL.Path == "/api" || strings.HasPrefix(r.URL.Path, "/api/") || r.URL.Path == "/assets" || strings.HasPrefix(r.URL.Path, "/assets/") || r.URL.Path == "/login" || strings.HasPrefix(r.URL.Path, "/login/")) {
+		if !oidcNavigation && !samlPOST && !samlDocument && r.Header.Get("Sec-Fetch-Site") == "cross-site" && (!safe || upgrade || r.URL.Path == "/api" || strings.HasPrefix(r.URL.Path, "/api/") || r.URL.Path == "/assets" || strings.HasPrefix(r.URL.Path, "/assets/") || r.URL.Path == "/login" || strings.HasPrefix(r.URL.Path, "/login/")) {
 			reject("csrf")
 			http.Error(w, "cross-site request rejected", http.StatusForbidden)
 			return

@@ -314,17 +314,21 @@ func (this *RepositoryFacade) ImpProtocolCompatibility(ctx context.Context, sess
 }
 
 func (this *RepositoryFacade) Close() (rErr error) {
-	for _, entity := range this.entries {
-		//goland:noinspection GoDeferInLoop
-		defer common.KeepCloseError(&rErr, entity)
+	if this != nil {
+		for _, entity := range this.entries {
+			//goland:noinspection GoDeferInLoop
+			defer common.KeepCloseError(&rErr, entity)
+		}
 	}
 	return nil
 }
 
 func (this *RepositoryFacade) Cleanup(ctx context.Context, opts *CleanupOpts) error {
-	for _, entity := range this.entries {
-		if err := entity.Cleanup(ctx, opts); err != nil {
-			return err
+	if this != nil {
+		for _, entity := range this.entries {
+			if err := entity.Cleanup(ctx, opts); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

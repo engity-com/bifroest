@@ -84,6 +84,11 @@ func validateHTTPRuntimePaths(conf *configuration.Configuration, storage string)
 		}
 	}
 	for _, flow := range conf.Flows {
+		if saml, ok := flow.Authorization.V.(*configuration.AuthorizationSaml); ok && saml.SigningKeyFile != "" {
+			if err := add(&private, saml.ResolveFile(saml.SigningKeyFile), "SAML SP signing key"); err != nil {
+				return err
+			}
+		}
 		ssh, ok := flow.Environment.V.(*configuration.EnvironmentSsh)
 		if !ok || ssh == nil {
 			continue

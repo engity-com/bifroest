@@ -713,7 +713,7 @@ export class BrowserClient {
         user: string,
         handler: StepHandler,
         signal?: AbortSignal,
-        oidc = false,
+        browserLogin: 'oidc' | 'saml' | null = null,
     ): Promise<WebAccess> {
         if (this.#loginActive) {
             throw new RememberMeError('busy');
@@ -728,7 +728,7 @@ export class BrowserClient {
         }
         this.#loginActive = true;
         try {
-            const value = await interactive(this.#http, user, handler, signal, oidc);
+            const value = await interactive(this.#http, user, handler, signal, browserLogin);
             if (signal?.aborted) {
                 throw new RememberMeError('cancelled');
             }

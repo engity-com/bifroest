@@ -228,7 +228,7 @@ export function parseLinkMetadata(value: unknown, scope: Scope): LinkMetadata {
         typeof body.rootAvailable !== 'boolean' ||
         (body.frontendAvailable !== undefined && typeof body.frontendAvailable !== 'boolean') ||
         !Array.isArray(body.loginOptions) ||
-        body.loginOptions.length > 10
+        body.loginOptions.length > 12
     ) {
         throw new RememberMeError('unavailable');
     }
@@ -243,7 +243,7 @@ export function parseLinkMetadata(value: unknown, scope: Scope): LinkMetadata {
                 .filter((key) => key !== 'rememberMe')
                 .sort()
                 .join(',') !== 'certificateRequired,method,requestUser' ||
-            !['password', 'keyboard-interactive', 'oidc', 'public-key', 'none'].includes(
+            !['password', 'keyboard-interactive', 'oidc', 'saml', 'public-key', 'none'].includes(
                 option.method as string,
             ) ||
             typeof option.requestUser !== 'boolean' ||

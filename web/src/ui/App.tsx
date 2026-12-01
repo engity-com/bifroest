@@ -613,7 +613,14 @@ export function App({
         setPasswordKey((value) => value + 1); // Also discard the input's internal uncontrolled state.
         const remember = rememberMeEnabled(option.rememberMe, optIn ?? undefined);
         const oidcWindow =
-            option.method === 'oidc' ? window.open(publicPath('/login/#waiting'), '_blank') : null;
+            option.method === 'oidc' || option.method === 'saml'
+                ? window.open(
+                      publicPath(
+                          option.method === 'saml' ? '/login/saml/#waiting' : '/login/#waiting',
+                      ),
+                      '_blank',
+                  )
+                : null;
         if (oidcWindow) {
             oidcWindow.opener = null;
         }

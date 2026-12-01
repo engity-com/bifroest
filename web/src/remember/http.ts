@@ -28,7 +28,7 @@ export interface ArtifactResponseImage {
 export class Http {
     readonly #scope: Scope;
     readonly #transport: Transport;
-    #oidcLogin = false;
+    #browserLogin = false;
     constructor(scope: Scope, transport: Transport = globalThis.fetch.bind(globalThis)) {
         validateScope(scope);
         this.#scope = Object.freeze({ ...scope });
@@ -38,9 +38,9 @@ export class Http {
     // A short-lived clone opts ONLY this OIDC attempt's control POSTs into the
     // HttpOnly initiating-browser binding. Access, RememberMe and management stay
     // cookie-free, and the original client cannot inherit this login-only mode.
-    forOidcLogin(): Http {
+    forBrowserLogin(): Http {
         const login = new Http(this.#scope, this.#transport);
-        login.#oidcLogin = true;
+        login.#browserLogin = true;
         return login;
     }
 
@@ -224,6 +224,7 @@ export class Http {
             'login/password',
             'login/interactive',
             'login/oidc',
+            'login/saml',
             'login/public-key',
             'login/poll',
             'login/reply',
@@ -295,8 +296,14 @@ export class Http {
                     headers,
                     body,
                     credentials:
-                        this.#oidcLogin &&
-                        ['login/oidc', 'login/poll', 'login/reply', 'login/cancel'].includes(action)
+                        this.#browserLogin &&
+                        [
+                            'login/oidc',
+                            'login/saml',
+                            'login/poll',
+                            'login/reply',
+                            'login/cancel',
+                        ].includes(action)
                             ? 'same-origin'
                             : 'omit',
                     cache: 'no-store',

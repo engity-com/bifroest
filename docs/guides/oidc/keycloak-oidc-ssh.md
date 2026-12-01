@@ -124,3 +124,18 @@ denied access.
 Press **Ctrl+C** in the Bifröst and Keycloak terminals.
 Keycloak's container and database are removed automatically;
 the downloaded configuration files remain.
+
+## Troubleshooting
+
+| Problem | Check |
+| --- | --- |
+| Bifröst cannot reach the issuer | Keep Keycloak running with the imported `company` realm. Use `http://localhost:8080/realms/company` exactly, not a container hostname. |
+| Keycloak rejects the client or callback | Check client ID `bifroest-ssh`, the matching client secret and callback `http://localhost:8081/login/callback` against the imported realm. |
+| Keycloak login succeeds, access denied | Bob is denied intentionally. For Alice, check membership in `/bifroest-ssh` and the `groups` mapper in the ID token. |
+| Login times out or does not finish | Start a new login. If popups are blocked, use the displayed login link; keep WebUI login in the original browser profile. |
+
+## Next steps
+
+* Replace `dummy` with a [workload environment](../../reference/environment/index.md), keeping the group access rule.
+* Replace demo credentials and loopback HTTP before deployment. Configure [trusted HTTPS for Bifröst](../../reference/transports/tls/index.md) and HTTPS at Keycloak.
+* Review [OIDC refresh checks and access-loss behavior](../../reference/authorization/oidc/authorization-code.md#refresh-token).

@@ -17,6 +17,7 @@ Each [flow](../flow.md#property-authorization) selects one authorization, either
 5. `htpasswd`: [Htpasswd](htpasswd.md)
 6. `bifroest`: [Bifröst delegation](bifroest.md)
 7. `none`: [None](none.md)
+8. `saml`: [SAML 2.0](saml.md)
 
 The resulting identity is available through [Context Authentication](../context/authentication.md).
 

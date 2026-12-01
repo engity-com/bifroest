@@ -14,7 +14,7 @@ import {
 } from '@mui/material';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import logo from '../../../docs/assets/favicon.svg?no-inline';
-import { publicPath } from '../shared/upstream';
+import { internalPath, publicPath } from '../shared/upstream';
 import { t } from '../ui/messages';
 import { bifroestTheme } from '../ui/theme';
 import { type OidcView, oidcEntry, oidcFinished, oidcRequest } from './oidc';
@@ -31,6 +31,7 @@ export function OidcLogin({ title = t('brand') }: { title?: string }) {
     const mounted = useRef<AbortController | null>(null);
     const id = view?.id;
     const status = view?.status;
+    const protocol = internalPath(location.pathname).startsWith('/login/saml/') ? 'saml' : 'oidc';
     useEffect(() => {
         const changed = () => setRoute(location.href);
         window.addEventListener('hashchange', changed);
@@ -62,12 +63,16 @@ export function OidcLogin({ title = t('brand') }: { title?: string }) {
             }
             return dispose;
         }
-        void oidcRequest(entry.action, entry.fields, controller.signal)
+        void oidcRequest(entry.action, entry.fields, controller.signal, protocol)
             .then(async (next) => {
                 if (controller.signal.aborted) {
                     return;
                 }
-                history.replaceState(null, '', publicPath(`/login/#attempt/${next.id}`));
+                history.replaceState(
+                    null,
+                    '',
+                    publicPath(`/login/${protocol === 'saml' ? 'saml/' : ''}#attempt/${next.id}`),
+                );
                 setView(next);
                 if (next.url) {
                     await new Promise<void>((resolve) =>
@@ -84,7 +89,7 @@ export function OidcLogin({ title = t('brand') }: { title?: string }) {
                 }
             });
         return dispose;
-    }, [route]);
+    }, [route, protocol]);
     useEffect(() => {
         if (
             !id ||
@@ -100,7 +105,7 @@ export function OidcLogin({ title = t('brand') }: { title?: string }) {
         const poll = async () => {
             const generation = owner.current;
             try {
-                const next = await oidcRequest('status', { id }, controller.signal);
+                const next = await oidcRequest('status', { id }, controller.signal, protocol);
                 if (!controller.signal.aborted && generation === owner.current) {
                     setView(next);
                 }
@@ -122,7 +127,7 @@ export function OidcLogin({ title = t('brand') }: { title?: string }) {
             controller.abort();
             clearTimeout(timer);
         };
-    }, [id, status, failed, busy]);
+    }, [id, status, failed, busy, protocol]);
     useEffect(() => {
         if (view?.status === 'accepted' && !view.ssh) {
             window.close();
@@ -146,6 +151,7 @@ export function OidcLogin({ title = t('brand') }: { title?: string }) {
                 code === null ? 'deny' : 'approve',
                 { id: view.id, csrf: view.csrf, ...(code === null ? {} : { code }) },
                 controller.signal,
+                protocol,
             );
             if (current()) {
                 setView(next);

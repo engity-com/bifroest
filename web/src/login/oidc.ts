@@ -4,6 +4,7 @@ export type OidcStatus =
     | 'created'
     | 'redirected'
     | 'exchanging'
+    | 'returning'
     | 'approval'
     | 'authorizing'
     | 'accepted'
@@ -28,6 +29,7 @@ const statuses: readonly string[] = [
     'created',
     'redirected',
     'exchanging',
+    'returning',
     'approval',
     'authorizing',
     'accepted',
@@ -43,13 +45,14 @@ export class OidcError extends Error {
 }
 
 export async function oidcRequest(
-    action: 'start' | 'callback' | 'status' | 'approve' | 'deny',
+    action: 'start' | 'callback' | 'status' | 'approve' | 'deny' | 'finalize',
     fields: Record<string, string>,
     signal: AbortSignal,
+    protocol: 'oidc' | 'saml' = 'oidc',
 ): Promise<OidcView> {
     let response: Response;
     try {
-        response = await fetch(publicPath(`/api/v1/oidc/${action}`), {
+        response = await fetch(publicPath(`/api/v1/${protocol}/${action}`), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
             body: JSON.stringify(fields),
@@ -182,7 +185,12 @@ export async function oidcRequest(
 
 export function oidcEntry(
     location: Pick<Location, 'pathname' | 'search' | 'hash'>,
-): { action: 'start' | 'callback' | 'status'; fields: Record<string, string> } | null {
+): { action: 'start' | 'callback' | 'status' | 'finalize'; fields: Record<string, string> } | null {
+    const path = internalPath(location.pathname);
+    if (path === '/login/saml/return' && location.search === '') {
+        const match = /^#finish\/([A-Za-z0-9_-]{43})$/u.exec(location.hash);
+        return match?.[1] ? { action: 'finalize', fields: { handle: match[1] } } : null;
+    }
     if (
         internalPath(location.pathname) === '/login/callback' &&
         location.search.length <= 8193 &&
@@ -190,10 +198,7 @@ export function oidcEntry(
     ) {
         return { action: 'callback', fields: { query: location.search.slice(1) } };
     }
-    if (
-        !['/login', '/login/'].includes(internalPath(location.pathname)) ||
-        location.search !== ''
-    ) {
+    if (!['/login', '/login/', '/login/saml/'].includes(path) || location.search !== '') {
         return null;
     }
     const match = /^#(start|attempt)\/([A-Za-z0-9_-]{43})$/u.exec(location.hash);

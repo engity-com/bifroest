@@ -8,7 +8,7 @@ import { keyLoginError } from './diagnostic';
 import { verificationLink } from './links';
 
 export interface LoginSubmission {
-    readonly method: 'password' | 'none' | 'keyboard-interactive' | 'oidc' | 'public-key';
+    readonly method: 'password' | 'none' | 'keyboard-interactive' | 'oidc' | 'saml' | 'public-key';
     readonly user: string;
     readonly password: string;
     readonly scope: Scope;
@@ -192,14 +192,18 @@ export class LoginAttempt {
                 } finally {
                     key.close();
                 }
-            } else if (request.method === 'keyboard-interactive' || request.method === 'oidc') {
+            } else if (
+                request.method === 'keyboard-interactive' ||
+                request.method === 'oidc' ||
+                request.method === 'saml'
+            ) {
                 access = await client.interactive(
                     request.user,
                     (step, stopped) => {
                         if (!current() || stopped.aborted) {
                             throw new RememberMeError('cancelled');
                         }
-                        if (request.method !== 'oidc') {
+                        if (request.method !== 'oidc' && request.method !== 'saml') {
                             ports.onInteraction?.(step);
                             return this.#prompt(step, stopped, current);
                         }
@@ -208,7 +212,10 @@ export class LoginAttempt {
                             step.kind !== 'info' ||
                             link === null ||
                             new URL(link).origin !== request.scope.origin ||
-                            new URL(link).pathname !== publicPath('/login/') ||
+                            new URL(link).pathname !==
+                                publicPath(
+                                    request.method === 'saml' ? '/login/saml/' : '/login/',
+                                ) ||
                             new URL(link).search !== '' ||
                             !/^#start\/[A-Za-z0-9_-]{43}$/u.test(new URL(link).hash)
                         ) {
@@ -219,7 +226,7 @@ export class LoginAttempt {
                         return Promise.resolve('');
                     },
                     signal,
-                    request.method === 'oidc',
+                    request.method === 'oidc' || request.method === 'saml' ? request.method : null,
                 );
             } else {
                 access = await client.password(
