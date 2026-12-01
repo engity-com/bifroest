@@ -123,9 +123,11 @@ class DocsConfigurationTypesTest(TestCase):
         self.assertNotIn('public TCP 443', guide)
 
     def test_sso_demo_guides_have_troubleshooting_and_next_steps(self):
-        for relative, authorization in [
-            ('saml/google-saml-ssh.md', 'saml.md#access-and-logout'),
-            ('oidc/keycloak-oidc-ssh.md', 'oidc/authorization-code.md#refresh-token'),
+        for relative, authorization, permission in [
+            ('saml/google-saml-ssh.md', 'saml.md#access-and-logout', 'bifroest-ssh'),
+            ('oidc/keycloak-oidc-ssh.md', 'oidc/authorization-code.md#refresh-token', 'bifroest-ssh'),
+            ('oidc/entra-id-oidc-ssh.md', 'oidc/authorization-code.md#refresh-token', 'Bifroest.Login'),
+            ('saml/entra-id-saml-ssh.md', 'saml.md#access-and-logout', 'Bifroest.Login'),
         ]:
             with self.subTest(guide=relative):
                 page = DOCS / 'guides' / relative
@@ -135,7 +137,7 @@ class DocsConfigurationTypesTest(TestCase):
                 troubleshooting, next_steps = guide.split('## Troubleshooting\n', 1)[1].split('## Next steps\n', 1)
                 self.assertIn('| Problem | Check |', troubleshooting)
                 self.assertGreaterEqual(len(re.findall(r'^\| ', troubleshooting, re.MULTILINE)), 5)
-                self.assertIn('bifroest-ssh', troubleshooting)
+                self.assertIn(permission, troubleshooting)
                 self.assertIn('original browser profile', troubleshooting)
                 self.assertEqual(3, len(re.findall(r'^\* ', next_steps, re.MULTILINE)))
                 for target in [

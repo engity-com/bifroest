@@ -30,9 +30,9 @@ class OidcGuideDocumentationTest(TestCase):
         home = next(item['Home'] for item in config['nav'] if 'Home' in item)
         guides = next(item['Guides'] for item in home if 'Guides' in item)
         oidc = next(item['OIDC login'] for item in guides if isinstance(item, dict) and 'OIDC login' in item)
-        self.assertEqual(len(oidc), 2)
         self.assertEqual(oidc[0], 'guides/oidc/index.md')
-        self.assertEqual(list(oidc[1].values()), ['guides/oidc/keycloak-oidc-ssh.md'])
+        children = [target for entry in oidc[1:] if isinstance(entry, dict) for target in entry.values()]
+        self.assertIn('guides/oidc/keycloak-oidc-ssh.md', children)
         self.assertIn('navigation.indexes', config['theme']['features'])
         self.assertTrue((DOCS / 'guides/oidc/index.md').is_file())
         self.assertFalse((DOCS / 'guides/oidc.md').exists())
