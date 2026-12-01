@@ -11,7 +11,7 @@ description: Use SSH clients or optional HTTPS browser access with configurable 
 
 Bifröst connects [standard SSH clients](reference/connection/ssh.md) or an optional [browser terminal](guides/browser-access.md) to [hosts](reference/environment/local.md), [containers](reference/environment/docker.md), [Kubernetes Pods](reference/environment/kubernetes.md) and [private SSH servers](guides/ssh-gateway.md).
 
-Use an [IdP](reference/authorization/oidc/index.md), [local accounts](reference/authorization/local.md) or [accounts defined in YAML](reference/authorization/simple.md).
+Use an IdP with [OIDC](reference/authorization/oidc/index.md) or [SAML 2.0](reference/authorization/saml.md), [local accounts](reference/authorization/local.md) or [accounts defined in YAML](reference/authorization/simple.md).
 
 **Config-first, testable, simple to deploy** — [version rules, test changes and deploy with your existing tools](concept.md).
 
@@ -21,6 +21,7 @@ Start with a [host service](setup/on-host.md), [Docker](setup/in-docker.md) or [
 
 * [Connect to a private OpenSSH server](guides/ssh-gateway.md) through an SSH gateway.
 * [Log in with OIDC](guides/oidc/index.md) using an SSH client and a browser verification step.
+* [Log in with SAML](guides/saml/index.md) using your IdP and browser approval for SSH or the WebUI.
 * [Open a terminal in your browser](guides/browser-access.md) with an existing local account.
 * [Verify a session recording](guides/recording.md) and export the recorded output.
 * [Test a configuration](guides/testing.md) offline before deployment, locally or in [GitHub Actions](setup/github-actions.md#configuration-tests).
