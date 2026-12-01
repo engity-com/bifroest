@@ -49,7 +49,7 @@ func (this *webService) serveManagementArtifact(w http.ResponseWriter, r *http.R
 		webError(w, 403, "management connection denied")
 		return false
 	}
-	defer func() { transport.writing.Store(false); _ = conn.Close(); <-conn.done }()
+	defer transport.finish(conn)
 	actor := &environmentContext{service: this.service, connection: conn, authorization: conn.authorization, executionContext: r.Context()}
 	if !this.service.managementArtifactAllowed(r.Context(), access.auth, actor, managementArtifactPermission(request.Operation)) {
 		this.monitoring().deny(access.auth.Flow(), "management", "policy")
@@ -110,7 +110,7 @@ func (this *managementArtifactHTTPWriter) Write(data []byte) (int, error) {
 		return 0, fmt.Errorf("artifact access ended")
 	}
 	if !this.started.Load() {
-		this.transport.writing.Store(true)
+		this.transport.setWriting(true)
 		if this.conn.IsClosed() || this.conn.Lifetime().Err() != nil {
 			return 0, fmt.Errorf("artifact access ended")
 		}

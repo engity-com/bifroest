@@ -81,7 +81,7 @@ func (this *webService) handleManagementAction(w http.ResponseWriter, r *http.Re
 			webError(w, 403, "management connection denied")
 			return
 		}
-		defer func() { _ = conn.Close(); <-conn.done }()
+		defer transport.finish(conn)
 		if this.service.requireManagementConnection(r.Context(), conn, managementActionPermission(request.Action)) != nil {
 			this.monitoring().deny(access.auth.Flow(), "management", "policy")
 			webError(w, 403, "management action denied")
@@ -189,7 +189,7 @@ func (this *webService) handleManagementAction(w http.ResponseWriter, r *http.Re
 		webError(w, 403, "management connection denied")
 		return
 	}
-	defer func() { _ = conn.Close(); <-conn.done }()
+	defer transport.finish(conn)
 	if this.service.requireManagementConnection(r.Context(), conn, managementActionPermission(permission.request.Action)) != nil {
 		this.monitoring().deny(access.auth.Flow(), "management", "policy")
 		webError(w, 403, "management action denied")
