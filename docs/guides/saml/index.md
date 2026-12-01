@@ -9,6 +9,8 @@ Sign in through your identity provider, then open a session with a normal SSH cl
 
 Using Google Workspace? Follow [SSH SSO with Google Workspace and SAML](google-saml-ssh.md) for a local HTTPS example with group-based access.
 
+Using Microsoft Entra ID? Follow [SSH SSO with Microsoft Entra ID and SAML](entra-id-saml-ssh.md) for a local HTTPS example with app-role-based access.
+
 ## Prerequisites
 
 * A Linux [Bifröst host service](../../setup/on-host.md) with access to Docker.

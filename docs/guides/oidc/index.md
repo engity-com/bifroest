@@ -8,6 +8,8 @@ Sign in through your identity provider, then open a session with a normal SSH cl
 
 Using Keycloak? Follow [SSH SSO with Keycloak and OIDC](keycloak-oidc-ssh.md) for a fully local setup with Docker or Podman, a realm JSON import and a group-restricted dummy environment.
 
+Using Microsoft Entra ID? Follow [SSH SSO with Microsoft Entra ID and OIDC](entra-id-oidc-ssh.md) for a local HTTPS example with app-role-based access.
+
 ## Prerequisites
 
 * A Linux [Bifröst host service](../../setup/on-host.md) with access to Docker.

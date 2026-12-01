@@ -117,10 +117,12 @@ class DocumentationMetadataTest(TestCase):
             self.assertIn(term, metadata['description'])
         self.assertNotIn('dummy', metadata['description'])
 
-    def test_saml_pages_have_individual_search_and_social_metadata(self):
+    def test_sso_pages_have_individual_search_and_social_metadata(self):
         for page in ('reference/authorization/saml',
                      'guides/saml/index',
-                     'guides/saml/google-saml-ssh'):
+                     'guides/saml/google-saml-ssh',
+                     'guides/saml/entra-id-saml-ssh',
+                     'guides/oidc/entra-id-oidc-ssh'):
             with self.subTest(page=page):
                 source = (DOCS / f'{page}.md').read_text(encoding='utf-8')
                 metadata = yaml.safe_load(source.split('---', 2)[1])
