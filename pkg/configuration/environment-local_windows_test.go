@@ -50,6 +50,10 @@ func TestEnvironmentLocalWindowsTemplateAndDefaults(t *testing.T) {
 	require.Equal(t, DefaultEnvironmentLocalExecCommandPrefix, local.ExecCommandPrefix)
 	require.Equal(t, DefaultEnvironmentLocalDirectory, local.Directory)
 	require.Equal(t, DefaultEnvironmentLocalPortForwardingAllowed, local.PortForwardingAllowed)
+	level, err := local.PrivilegeLevel.Render(nil)
+	require.NoError(t, err)
+	require.Equal(t, PrivilegeLevelStandard, level)
+	require.True(t, local.PrivilegeLevel.IsEqualTo(DefaultEnvironmentLocalPrivilegeLevel))
 
 	var invalid Environment
 	require.Error(t, yaml.Unmarshal([]byte("type: local\nname: '{{ .targetUser | nonexistentFunction }}'\n"), &invalid))
@@ -71,6 +75,10 @@ func TestEnvironmentLocalWindowsEqualityIncludesName(t *testing.T) {
 	second = *first
 	second.DisplayName = template.MustNewString("Alice")
 	require.False(t, first.IsEqualTo(second))
+	second = *first
+	second.PrivilegeLevel = MustNewPrivilegeLevelTemplate("full")
+	require.False(t, first.IsEqualTo(second))
+	require.False(t, second.IsEqualTo(first))
 }
 
 func TestEnvironmentLocalWindowsGroupRequirementsAndProfileTemplate(t *testing.T) {
@@ -115,6 +123,9 @@ func TestEnvironmentLocalWindowsRoundTripRetainsEffectiveAccountSelectors(t *tes
 		{"sid", "type: local\nuid: S-1-5-21-1-2-3-1001\n"},
 		{"pinned-and-policy", "type: local\nname: selected-user\nuid: S-1-5-21-1-2-3-1001\ndisplayName: Selected User\nskel: 'C:\\profiles\\selected'\ngroups:\n  - name: selected-group\nloginAllowed: false\nportForwardingAllowed: false\nvariables:\n  EDITOR: vi\n"},
 		{"templates", "type: local\nname: '{{ .remote.user }}'\nuid: '{{ .user.uid }}'\n"},
+		{"standard-privileges", "type: local\nname: selected-user\nprivilegeLevel: standard\n"},
+		{"full-privileges", "type: local\nname: selected-user\nprivilegeLevel: full\n"},
+		{"templated-privileges", "type: local\nname: selected-user\nprivilegeLevel: '{{ if eq .authorization.user.name \"admin\" }}full{{ else }}standard{{ end }}'\n"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			var original Environment
@@ -124,6 +135,7 @@ func TestEnvironmentLocalWindowsRoundTripRetainsEffectiveAccountSelectors(t *tes
 			var fields map[string]any
 			require.NoError(t, yaml.Unmarshal(encoded, &fields))
 			require.NotContains(t, fields, "user")
+			require.Equal(t, original.V.(*EnvironmentLocal).PrivilegeLevel.String(), fields["privilegeLevel"])
 			var restored Environment
 			require.NoError(t, yaml.Unmarshal(encoded, &restored), string(encoded))
 			require.True(t, original.IsEqualTo(restored), "Windows target/config changed: %s", encoded)
@@ -138,4 +150,34 @@ func TestEnvironmentLocalWindowsRoundTripRetainsEffectiveAccountSelectors(t *tes
 			require.True(t, local.IsEqualTo(directRestored))
 		})
 	}
+}
+
+func TestEnvironmentLocalWindowsPrivilegeLevelValidation(t *testing.T) {
+	for _, value := range []string{"true", "false", "1", "unknown", `""`, "[]", "{}"} {
+		t.Run(value, func(t *testing.T) {
+			var env Environment
+			require.ErrorContains(t, yaml.Unmarshal([]byte("type: local\nname: alice\nprivilegeLevel: "+value+"\n"), &env), "privilege level")
+		})
+	}
+	var local EnvironmentLocal
+	require.NoError(t, local.SetDefaults())
+	local.Name = template.MustNewString("alice")
+	local.PrivilegeLevel = PrivilegeLevelTemplate{value: template.MustNewString("invalid")}
+	require.ErrorContains(t, local.Validate(), "privilegeLevel")
+	require.ErrorContains(t, local.Trim(), "privilegeLevel")
+}
+
+func TestEnvironmentLocalWindowsPrivilegeLevelTemplate(t *testing.T) {
+	var env Environment
+	require.NoError(t, yaml.Unmarshal([]byte("type: local\nname: alice\nprivilegeLevel: '{{ .authorization.level }}'\n"), &env))
+	local := env.V.(*EnvironmentLocal)
+	for _, level := range []PrivilegeLevel{PrivilegeLevelStandard, PrivilegeLevelFull} {
+		rendered, err := local.PrivilegeLevel.Render(map[string]any{"authorization": map[string]string{"level": level.String()}})
+		require.NoError(t, err)
+		require.Equal(t, level, rendered)
+	}
+	_, err := local.PrivilegeLevel.Render(map[string]any{"authorization": map[string]string{"level": "invalid"}})
+	require.Error(t, err)
+	var invalid Environment
+	require.Error(t, yaml.Unmarshal([]byte("type: local\nname: alice\nprivilegeLevel: '{{ if }}'\n"), &invalid))
 }

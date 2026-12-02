@@ -23,17 +23,20 @@ var (
 	DefaultEnvironmentLocalExecCommandPrefix = template.MustNewStrings(DefaultShell, "/C")
 	DefaultEnvironmentLocalDirectory         = template.String{}
 	DefaultEnvironmentLocalDisplayName       = template.String{}
+	DefaultEnvironmentLocalPrivilegeLevel    = MustNewPrivilegeLevelTemplate("standard")
 )
 
 type EnvironmentLocal struct {
 	WindowsUserRequirementTemplate `yaml:",inline"`
 	EnvironmentLocalCommon         `yaml:",inline"`
+	PrivilegeLevel                 PrivilegeLevelTemplate `yaml:"privilegeLevel,omitempty"`
 }
 
 func (this *EnvironmentLocal) SetDefaults() error {
 	return setDefaults(this,
 		func(v *EnvironmentLocal) (string, defaulter) { return "", &v.WindowsUserRequirementTemplate },
 		func(v *EnvironmentLocal) (string, defaulter) { return "", &v.EnvironmentLocalCommon },
+		fixedDefault("privilegeLevel", func(v *EnvironmentLocal) *PrivilegeLevelTemplate { return &v.PrivilegeLevel }, DefaultEnvironmentLocalPrivilegeLevel),
 	)
 }
 
@@ -48,6 +51,7 @@ func (this *EnvironmentLocal) Validate() error {
 	return validate(this,
 		func(v *EnvironmentLocal) (string, validator) { return "", &v.WindowsUserRequirementTemplate },
 		func(v *EnvironmentLocal) (string, validator) { return "", &v.EnvironmentLocalCommon },
+		func(v *EnvironmentLocal) (string, validator) { return "privilegeLevel", &v.PrivilegeLevel },
 	)
 }
 
@@ -74,7 +78,8 @@ func (this EnvironmentLocal) IsEqualTo(other any) bool {
 
 func (this EnvironmentLocal) isEqualTo(other *EnvironmentLocal) bool {
 	return isEqual(&this.WindowsUserRequirementTemplate, &other.WindowsUserRequirementTemplate) &&
-		isEqual(&this.EnvironmentLocalCommon, &other.EnvironmentLocalCommon)
+		isEqual(&this.EnvironmentLocalCommon, &other.EnvironmentLocalCommon) &&
+		isEqual(&this.PrivilegeLevel, &other.PrivilegeLevel)
 }
 
 func (this EnvironmentLocal) Types() []string {

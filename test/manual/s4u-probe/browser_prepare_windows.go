@@ -211,7 +211,7 @@ func prepareBrowserStateAsSystem(fixture browserfixture.Fixture) (_ browserfixtu
 	if startErr != nil {
 		return fixture, startErr
 	}
-	if prepared.Fixture.Service != fixture.Service || prepared.Fixture.Root != fixture.Root || prepared.Fixture.User != fixture.User || prepared.Fixture.SID != fixture.SID || prepared.Fixture.Probe != fixture.Probe {
+	if prepared.Fixture.Service != fixture.Service || prepared.Fixture.Root != fixture.Root || prepared.Fixture.User != fixture.User || prepared.Fixture.SID != fixture.SID || prepared.Fixture.Probe != fixture.Probe || prepared.Fixture.PrivilegeLevel != fixture.PrivilegeLevel {
 		return fixture, fmt.Errorf("system preparation returned a different fixture identity")
 	}
 	if err := stopPreparedBrowserService(service, time.Now().Add(5*time.Second)); err != nil {

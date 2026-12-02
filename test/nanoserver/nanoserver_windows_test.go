@@ -177,6 +177,9 @@ func TestPinnedNanoServerLocalEnvironment(t *testing.T) {
 	t.Run("servercore-native-browser", func(t *testing.T) {
 		exerciseServerCoreBrowser(t, ctx, root, serverCoreImage, isolation, browserKey)
 	})
+	t.Run("servercore-native-privileges", func(t *testing.T) {
+		exerciseServerCorePrivileges(t, ctx, root, serverCoreImage, isolation, browserKey)
+	})
 	t.Run("servercore-native-password-remember", func(t *testing.T) {
 		exerciseServerCoreBrowserVariant(t, ctx, root, serverCoreImage, isolation, browserKey, true)
 	})

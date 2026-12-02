@@ -23,6 +23,46 @@ The test uses the Windows/amd64 binary built by `cmd/build`, builds temporary te
 
 The GitHub Actions `Nano Server Integration` workflow runs this task on a disposable `windows-2022` runner with process isolation, if its Windows Docker daemon is available. For Hyper-V isolation use a dedicated Windows Docker runner instead. A successful cross-build or a native Windows host test does **not** replace these container tests; the Nano SAM lifecycle and Server Core S4U tests must pass separately before claiming those capabilities for the tested runtime.
 
+## Session privilege E2E
+
+The required `servercore-native-privileges` subtest uses the **real built
+Bifröst LocalSystem service** in separate disposable containers for an omitted
+`privilegeLevel`, explicit `standard`/`full`, and authorization-dependent templates
+returning `standard`, `full` or an invalid value. Each creates a new
+random SAM account in Administrators and Power Users; bootstrap requires both
+ContainerAdministrator's container-specific SID and the owned image marker.
+No host accounts, services or UAC policies are changed, no host directories are
+mounted, and no ports are published.
+
+Real SSH exec and ConPTY children independently observe SID, profile, integrity,
+group attributes and remaining privileges. They must retain a writable user
+profile. An administrator-only file is inaccessible in both restricted cases
+and readable in the full-rights positive control. A real SFTP subsystem must
+show the same separation while retaining profile read/write access. Elevation
+metadata is recorded but is not mistaken for effective administrative rights.
+Both template modes must resolve the authorized account's actual SID. Invalid
+template results must reject exec, ConPTY and SFTP after successful SSH
+authentication, without starting the observation probe.
+The existing Windows 2022/2025 CI matrix includes this subtest.
+
+Ownership is checked separately: `TokenOwner` is the token's default owner, not
+the process object's owner. Each probe independently reads the real security
+descriptors of itself, its `cmd.exe` parent, and (for ConPTY) the Bifröst relay
+started by the service. A fresh, exclusively created profile file observes the
+file owner without changing its ACL or owner. The container controller also
+reads the actual owner of an exclusively created SFTP file. Missing observations,
+owner-query failures, and broken parent chains fail the test.
+
+Both omitted and explicit `standard` must use the fixture user's SID for all
+these owners. `full` preserves Windows defaults: either the user or
+Administrators may own these objects; the exact observations are logged.
+These are assertions awaiting native CI verification, not a claim that the
+Windows token API has already been observed to normalize every owner.
+
+Prepare/cross-compile this test locally if needed, but execute native privilege
+operations only in the explicitly enabled disposable Windows-container suite.
+A passing unit test or cross-compile does not establish native E2E acceptance.
+
 ## ConPTY startup diagnostics
 
 ConPTY relay test children emit at most 64 fixed operation milestones with elapsed

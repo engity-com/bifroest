@@ -112,7 +112,7 @@ type nativeSSHProbe struct {
 	scanner    *bufio.Scanner
 }
 
-func startNativeSSH(t *testing.T, ctx context.Context, address string, fixture browserfixture.Fixture, keyFile, command string, pty bool) *nativeSSHProbe {
+func connectNativeSSH(t *testing.T, ctx context.Context, address string, fixture browserfixture.Fixture, keyFile string) (net.Conn, *ssh.Client) {
 	t.Helper()
 	raw, err := os.ReadFile(keyFile)
 	require.NoError(t, err)
@@ -128,6 +128,12 @@ func startNativeSSH(t *testing.T, ctx context.Context, address string, fixture b
 	require.NoError(t, err)
 	client := ssh.NewClient(transport, channels, requests)
 	t.Cleanup(func() { _ = client.Close() })
+	return connection, client
+}
+
+func startNativeSSH(t *testing.T, ctx context.Context, address string, fixture browserfixture.Fixture, keyFile, command string, pty bool) *nativeSSHProbe {
+	t.Helper()
+	connection, client := connectNativeSSH(t, ctx, address, fixture, keyFile)
 	current, err := client.NewSession()
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = current.Close() })

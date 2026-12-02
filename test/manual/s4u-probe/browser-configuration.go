@@ -84,3 +84,21 @@ flows:
       banner: '{{""}}'
 `, filepath.Join(root, "host-key"), filepath.Join(root, "sessions"), filepath.Join(root, "audit-key"), filepath.Join(root, "auditlog"), filepath.Join(root, "recordings"), filepath.Join(root, "tls-cert"), filepath.Join(root, "tls-key"), browserfixture.Flow, filepath.Join(root, "authorized-key"), passwordResume, passwordResume, user, sid, loginAllowed)
 }
+
+func browserPrivilegeConfiguration(root, user, sid, level string) (string, error) {
+	text := browserConfiguration(root, user, sid)
+	switch level {
+	case "default":
+		return text, nil // Exercise omission, not just an explicit standard value.
+	case "standard", "full":
+		return text + "      privilegeLevel: " + level + "\n", nil
+	case "template-standard", "template-full", "template-invalid":
+		// The native test must resolve the actual authorized identity, not just
+		// execute a constant expression that could be evaluated at load time.
+		value := level[len("template-"):]
+		expression := fmt.Sprintf(`{{ if eq .authorization.user.uid %q }}%s{{ else }}unexpected-user{{ end }}`, sid, value)
+		return text + fmt.Sprintf("      privilegeLevel: %q\n", expression), nil
+	default:
+		return "", fmt.Errorf("invalid privilege fixture level %q", level)
+	}
+}
