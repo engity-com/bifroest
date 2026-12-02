@@ -39,10 +39,11 @@ func (account windowsLocalAccount) logonWithPrivileges(level configuration.Privi
 		return 0, nil, err
 	}
 	value, err := localSessionPrivilegeToken(uintptr(profileToken), level, localPrivilegeTokenOperations{
-		restrict:       restrictLocalWindowsToken,
-		limitIntegrity: limitLocalWindowsTokenIntegrity,
-		verify:         verifyLocalWindowsStandardToken,
-		closeToken:     func(value uintptr) error { return windows.Token(value).Close() },
+		restrict:           restrictLocalWindowsToken,
+		prepareDefaultDACL: prepareLocalWindowsTokenDefaultDACL,
+		limitIntegrity:     limitLocalWindowsTokenIntegrity,
+		verify:             verifyLocalWindowsStandardToken,
+		closeToken:         func(value uintptr) error { return windows.Token(value).Close() },
 	})
 	if err != nil {
 		releaseProfile()
@@ -99,6 +100,65 @@ func localWindowsTokenInformation(token windows.Token, class uint32) ([]byte, er
 	}
 }
 
+// TOKEN_DEFAULT_DACL contains one ACL pointer into the information buffer.
+type localWindowsTokenDefaultDACL struct{ ACL *windows.ACL }
+
+func localWindowsDefaultDACL(token windows.Token) (*windows.ACL, error) {
+	buffer, err := localWindowsTokenInformation(token, windows.TokenDefaultDacl)
+	if err != nil {
+		return nil, err
+	}
+	if len(buffer) < int(unsafe.Sizeof(localWindowsTokenDefaultDACL{})) {
+		return nil, fmt.Errorf("incomplete token default DACL")
+	}
+	acl := (*localWindowsTokenDefaultDACL)(unsafe.Pointer(&buffer[0])).ACL
+	if acl == nil {
+		return nil, fmt.Errorf("missing token default DACL")
+	}
+	return acl, nil
+}
+
+func prepareLocalWindowsTokenDefaultDACL(value uintptr) error {
+	token := windows.Token(value)
+	user, err := token.GetTokenUser()
+	if err != nil {
+		return err
+	}
+	if user.User.Sid == nil || !user.User.Sid.IsValid() {
+		return fmt.Errorf("invalid account SID for token default DACL")
+	}
+	acl, err := localWindowsDefaultDACL(token)
+	if err != nil {
+		return err
+	}
+	// An administrative S4U token can default to Administrators/SYSTEM only.
+	// CreateRestrictedToken keeps that DACL even though Administrators is now
+	// deny-only. New process/startup objects must also be accessible to the
+	// account itself. Merge, rather than replace, to preserve existing denies.
+	// This changes only defaults for NEW objects, never existing object ACLs,
+	// token ownership, group membership, or privileges.
+	var pin runtime.Pinner
+	pin.Pin(user.User.Sid)
+	defer pin.Unpin()
+	merged, err := windows.ACLFromEntries([]windows.EXPLICIT_ACCESS{{
+		AccessPermissions: windows.GENERIC_ALL,
+		AccessMode:        windows.GRANT_ACCESS,
+		Trustee: windows.TRUSTEE{
+			TrusteeForm:  windows.TRUSTEE_IS_SID,
+			TrusteeType:  windows.TRUSTEE_IS_USER,
+			TrusteeValue: windows.TrusteeValueFromSID(user.User.Sid),
+		},
+	}}, acl)
+	runtime.KeepAlive(acl)
+	if err != nil {
+		return fmt.Errorf("merge account access into default DACL: %w", err)
+	}
+	info := localWindowsTokenDefaultDACL{ACL: merged}
+	err = windows.SetTokenInformation(token, windows.TokenDefaultDacl, (*byte)(unsafe.Pointer(&info)), uint32(unsafe.Sizeof(info)))
+	runtime.KeepAlive(merged)
+	return err
+}
+
 func localWindowsTokenIntegrity(token windows.Token) (uint32, error) {
 	buffer, err := localWindowsTokenInformation(token, windows.TokenIntegrityLevel)
 	if err != nil {
@@ -145,6 +205,25 @@ func verifyLocalWindowsStandardToken(source, restricted uintptr) error {
 	}
 	if original.User.Sid == nil || !original.User.Sid.IsValid() || user.User.Sid == nil || !user.User.Sid.IsValid() || !user.User.Sid.Equals(original.User.Sid) {
 		return fmt.Errorf("restriction changed the account SID")
+	}
+	acl, err := localWindowsDefaultDACL(token)
+	if err != nil {
+		return err
+	}
+	grantsAccount := false
+	for index := uint32(0); index < uint32(acl.AceCount); index++ {
+		var ace *windows.ACCESS_ALLOWED_ACE
+		if err := windows.GetAce(acl, index, &ace); err != nil {
+			return err
+		}
+		if ace.Header.AceType == windows.ACCESS_ALLOWED_ACE_TYPE && ace.Header.AceFlags&windows.INHERIT_ONLY_ACE == 0 &&
+			ace.Mask&windows.GENERIC_ALL != 0 && (*windows.SID)(unsafe.Pointer(&ace.SidStart)).Equals(user.User.Sid) {
+			grantsAccount = true
+		}
+	}
+	runtime.KeepAlive(acl)
+	if !grantsAccount {
+		return fmt.Errorf("restricted token default DACL does not grant account access")
 	}
 	integrity, err := localWindowsTokenIntegrity(token)
 	if err != nil {

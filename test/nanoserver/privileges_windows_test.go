@@ -199,14 +199,14 @@ func exercisePrivilegeSFTP(t *testing.T, probe *nativeSSHProbe, profile, protect
 	client, err := sftp.NewClient(probe.client)
 	require.NoError(t, err)
 	defer client.Close()
-	sftpPath := func(path string) string { return strings.ReplaceAll(path, `\`, "/") }
-	own := sftpPath(filepath.Join(profile, "privilege-sftp-control.txt"))
+	nativeOwn := filepath.Join(profile, "privilege-sftp-control.txt")
+	own := browserfixture.SFTPPath(nativeOwn)
 	file, err := client.OpenFile(own, os.O_CREATE|os.O_EXCL|os.O_WRONLY)
 	require.NoError(t, err)
 	_, err = io.WriteString(file, "profile-sftp-control")
 	require.NoError(t, err)
 	require.NoError(t, file.Close())
-	checkOwner(own)
+	checkOwner(nativeOwn)
 	file, err = client.Open(own)
 	require.NoError(t, err)
 	content, err := io.ReadAll(file)
@@ -215,7 +215,7 @@ func exercisePrivilegeSFTP(t *testing.T, probe *nativeSSHProbe, profile, protect
 	require.NoError(t, file.Close())
 	require.NoError(t, client.Remove(own))
 
-	file, err = client.Open(sftpPath(protected))
+	file, err = client.Open(browserfixture.SFTPPath(protected))
 	if full {
 		require.NoError(t, err)
 		content, err = io.ReadAll(file)

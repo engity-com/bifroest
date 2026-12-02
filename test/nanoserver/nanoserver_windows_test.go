@@ -164,6 +164,14 @@ func TestPinnedNanoServerLocalEnvironment(t *testing.T) {
 			t.Errorf("required Server Core fixture API test did not pass:\n%s", result)
 		}
 	})
+	t.Run("servercore-standard-token-default-dacl", func(t *testing.T) {
+		result := dockerRun(t, serverCoreImage, []string{"--user", "ContainerAdministrator", "--env", "BIFROEST_TEST_SERVERCORE_IN_CONTAINER=1"},
+			`C:\smoke\environment.test.exe`, "-test.run=^TestLocalStandardTokenDefaultDACLIntegration$", "-test.v", "-test.timeout=30s")
+		if !strings.Contains(result, "--- PASS: TestLocalStandardTokenDefaultDACLIntegration ") {
+			t.Fatalf("required restricted-token default DACL test did not pass:\n%s", result)
+		}
+		t.Log(result)
+	})
 	t.Run("servercore-s4u-and-local-pty", func(t *testing.T) {
 		output := dockerRun(t, serverCoreImage, []string{"--user", "ContainerAdministrator", "--env", "BIFROEST_TEST_LOCAL_SAM_IN_CONTAINER=1", "--env", "BIFROEST_TEST_SERVERCORE_BROWSER_DIAGNOSTICS=1"},
 			`C:\smoke\s4u-probe.exe`, "run-container-test", `C:\smoke\environment.test.exe`)

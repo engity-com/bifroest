@@ -24,6 +24,11 @@ func TestLocalSessionPrivilegeTokenStandard(t *testing.T) {
 			calls = append(calls, "restrict")
 			return 22, nil
 		},
+		prepareDefaultDACL: func(token uintptr) error {
+			require.Equal(t, uintptr(22), token)
+			calls = append(calls, "dacl")
+			return nil
+		},
 		limitIntegrity: func(token uintptr) error {
 			require.Equal(t, uintptr(22), token)
 			calls = append(calls, "integrity")
@@ -42,7 +47,7 @@ func TestLocalSessionPrivilegeTokenStandard(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.Equal(t, uintptr(22), token)
-	require.Equal(t, []string{"restrict", "integrity", "verify"}, calls)
+	require.Equal(t, []string{"restrict", "dacl", "integrity", "verify"}, calls)
 }
 
 func TestLocalSessionPrivilegeTokenFailsClosed(t *testing.T) {
@@ -52,6 +57,7 @@ func TestLocalSessionPrivilegeTokenFailsClosed(t *testing.T) {
 		name         string
 		result       uintptr
 		restrictErr  error
+		daclErr      error
 		integrityErr error
 		verifyErr    error
 		closeErr     error
@@ -62,9 +68,10 @@ func TestLocalSessionPrivilegeTokenFailsClosed(t *testing.T) {
 		{name: "missing token", calls: []string{"restrict"}},
 		{name: "source reused", result: 11, calls: []string{"restrict"}},
 		{name: "source reused on failure", result: 11, restrictErr: failure, calls: []string{"restrict"}},
-		{name: "integrity", result: 22, integrityErr: failure, calls: []string{"restrict", "integrity", "close"}},
-		{name: "verification", result: 22, verifyErr: failure, calls: []string{"restrict", "integrity", "verify", "close"}},
-		{name: "cleanup failure", result: 22, verifyErr: failure, closeErr: closeFailure, calls: []string{"restrict", "integrity", "verify", "close"}},
+		{name: "default DACL", result: 22, daclErr: failure, calls: []string{"restrict", "dacl", "close"}},
+		{name: "integrity", result: 22, integrityErr: failure, calls: []string{"restrict", "dacl", "integrity", "close"}},
+		{name: "verification", result: 22, verifyErr: failure, calls: []string{"restrict", "dacl", "integrity", "verify", "close"}},
+		{name: "cleanup failure", result: 22, verifyErr: failure, closeErr: closeFailure, calls: []string{"restrict", "dacl", "integrity", "verify", "close"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			var calls []string
@@ -72,6 +79,10 @@ func TestLocalSessionPrivilegeTokenFailsClosed(t *testing.T) {
 				restrict: func(uintptr) (uintptr, error) {
 					calls = append(calls, "restrict")
 					return test.result, test.restrictErr
+				},
+				prepareDefaultDACL: func(uintptr) error {
+					calls = append(calls, "dacl")
+					return test.daclErr
 				},
 				limitIntegrity: func(uintptr) error {
 					calls = append(calls, "integrity")
@@ -90,7 +101,7 @@ func TestLocalSessionPrivilegeTokenFailsClosed(t *testing.T) {
 			require.Error(t, err)
 			require.Zero(t, token, "never return the full source as fallback")
 			require.Equal(t, test.calls, calls)
-			if test.restrictErr != nil || test.integrityErr != nil || test.verifyErr != nil {
+			if test.restrictErr != nil || test.daclErr != nil || test.integrityErr != nil || test.verifyErr != nil {
 				require.ErrorIs(t, err, failure)
 			}
 			if test.closeErr != nil {
@@ -111,21 +122,24 @@ func TestLocalSessionPrivilegeTokenRejectsInvalidInputs(t *testing.T) {
 	require.Zero(t, token)
 
 	operations := localPrivilegeTokenOperations{
-		restrict:       func(uintptr) (uintptr, error) { t.Fatal("incomplete API must not be used"); return 0, nil },
-		limitIntegrity: func(uintptr) error { t.Fatal("incomplete API must not be used"); return nil },
-		verify:         func(uintptr, uintptr) error { t.Fatal("incomplete API must not be used"); return nil },
-		closeToken:     func(uintptr) error { t.Fatal("incomplete API must not be used"); return nil },
+		restrict:           func(uintptr) (uintptr, error) { t.Fatal("incomplete API must not be used"); return 0, nil },
+		prepareDefaultDACL: func(uintptr) error { t.Fatal("incomplete API must not be used"); return nil },
+		limitIntegrity:     func(uintptr) error { t.Fatal("incomplete API must not be used"); return nil },
+		verify:             func(uintptr, uintptr) error { t.Fatal("incomplete API must not be used"); return nil },
+		closeToken:         func(uintptr) error { t.Fatal("incomplete API must not be used"); return nil },
 	}
-	for index := range 4 {
+	for index := range 5 {
 		api := operations
 		switch index {
 		case 0:
 			api.restrict = nil
 		case 1:
-			api.limitIntegrity = nil
+			api.prepareDefaultDACL = nil
 		case 2:
-			api.verify = nil
+			api.limitIntegrity = nil
 		case 3:
+			api.verify = nil
+		case 4:
 			api.closeToken = nil
 		}
 		token, err := localSessionPrivilegeToken(11, configuration.PrivilegeLevelStandard, api)

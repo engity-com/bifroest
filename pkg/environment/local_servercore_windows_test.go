@@ -797,7 +797,10 @@ func TestLocalServerCoreProcessCleanupWaitsForExit(t *testing.T) {
 		}
 		if !reaped {
 			select {
-			case <-done:
+			case err := <-done:
+				if err != nil {
+					t.Logf("disposable container child wait after cleanup kill: %v", err)
+				}
 				childExited = cmd.ProcessState != nil && cmd.ProcessState.Exited()
 			case <-time.After(3 * time.Second):
 				t.Error("disposable container process did not exit after cleanup")

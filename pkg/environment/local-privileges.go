@@ -10,10 +10,11 @@ import (
 // The native implementation lives in local-privileges_windows.go. Keep the
 // fail-closed sequencing independently testable without native token operations.
 type localPrivilegeTokenOperations struct {
-	restrict       func(uintptr) (uintptr, error)
-	limitIntegrity func(uintptr) error
-	verify         func(source, restricted uintptr) error
-	closeToken     func(uintptr) error
+	restrict           func(uintptr) (uintptr, error)
+	prepareDefaultDACL func(uintptr) error
+	limitIntegrity     func(uintptr) error
+	verify             func(source, restricted uintptr) error
+	closeToken         func(uintptr) error
 }
 
 // localSessionPrivilegeToken borrows source. Full returns it unchanged; standard
@@ -28,7 +29,7 @@ func localSessionPrivilegeToken(source uintptr, level configuration.PrivilegeLev
 	if level == configuration.PrivilegeLevelFull {
 		return source, nil
 	}
-	if api.restrict == nil || api.limitIntegrity == nil || api.verify == nil || api.closeToken == nil {
+	if api.restrict == nil || api.prepareDefaultDACL == nil || api.limitIntegrity == nil || api.verify == nil || api.closeToken == nil {
 		return 0, fmt.Errorf("incomplete local privilege token operations")
 	}
 	restricted, err := api.restrict(source)
@@ -42,6 +43,9 @@ func localSessionPrivilegeToken(source uintptr, level configuration.PrivilegeLev
 	}
 	if restricted == 0 || restricted == source {
 		return 0, fmt.Errorf("restriction did not return a separate local account token")
+	}
+	if err := api.prepareDefaultDACL(restricted); err != nil {
+		return 0, fmt.Errorf("prepare local account token default DACL: %w", err)
 	}
 	if err := api.limitIntegrity(restricted); err != nil {
 		return 0, fmt.Errorf("limit local account token integrity: %w", err)
