@@ -110,7 +110,7 @@ Requires Windows 10, Windows Server 2016, or later, with no additional shared-li
 
 Every archive and container image includes `LICENSE`, the applicable license texts in `LICENSES/`, and its own `THIRD_PARTY_NOTICES.txt`, including notices for the [browser components](../legal/license.md#embedded-browser-components). In archives these files are at the top level; Linux images store them in `/usr/share/licenses/bifroest/`, Windows images in `C:\Program Files\Engity\Bifroest\`.
 
-Separate SPDX and CycloneDX SBOMs describe each downloadable archive and each platform image. Archive and image SBOMs remain distinct because their contents and subject digests can differ.
+Separate SPDX and CycloneDX SBOMs describe each downloadable archive, Windows MSI installer and platform image. They remain distinct because their contents and subject digests can differ. MSI sidecars are named `<package>.msi.spdx.json` and `<package>.msi.cdx.json` and identify the final installer, including its SHA-256 digest.
 
 The [release manifest](<<release_asset_url("bifroest-release-manifest.json")>>) relates downloads and images to their platform, edition, media type and SHA-256 digest. Use [the checksum file](<<release_asset_url("bifroest-checksums.txt")>>) to verify downloadable release assets.
 

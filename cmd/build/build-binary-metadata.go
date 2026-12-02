@@ -110,7 +110,14 @@ func (this *buildBinary) load(ctx context.Context, p *bib.Platform) (*buildArtif
 	if err := decoder.Decode(new(any)); err != io.EOF {
 		return nil, nil, fmt.Errorf("binary build metadata %q has trailing data", filename)
 	}
-	if metadata.SchemaVersion != binaryBuildMetadataVersion || metadata.Platform != p.String() ||
+	if this.local && gos.Getenv("SOURCE_DATE_EPOCH") == "" {
+		// Repackaging does not change the original binary's build time, nor
+		// require the caller to repeat CI's epoch environment.
+		bc := *binary.buildContext
+		bc.time = metadata.BuildTime
+		binary.buildContext, notice.buildContext = &bc, &bc
+	}
+	if metadata.SchemaVersion != binaryBuildMetadataVersion || metadata.BuildTime.IsZero() || metadata.Platform != p.String() ||
 		metadata.Version != binary.version.String() || metadata.Revision != binary.revision ||
 		metadata.Vendor != binary.vendor || !metadata.BuildTime.Equal(binary.time) || len(metadata.Licenses) == 0 {
 		return nil, nil, fmt.Errorf("binary build metadata %q does not match the expected build", filename)

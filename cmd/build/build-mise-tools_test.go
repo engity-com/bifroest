@@ -26,23 +26,28 @@ func TestMiseTaskToolsUseTheSingleVersionCatalog(t *testing.T) {
 	t.Run("mise.toml", func(t *testing.T) {
 		raw, err := gos.ReadFile("../../mise.toml")
 		require.NoError(t, err)
+		type task struct {
+			Tools map[string]any `toml:"tools"`
+			Run   any            `toml:"run"`
+		}
 		var configuration struct {
 			Vars struct {
 				Import struct {
 					File string `toml:"file"`
 				} `toml:"_"`
 			} `toml:"vars"`
-			Tools map[string]any `toml:"tools"`
-			Tasks map[string]struct {
-				Tools map[string]any `toml:"tools"`
-				Run   any            `toml:"run"`
-			} `toml:"tasks"`
+			Tools         map[string]any  `toml:"tools"`
+			Tasks         map[string]task `toml:"tasks"`
+			TaskTemplates map[string]task `toml:"task_templates"`
 		}
 		_, err = toml.Decode(string(raw), &configuration)
 		require.NoError(t, err)
 		require.Equal(t, dependencyToolsPath, configuration.Vars.Import.File)
 		require.Equal(t, map[string]any{"go": "{{ vars.tool_version_go }}"}, configuration.Tools, "only the Go installer prerequisite may be selected globally")
 		require.NotEmpty(t, configuration.Tasks)
+		for name, template := range configuration.TaskTemplates {
+			configuration.Tasks["template/"+name] = template
+		}
 		for taskName, task := range configuration.Tasks {
 			for tool, options := range task.Tools {
 				t.Run(taskName+"/"+tool, func(t *testing.T) {
@@ -69,6 +74,33 @@ func TestMiseTaskToolsUseTheSingleVersionCatalog(t *testing.T) {
 				require.NotEmpty(t, invocation["task"])
 			}
 		}
+	})
+	t.Run("file tasks", func(t *testing.T) {
+		if _, err := gos.Stat("../../mise-tasks"); gos.IsNotExist(err) {
+			return
+		}
+		require.NoError(t, filepath.WalkDir("../../mise-tasks", func(path string, entry gos.DirEntry, err error) error {
+			if err != nil || entry.IsDir() {
+				return err
+			}
+			raw, err := gos.ReadFile(path)
+			require.NoError(t, err)
+			var headers strings.Builder
+			for line := range strings.SplitSeq(string(raw), "\n") {
+				if header, ok := strings.CutPrefix(line, "#MISE "); ok {
+					headers.WriteString(header + "\n")
+				}
+			}
+			var task struct{ Tools map[string]any }
+			_, err = toml.Decode(headers.String(), &task)
+			require.NoError(t, err, path)
+			for tool, options := range task.Tools {
+				require.Contains(t, catalog.versions, tool, path)
+				require.Equal(t, "{{ vars."+toolVersionPrefix+tool+" }}", options, path)
+				referenced[tool] = true
+			}
+			return nil
+		}))
 	})
 	require.Len(t, referenced, len(catalog.versions), "every catalog tool must be used by a task")
 	for _, name := range []string{".tool-versions", "web/.tool-versions", ".github/mise.toml"} {
@@ -101,6 +133,42 @@ func TestMiseWorkflowsHaveNoJobSpecificToolListsAndSaveTaskInstalls(t *testing.T
 	}
 }
 
+func TestMiseBuildIsTheCentralEntryPointAndForwardsFlagsOnlyToGo(t *testing.T) {
+	raw, err := gos.ReadFile("../../mise.toml")
+	require.NoError(t, err)
+	var configuration struct {
+		Tasks map[string]struct {
+			Alias       string   `toml:"alias"`
+			Run         any      `toml:"run"`
+			RawArgs     bool     `toml:"raw_args"`
+			DependsPost []string `toml:"depends_post"`
+		} `toml:"tasks"`
+	}
+	_, err = toml.Decode(string(raw), &configuration)
+	require.NoError(t, err)
+	task := configuration.Tasks["build"]
+	require.Equal(t, "go run ./cmd/build build", task.Run)
+	require.Equal(t, "build:all", task.Alias)
+	require.True(t, task.RawArgs)
+	require.Equal(t, []string{"build:docs"}, task.DependsPost)
+	require.NotContains(t, configuration.Tasks, "build:go:local")
+	require.NotContains(t, configuration.Tasks, "build:go")
+	mise, err := goexec.LookPath("mise")
+	if err != nil {
+		t.Skip("MISE unavailable; structural guards still run")
+	}
+	command := goexec.CommandContext(t.Context(), mise, "run", "--dry-run", "--skip-tools", "build", "--", "--sign", "--os=windows")
+	command.Dir = filepath.Join("..", "..")
+	output, err := command.CombinedOutput()
+	require.NoError(t, err, string(output))
+	require.Contains(t, string(output), "go run ./cmd/build build --sign")
+	for line := range strings.SplitSeq(string(output), "\n") {
+		if strings.Contains(line, "[build:docs]") {
+			require.NotContains(t, line, "--sign", "documentation must not receive builder flags")
+		}
+	}
+}
+
 func TestMiseNativeTaskParsingDoesNotInstallAnyTool(t *testing.T) {
 	mise, err := goexec.LookPath("mise")
 	if err != nil {
@@ -119,6 +187,7 @@ func TestMiseNativeTaskParsingDoesNotInstallAnyTool(t *testing.T) {
 		var tasks []struct {
 			Name  string         `json:"name"`
 			Tools map[string]any `json:"tools"`
+			File  string         `json:"file"`
 		}
 		require.NoError(t, json.Unmarshal(raw, &tasks))
 		parsed := map[string]map[string]any{}
@@ -131,6 +200,14 @@ func TestMiseNativeTaskParsingDoesNotInstallAnyTool(t *testing.T) {
 		require.Equal(t, bifroest.ToolVersion("go"), parsed["ci:go:env"]["go"])
 		require.Equal(t, bifroest.ToolVersion("bun"), parsed["test:go:native"]["bun"])
 		require.Equal(t, map[string]any{"bun": bifroest.ToolVersion("bun")}, parsed["ci:group-binary-matrices"])
+		require.Equal(t, bifroest.ToolVersion("sevenzip"), parsed["build:go:prepare-packages"]["sevenzip"])
+		for _, task := range []string{"build", "build:go:binary", "build:go:package"} {
+			require.Contains(t, parsed[task], "signtool")
+			require.Contains(t, parsed[task], "azure_signing")
+		}
+		for _, name := range []string{"build:msi:compile", "build:msi:sign", "build:msi:verify"} {
+			require.NotContains(t, parsed, name, "MSI execution belongs to Go, not a file task")
+		}
 		for name, tools := range parsed {
 			require.NotContains(t, tools, "node", name+" must not require Node")
 		}

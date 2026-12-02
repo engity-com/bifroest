@@ -74,16 +74,17 @@ type releaseDescriptionTable struct {
 }
 
 type releaseDescriptionView struct {
-	Tag          string
-	DocsURL      string
-	ChecksumsURL string
-	ManifestURL  string
-	ArchiveTable template.HTML
-	ImageTable   template.HTML
-	PullCommands []string
-	ChartURL     string
-	ChartCommand string
-	ChartDocsURL string
+	Tag            string
+	DocsURL        string
+	ChecksumsURL   string
+	ManifestURL    string
+	ArchiveTable   template.HTML
+	InstallerTable template.HTML
+	ImageTable     template.HTML
+	PullCommands   []string
+	ChartURL       string
+	ChartCommand   string
+	ChartDocsURL   string
 }
 
 func releaseDescriptionAssetName(name string) bool {
@@ -164,7 +165,15 @@ func validateReleaseDescriptionSource(source releaseDescriptionSource, repositor
 		if err := requireAsset(variant.Archive); err != nil {
 			return err
 		}
-		for _, sboms := range []*releaseManifestSbomFiles{variant.Sboms.Archive, variant.Sboms.Image} {
+		if variant.Installer != "" {
+			if variant.Os != "windows" || variant.Edition != "generic" || (variant.Architecture != "amd64" && variant.Architecture != "arm64") {
+				return fmt.Errorf("invalid installer platform %s", key)
+			}
+			if err := requireAsset(variant.Installer); err != nil {
+				return err
+			}
+		}
+		for _, sboms := range []*releaseManifestSbomFiles{variant.Sboms.Archive, variant.Sboms.Installer, variant.Sboms.Image} {
 			if sboms == nil {
 				continue
 			}
@@ -174,7 +183,7 @@ func validateReleaseDescriptionSource(source releaseDescriptionSource, repositor
 				}
 			}
 		}
-		if variant.Sboms.Archive == nil || (variant.Image == nil) != (variant.Sboms.Image == nil) {
+		if variant.Sboms.Archive == nil || (variant.Image == nil) != (variant.Sboms.Image == nil) || (variant.Installer == "") != (variant.Sboms.Installer == nil) {
 			return fmt.Errorf("release variant %s has incomplete SBOMs", key)
 		}
 	}
@@ -236,7 +245,7 @@ func newReleaseDescriptionView(source releaseDescriptionSource) (releaseDescript
 	if err != nil {
 		return view, err
 	}
-	for _, subject := range []string{"archive", "image"} {
+	for _, subject := range []string{"archive", "installer", "image"} {
 		table := releaseDescriptionTable{
 			OperatingSystems:   []string{"Linux", "macOS", "Windows"},
 			Columns:            []string{"SPDX", "CycloneDX"},
@@ -244,12 +253,20 @@ func newReleaseDescriptionView(source releaseDescriptionSource) (releaseDescript
 			UnavailableIconURL: releaseDescriptionUnavailableIconURL,
 			SeparatorIconURL:   releaseDescriptionSeparatorIconURL,
 		}
-		if subject == "archive" {
+		targetOses := []string{"linux", "darwin", "windows"}
+		if subject == "installer" {
+			targetOses = []string{"windows"}
+			table.OperatingSystems = []string{"Windows"}
+		}
+		if subject != "image" {
 			table.Columns = append([]string{"Download"}, table.Columns...)
 		}
 		for _, arch := range arches {
+			if subject == "installer" && variants["windows/"+arch.String()+"/generic"].Installer == "" {
+				continue
+			}
 			row := releaseDescriptionRow{Architecture: arch.String()}
-			for _, targetOs := range []string{"linux", "darwin", "windows"} {
+			for _, targetOs := range targetOses {
 				for _, column := range table.Columns {
 					cell := releaseDescriptionCell{}
 					for _, edition := range []string{"generic", "extended"} {
@@ -259,9 +276,15 @@ func newReleaseDescriptionView(source releaseDescriptionSource) (releaseDescript
 						if subject == "image" {
 							sboms = variant.Sboms.Image
 						}
+						if subject == "installer" {
+							sboms = variant.Sboms.Installer
+						}
 						switch {
 						case column == "Download":
 							name = variant.Archive
+							if subject == "installer" {
+								name = variant.Installer
+							}
 						case column == "SPDX" && sboms != nil:
 							name = sboms.Spdx
 						case column == "CycloneDX" && sboms != nil:
@@ -287,7 +310,9 @@ func newReleaseDescriptionView(source releaseDescriptionSource) (releaseDescript
 		// Only HTML produced by html/template is trusted, never release body text.
 		if subject == "archive" {
 			view.ArchiveTable = template.HTML(output.String())
-		} else if len(imageEditions) > 0 {
+		} else if subject == "installer" && len(table.Rows) > 0 {
+			view.InstallerTable = template.HTML(output.String())
+		} else if subject == "image" && len(imageEditions) > 0 {
 			view.ImageTable = template.HTML(output.String())
 		}
 	}
@@ -310,6 +335,10 @@ func renderReleaseDescription(view releaseDescriptionView) string {
 	fmt.Fprintf(&output, "## Downloads\n\n[Installation and platform details](%sdistribution/) · [SHA-256 checksums](%s) · [Release manifest](%s)\n\n", view.DocsURL, view.ChecksumsURL, view.ManifestURL)
 	fmt.Fprintf(&output, "Each entry shows **Generic / Extended**. <img src=\"%s\" width=\"16\" height=\"16\" align=\"middle\" alt=\"○\"> means not available.\n\n", releaseDescriptionUnavailableIconURL)
 	output.WriteString(string(view.ArchiveTable))
+	if view.InstallerTable != "" {
+		output.WriteString("\n\n## Windows MSI installers\n\n")
+		output.WriteString(string(view.InstallerTable))
+	}
 	if len(view.PullCommands) > 0 {
 		fmt.Fprintf(&output, "\n\n## Docker/OCI images\n\n[Container installation instructions](%sin-docker/)\n\n", view.DocsURL)
 		for _, command := range view.PullCommands {
@@ -331,6 +360,7 @@ func renderReleaseDescriptionPreview(writer io.Writer, view releaseDescriptionVi
 		releaseDescriptionSeparatorIconURL, releaseDescriptionSeparatorIconFilename,
 	)
 	view.ArchiveTable = template.HTML(icons.Replace(string(view.ArchiveTable)))
+	view.InstallerTable = template.HTML(icons.Replace(string(view.InstallerTable)))
 	view.ImageTable = template.HTML(icons.Replace(string(view.ImageTable)))
 	parsed, err := template.New("preview").Parse(releaseDescriptionPreviewTemplate)
 	if err != nil {

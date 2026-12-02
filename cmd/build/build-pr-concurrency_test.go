@@ -64,10 +64,15 @@ func TestPRWorkflowConcurrencyCancelsOnlySamePRAndWorkflow(t *testing.T) {
 				require.Contains(t, trigger.Types, "synchronize", "new PR commits must supersede older runs")
 			}
 			require.NotNil(t, workflow.Concurrency, "cancel the entire stale run, not individual matrix jobs")
+			group := "${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}"
+			if test.file == "ci.yml" {
+				require.Contains(t, trigger.Types, "labeled")
+				group = "${{ github.workflow }}-${{ github.event_name }}-${{ github.event.action == 'labeled' && github.event.label.name != 'ci:package-sign' && github.run_id || github.event.pull_request.number || github.run_id }}"
+			}
 			require.Equal(t,
-				"${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}",
+				group,
 				workflow.Concurrency.Group,
-				"PR numbers separate forks with identical branch names; workflow/event namespaces prevent collisions; run IDs keep non-PR runs and their pending runs independent")
+				"PR numbers separate forks; workflow/event namespaces prevent collisions; unrelated label events and non-PR runs must not supersede pending PR builds")
 			require.Equal(t, "${{ github.event_name == 'pull_request' }}", workflow.Concurrency.CancelInProgress,
 				"only PR runs may cancel an in-progress run")
 		})

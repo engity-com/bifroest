@@ -35,6 +35,11 @@ func testReleaseDescriptionSource() releaseDescriptionSource {
 			Sboms: releaseManifestVariantSboms{Archive: &releaseManifestSbomFiles{Spdx: archive + ".spdx.json", CycloneDx: archive + ".cdx.json"}},
 		}
 		names := []string{archive, variant.Sboms.Archive.Spdx, variant.Sboms.Archive.CycloneDx}
+		if parts[0] == "windows" {
+			variant.Installer = name + ".msi"
+			variant.Sboms.Installer = &releaseManifestSbomFiles{Spdx: variant.Installer + ".spdx.json", CycloneDx: variant.Installer + ".cdx.json"}
+			names = append(names, variant.Installer, variant.Sboms.Installer.Spdx, variant.Sboms.Installer.CycloneDx)
+		}
 		if parts[0] != "darwin" {
 			variant.Image = &releaseManifestVariantImage{Tag: manifest.Registry + ":" + parts[2] + "-1.2.3-beta1"}
 			variant.Sboms.Image = &releaseManifestSbomFiles{Spdx: name + "-image.spdx.json", CycloneDx: name + "-image.cdx.json"}
@@ -66,6 +71,7 @@ func TestReleaseDescriptionRendersEveryAssetAndOnlyRequestedImageColumns(t *test
 	fragment := renderReleaseDescription(view)
 	require.Contains(t, fragment, "## Downloads")
 	require.Contains(t, fragment, "## Docker/OCI images")
+	require.Contains(t, fragment, "## Windows MSI installers")
 	require.NotContains(t, fragment, "## Helm chart")
 	require.NotContains(t, fragment, "Reference</th>")
 	require.NotContains(t, fragment, "onclick")
@@ -91,6 +97,7 @@ func TestReleaseDescriptionRendersEveryAssetAndOnlyRequestedImageColumns(t *test
 		releaseDescriptionSeparatorIconURL, releaseDescriptionSeparatorIconFilename,
 	)
 	require.Contains(t, preview.String(), icons.Replace(string(view.ArchiveTable)))
+	require.Contains(t, preview.String(), icons.Replace(string(view.InstallerTable)))
 	require.Contains(t, preview.String(), icons.Replace(string(view.ImageTable)))
 	require.Contains(t, preview.String(), "img-src 'self'")
 	require.NotContains(t, preview.String(), releaseDescriptionDownloadIconURL)
@@ -215,6 +222,10 @@ func TestReleaseDescriptionManifestValidation(t *testing.T) {
 		{"missing SBOM", func(s *releaseDescriptionSource) { s.Manifest.Variants[0].Sboms.Archive = nil }},
 		{"image without SBOM", func(s *releaseDescriptionSource) { s.Manifest.Variants[0].Sboms.Image = nil }},
 		{"SBOM without image", func(s *releaseDescriptionSource) { s.Manifest.Variants[0].Image = nil }},
+		{"installer without SBOM", func(s *releaseDescriptionSource) { s.Manifest.Variants[4].Sboms.Installer = nil }},
+		{"SBOM without installer", func(s *releaseDescriptionSource) { s.Manifest.Variants[4].Installer = "" }},
+		{"unknown installer", func(s *releaseDescriptionSource) { s.Manifest.Variants[4].Installer = "missing.msi" }},
+		{"invalid installer platform", func(s *releaseDescriptionSource) { s.Manifest.Variants[4].Os = "darwin" }},
 		{"duplicate variant", func(s *releaseDescriptionSource) {
 			s.Manifest.Variants = append(s.Manifest.Variants, s.Manifest.Variants[0])
 		}},

@@ -27,6 +27,8 @@ The tables and links below are the generated release content. GitHub controls th
 <p><a href="{{.DocsURL}}distribution/">Installation and platform details</a> · <a href="{{.ChecksumsURL}}">SHA-256 checksums</a> · <a href="{{.ManifestURL}}">Release manifest</a></p>
 <p>Each entry shows <strong>Generic / Extended</strong>. <img src="release-description-unavailable.svg" width="16" height="16" align="middle" alt="○"> means not available.</p>
 <div class="matrix">{{.ArchiveTable}}</div>
+{{if .InstallerTable}}<h2>Windows MSI installers</h2>
+<div class="matrix">{{.InstallerTable}}</div>{{end}}
 {{if .PullCommands}}<h2>Docker/OCI images</h2>
 <p><a href="{{.DocsURL}}in-docker/">Container installation instructions</a></p>
 {{range .PullCommands}}<pre><code>{{.}}</code></pre>{{end}}

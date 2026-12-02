@@ -18,11 +18,23 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/echocat/slf4g"
+
 	bib "github.com/engity-com/bifroest/internal/build"
 	"github.com/engity-com/bifroest/pkg/sys"
 )
 
 func (this *buildBinary) prepareDarwinBinary(ctx context.Context, artifact *buildArtifact) (rErr error) {
+	if !this.sign {
+		if this.darwinReleaseRequired {
+			return fmt.Errorf("required Darwin signing is disabled; enable --sign")
+		}
+		if err := validateDarwinBinary(ctx, artifact); err != nil {
+			return err
+		}
+		log.With("file", artifact.filepath).Warn("Signing skipped: disabled (--sign / BIFROEST_SIGN)")
+		return nil
+	}
 	certificateConfigured := this.darwinCertificate != "" || this.darwinCertificatePass != ""
 	if certificateConfigured && (this.darwinCertificate == "" || this.darwinCertificatePass == "" || this.darwinSigningIdentity == "") {
 		return fmt.Errorf("darwin signing certificate, password, and identity must be configured together")
@@ -41,6 +53,7 @@ func (this *buildBinary) prepareDarwinBinary(ctx context.Context, artifact *buil
 		return err
 	}
 	if this.darwinSigningIdentity == "" {
+		log.With("file", artifact.filepath).Warn("Darwin Developer ID signing/notarization skipped: no signing identity configured")
 		return nil
 	}
 

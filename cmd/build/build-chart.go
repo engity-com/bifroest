@@ -31,10 +31,10 @@ func (this *buildChart) create(ctx context.Context, forTesting bool) (*buildArti
 		version = bc.version.semver.String()
 	}
 	if _, err := semver.StrictNewVersion(version); err != nil {
-		if this.rawStages.contains(buildStageChart) {
+		if this.rawStages.contains(buildStageChart) && !this.local {
 			return nil, fmt.Errorf("cannot build chart for non-semantic application version %q", version)
 		}
-		log.With("stage", buildStageChart).With("version", version).Info("chart skipped: application version is not semantic")
+		log.With("stage", buildStageChart).With("version", version).Warn("chart skipped: application version is not semantic")
 		return nil, nil
 	}
 	chart, err := charts.Build(ctx, gos.DirFS(this.source), version, bc.time)

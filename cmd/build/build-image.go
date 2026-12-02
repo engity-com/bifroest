@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	gos "os"
 	"slices"
 	"strings"
 	"time"
@@ -15,6 +16,7 @@ import (
 	gcv1 "github.com/google/go-containerregistry/pkg/v1"
 	"github.com/google/go-containerregistry/pkg/v1/daemon"
 	"github.com/google/go-containerregistry/pkg/v1/empty"
+	"github.com/google/go-containerregistry/pkg/v1/layout"
 	"github.com/google/go-containerregistry/pkg/v1/mutate"
 	"github.com/google/go-containerregistry/pkg/v1/partial"
 	"github.com/google/go-containerregistry/pkg/v1/remote"
@@ -192,9 +194,16 @@ func (this *buildImage) merge(ctx context.Context, as buildArtifacts) (_ buildAr
 }
 
 func (this *buildImage) createAnnotations(ctx context.Context, e sys.Edition, additional func(version, *github.Repository, map[string]string) error) (map[string]string, error) {
-	rm, err := this.repo.meta(ctx)
-	if err != nil {
-		return nil, err
+	var rm *github.Repository
+	var err error
+	if this.local {
+		source, homepage, description := "https://github.com/"+this.repo.String(), "https://bifroest.engity.org/", "Configurable SSH server and gateway."
+		rm = &github.Repository{HTMLURL: &source, Homepage: &homepage, Description: &description}
+	} else {
+		rm, err = this.repo.meta(ctx)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	ver, err := this.version(ctx)
@@ -305,6 +314,20 @@ func (this *buildImage) createdMerged(ctx context.Context, e sys.Edition, as bui
 		defer common.IgnoreCloseErrorIfFalse(&success, result)
 	}
 
+	if this.local && result != nil {
+		directory := result.buildContext.filepath("bifroest-" + e.String() + "-oci")
+		if err := gos.MkdirAll(directory, 0755); err != nil {
+			return nil, err
+		}
+		target, err := layout.Write(directory, empty.Index)
+		if err != nil {
+			return nil, err
+		}
+		if err := target.AppendIndex(result.ociIndex); err != nil {
+			return nil, err
+		}
+		l.With("directory", directory).Info("local OCI layout written")
+	}
 	ld := l.With("duration", time.Since(start).Truncate(time.Millisecond))
 	if l.IsDebugEnabled() {
 		if result != nil {

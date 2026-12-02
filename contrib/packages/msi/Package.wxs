@@ -1,0 +1,186 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <?if $(sys.BUILDARCH) = x64 ?>
+    <?define UpgradeCode = "{97B6B544-F748-4DC4-ACB3-78BB75F81B95}" ?>
+    <?define NativeArchitecture = "AMD64" ?>
+  <?else?>
+    <?define UpgradeCode = "{5E43BA8D-64DE-4544-BC0D-B4F65FEC1BB5}" ?>
+    <?define NativeArchitecture = "ARM64" ?>
+  <?endif?>
+  <Package Name="Engity's Bifröst" Manufacturer="Engity GmbH"
+           Version="$(ProductVersion)" UpgradeCode="$(UpgradeCode)"
+           Language="1033" Scope="perUserOrMachine" InstallerVersion="500">
+    <SummaryInformation Description="Bifröst $(DisplayVersion) ($(sys.BUILDARCH))" />
+    <MajorUpgrade DowngradeErrorMessage="A newer Bifröst version is already installed."
+                  Schedule="afterInstallInitialize" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPURLINFOABOUT" Value="https://bifroest.engity.org/" />
+    <Icon Id="BifroestIcon.ico" SourceFile="payload\bifroest.ico" />
+    <Property Id="ARPPRODUCTICON" Value="BifroestIcon.ico" />
+    <Property Id="BIFROEST_DISPLAY_VERSION" Value="$(DisplayVersion)" />
+    <Property Id="INSTALLFOLDER" Secure="yes" />
+    <Property Id="BIFROEST_INSTALLSERVICE" Secure="yes" />
+    <Property Id="BIFROEST_STARTSERVICE" Secure="yes" />
+    <Property Id="BIFROEST_MACHINE_PROGRAMS">
+      <RegistrySearch Id="MachinePrograms" Root="HKLM" Bitness="always64"
+                      Key="SOFTWARE\Microsoft\Windows\CurrentVersion"
+                      Name="ProgramFilesDir" Type="raw" />
+    </Property>
+    <Property Id="BIFROEST_NATIVE_ARCH">
+      <RegistrySearch Id="NativeArchitecture" Root="HKLM"
+                      Key="SYSTEM\CurrentControlSet\Control\Session Manager\Environment"
+                      Name="PROCESSOR_ARCHITECTURE" Type="raw" />
+    </Property>
+    <Property Id="BIFROEST_PREVIOUS_SERVICE">
+      <RegistrySearch Id="PreviousService" Root="HKLM" Bitness="always64"
+                      Key="Software\Engity\Bifroest\Installer\$(sys.BUILDARCH)"
+                      Name="InstallService" Type="raw" />
+    </Property>
+    <Property Id="BIFROEST_PREVIOUS_START">
+      <RegistrySearch Id="PreviousStart" Root="HKLM" Bitness="always64"
+                      Key="Software\Engity\Bifroest\Installer\$(sys.BUILDARCH)"
+                      Name="StartService" Type="raw" />
+    </Property>
+    <Property Id="BIFROEST_WINDOWS_MAJOR">
+      <RegistrySearch Id="WindowsMajorVersion" Root="HKLM"
+                      Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion"
+                      Name="CurrentMajorVersionNumber" Type="raw" Bitness="always64" />
+    </Property>
+    <Launch Condition="Installed OR (VersionNT64 AND BIFROEST_NATIVE_ARCH = &quot;$(NativeArchitecture)&quot;)"
+            Message="Use the Bifröst MSI matching the native Windows architecture (amd64 or arm64)." />
+    <Launch Condition="Installed OR BIFROEST_WINDOWS_MAJOR = &quot;#10&quot;"
+            Message="Bifröst requires Windows 10 / Windows Server 2016 or later." />
+    <Launch Condition="NOT MSIINSTALLPERUSER OR NOT BIFROEST_INSTALLSERVICE OR BIFROEST_INSTALLSERVICE = &quot;0&quot;"
+            Message="A per-user installation cannot install a system service. Set BIFROEST_INSTALLSERVICE=0." />
+
+    <!-- Preserve explicitly supplied properties, including 0, in UI and /qn. -->
+    <SetProperty Id="BIFROEST_INSTALLSERVICE" Action="RestoreService" Value="[BIFROEST_PREVIOUS_SERVICE]"
+                 After="AppSearch" Sequence="both"
+                 Condition="NOT BIFROEST_INSTALLSERVICE AND NOT MSIINSTALLPERUSER AND BIFROEST_PREVIOUS_SERVICE" />
+    <SetProperty Id="BIFROEST_INSTALLSERVICE" Action="DefaultMachineService" Value="1"
+                 After="RestoreService" Sequence="both"
+                 Condition="NOT BIFROEST_INSTALLSERVICE AND NOT MSIINSTALLPERUSER" />
+    <SetProperty Id="BIFROEST_INSTALLSERVICE" Action="DefaultUserService" Value="0"
+                 After="DefaultMachineService" Sequence="both" Condition="NOT BIFROEST_INSTALLSERVICE" />
+    <SetProperty Id="BIFROEST_STARTSERVICE" Action="RestoreStart" Value="[BIFROEST_PREVIOUS_START]"
+                 After="DefaultUserService" Sequence="both"
+                 Condition="NOT BIFROEST_STARTSERVICE AND NOT MSIINSTALLPERUSER AND BIFROEST_PREVIOUS_START" />
+    <SetProperty Id="BIFROEST_STARTSERVICE" Action="DefaultStart" Value="1"
+                 After="RestoreStart" Sequence="both" Condition="NOT BIFROEST_STARTSERVICE" />
+
+    <!-- Changing scope in the UI does not reliably remap shell-folder values
+         initialized when the package was opened. Redirect the vendor directory
+         before costing in both UI and /qn, including all of its descendants. -->
+    <SetProperty Id="EngityFolder" Action="SetPerUserProgramsFolder"
+                 Value="[LocalAppDataFolder]Programs\Engity" Before="CostFinalize" Sequence="both"
+                 Condition="NOT ALLUSERS OR (ALLUSERS = 2 AND MSIINSTALLPERUSER = &quot;1&quot;)" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="EngityFolder" Name="Engity">
+        <Directory Id="INSTALLFOLDER" Name="Bifroest">
+          <Directory Id="LICENSEDIR" Name="LICENSES" />
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="CommonAppDataFolder">
+      <Directory Id="EngityDataFolder" Name="Engity">
+        <Directory Id="CONFIGFOLDER" Name="Bifroest" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="System64Folder" />
+
+    <Component Id="BifroestBinary" Directory="INSTALLFOLDER" Guid="*">
+      <File Id="BifroestExe" Source="payload\bifroest.exe" KeyPath="yes" />
+      <ServiceInstall Id="BifroestService" Name="engity-bifroest" DisplayName="Engity's Bifröst"
+                      Description="Configurable SSH server and gateway."
+                      Type="ownProcess" Start="auto" ErrorControl="normal"
+                      Arguments="run --configuration=&quot;[CONFIGFOLDER]configuration.yaml&quot; --internal.windowsService --serviceName=engity-bifroest" />
+      <ServiceControl Id="BifroestServiceControl" Name="engity-bifroest"
+                      Stop="both" Start="install" Remove="uninstall" Wait="yes" />
+    </Component>
+    <Component Id="InstallerSettings" Directory="INSTALLFOLDER" Guid="*" Condition="ALLUSERS = 1">
+      <Environment Id="MachinePath" Name="PATH" Value="[INSTALLFOLDER]"
+                   Action="set" Part="last" System="yes" Permanent="no" />
+      <RegistryValue Root="HKLM" Key="Software\Engity\Bifroest\Installer\$(sys.BUILDARCH)"
+                     Name="InstallService" Type="string" Value="[BIFROEST_INSTALLSERVICE]" KeyPath="yes" />
+      <RegistryValue Root="HKLM" Key="Software\Engity\Bifroest\Installer\$(sys.BUILDARCH)"
+                     Name="StartService" Type="string" Value="[BIFROEST_STARTSERVICE]" />
+    </Component>
+    <Component Id="UserPath" Directory="INSTALLFOLDER" Guid="*" Condition="NOT ALLUSERS">
+      <RegistryValue Root="HKCU" Key="Software\Engity\Bifroest\Installer\$(sys.BUILDARCH)"
+                     Name="AddToPath" Type="integer" Value="1" KeyPath="yes" />
+      <Environment Id="UserPath" Name="PATH" Value="[INSTALLFOLDER]"
+                   Action="set" Part="last" System="no" Permanent="no" />
+    </Component>
+    <Component Id="Configuration" Directory="CONFIGFOLDER" Guid="*"
+               Condition="ALLUSERS = 1 AND BIFROEST_INSTALLSERVICE = &quot;1&quot;"
+               Permanent="yes" NeverOverwrite="yes">
+      <CreateFolder>
+        <PermissionEx Id="ProtectConfigurationDirectory" Sddl="D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)" />
+      </CreateFolder>
+      <File Id="ConfigurationFile" Source="payload\configuration.yaml" KeyPath="yes">
+        <PermissionEx Id="ProtectConfiguration" Sddl="D:PAI(A;;FA;;;SY)(A;;FA;;;BA)" />
+      </File>
+    </Component>
+    <Component Id="EventLog" Directory="INSTALLFOLDER" Guid="*"
+               Condition="ALLUSERS = 1 AND BIFROEST_INSTALLSERVICE = &quot;1&quot;">
+      <RegistryValue Root="HKLM" Key="SYSTEM\CurrentControlSet\Services\EventLog\Application\engity-bifroest"
+                     Name="EventMessageFile" Type="expandable" Value="[System64Folder]EventCreate.exe" KeyPath="yes" />
+      <RegistryValue Root="HKLM" Key="SYSTEM\CurrentControlSet\Services\EventLog\Application\engity-bifroest"
+                     Name="TypesSupported" Type="integer" Value="7" />
+    </Component>
+    <Component Id="LegalNotices" Directory="INSTALLFOLDER" Guid="*">
+      <File Source="payload\THIRD_PARTY_NOTICES.txt" />
+    </Component>
+    <Component Id="ProjectLicense" Directory="INSTALLFOLDER" Guid="*">
+      <File Source="payload\LICENSE" />
+    </Component>
+    <Feature Id="Bifroest" Title="Bifröst" Level="1">
+      <ComponentRef Id="BifroestBinary" />
+      <ComponentRef Id="InstallerSettings" />
+      <ComponentRef Id="UserPath" />
+      <ComponentRef Id="Configuration" />
+      <ComponentRef Id="EventLog" />
+      <ComponentRef Id="LegalNotices" />
+      <ComponentRef Id="ProjectLicense" />
+      <ComponentGroupRef Id="LicenseFiles" />
+    </Feature>
+
+    <!-- The service remains MSI-owned. Only the SCM startup mode needs an
+         additional action; run it before MSI's optional StartServices action.
+         No service operation is reachable from a per-user installation. -->
+    <CustomAction Id="EnableService" Directory="System64Folder"
+                  ExeCommand="&quot;[System64Folder]sc.exe&quot; config engity-bifroest start= auto"
+                  Execute="deferred" Impersonate="no" Return="check" />
+    <CustomAction Id="DisableService" Directory="System64Folder"
+                  ExeCommand="&quot;[System64Folder]sc.exe&quot; config engity-bifroest start= disabled"
+                  Execute="deferred" Impersonate="no" Return="check" />
+    <InstallExecuteSequence>
+      <StopServices Condition="ALLUSERS = 1 AND (BIFROEST_INSTALLSERVICE = &quot;1&quot; OR BIFROEST_PREVIOUS_SERVICE = &quot;1&quot;)" />
+      <DeleteServices Condition="ALLUSERS = 1 AND (BIFROEST_INSTALLSERVICE = &quot;1&quot; OR BIFROEST_PREVIOUS_SERVICE = &quot;1&quot;)" />
+      <InstallServices Condition="ALLUSERS = 1 AND BIFROEST_INSTALLSERVICE = &quot;1&quot;" />
+      <Custom Action="EnableService" After="InstallServices"
+              Condition="NOT REMOVE AND ALLUSERS = 1 AND BIFROEST_INSTALLSERVICE = &quot;1&quot; AND BIFROEST_STARTSERVICE = &quot;1&quot;" />
+      <Custom Action="DisableService" After="EnableService"
+              Condition="NOT REMOVE AND ALLUSERS = 1 AND BIFROEST_INSTALLSERVICE = &quot;1&quot; AND BIFROEST_STARTSERVICE &lt;&gt; &quot;1&quot;" />
+      <StartServices Condition="ALLUSERS = 1 AND BIFROEST_INSTALLSERVICE = &quot;1&quot; AND BIFROEST_STARTSERVICE = &quot;1&quot;" />
+    </InstallExecuteSequence>
+    <SetProperty Id="BIFROEST_SCOPE" Action="InitializeScope" Value="user"
+                 After="DefaultStart" Sequence="ui" Condition="NOT ALLUSERS OR MSIINSTALLPERUSER = &quot;1&quot;" />
+    <SetProperty Id="BIFROEST_UI_SERVICE_MODE" Action="InitializeEnabledServiceMode"
+                 Value="enabled" After="InitializeScope" Sequence="ui"
+                 Condition="BIFROEST_INSTALLSERVICE = &quot;1&quot; AND BIFROEST_STARTSERVICE = &quot;1&quot;" />
+    <SetProperty Id="BIFROEST_UI_SERVICE_MODE" Action="InitializeDisabledServiceMode"
+                 Value="disabled" After="InitializeEnabledServiceMode" Sequence="ui"
+                 Condition="BIFROEST_INSTALLSERVICE = &quot;1&quot; AND BIFROEST_STARTSERVICE &lt;&gt; &quot;1&quot;" />
+    <SetProperty Id="BIFROEST_UI_SERVICE_MODE" Action="InitializeBinaryOnlyMode"
+                 Value="binaries" After="InitializeDisabledServiceMode" Sequence="ui"
+                 Condition="BIFROEST_INSTALLSERVICE &lt;&gt; &quot;1&quot;" />
+    <SetProperty Id="BIFROEST_UI_APPLIED_SCOPE" Action="InitializeAppliedScope" Value="[BIFROEST_SCOPE]"
+                 After="InitializeBinaryOnlyMode" Sequence="ui" />
+    <SetProperty Id="BIFROEST_EXPLICIT_INSTALLFOLDER" Action="RememberExplicitInstallFolder" Value="[INSTALLFOLDER]"
+                 After="InitializeAppliedScope" Sequence="ui" Condition="NOT Installed AND INSTALLFOLDER" />
+    <UIRef Id="BifroestUI" />
+  </Package>
+</Wix>

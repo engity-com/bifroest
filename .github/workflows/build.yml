@@ -30,23 +30,15 @@ on:
       upload_dist:
         type: boolean
         default: false
-    secrets:
-      MACOS_DEVELOPER_ID_CERTIFICATE:
-        required: false
-      MACOS_DEVELOPER_ID_CERTIFICATE_PASSWORD:
-        required: false
-      MACOS_SIGNING_IDENTITY:
-        required: false
-      MACOS_APP_STORE_CONNECT_KEY:
-        required: false
-      MACOS_APP_STORE_CONNECT_KEY_ID:
-        required: false
-      MACOS_APP_STORE_CONNECT_ISSUER_ID:
-        required: false
+      package-sign:
+        description: "Signing request evaluated by Go from the CI event."
+        type: boolean
+        default: false
 
 env:
   GITHUB_TOKEN: ${{ github.token }}
   BIFROEST_VENDOR: "Engity GmbH"
+  BIFROEST_SIGN: ${{ inputs.package-sign }}
 
 jobs:
   browser:
@@ -671,9 +663,16 @@ jobs:
     needs: browser
     permissions:
       contents: read
+      # Job-wide in GitHub Actions; Azure trusts only the protected environment below.
+      id-token: write
     strategy:
       matrix: ${{ fromJSON(inputs.binary_host_matrix) }}
     runs-on: ${{ matrix.runner }}
+    environment:
+      # Scope credentials once per job, not separately for every env value.
+      name: >-
+        ${{ inputs.package-sign && (matrix.os == 'darwin' || matrix.os == 'windows') &&
+            format('{0}-signing', matrix.os) || 'build' }}
     env:
       GITHUB_REF_NAME: ${{ inputs.ref || github.ref_name }}
       GITHUB_SHA: ${{ inputs.commit || github.sha }}
@@ -717,12 +716,21 @@ jobs:
       - name: Build all target variants
         run: mise run build:go:binary -- --os=${{ matrix.os }} --arch="${{ matrix.arch }}"
         env:
-          BIFROEST_DARWIN_CERTIFICATE: ${{ matrix.os == 'darwin' && secrets.MACOS_DEVELOPER_ID_CERTIFICATE || '' }}
-          BIFROEST_DARWIN_CERTIFICATE_PASSWORD: ${{ matrix.os == 'darwin' && secrets.MACOS_DEVELOPER_ID_CERTIFICATE_PASSWORD || '' }}
-          BIFROEST_DARWIN_SIGNING_IDENTITY: ${{ matrix.os == 'darwin' && secrets.MACOS_SIGNING_IDENTITY || '' }}
-          BIFROEST_DARWIN_NOTARY_KEY: ${{ matrix.os == 'darwin' && secrets.MACOS_APP_STORE_CONNECT_KEY || '' }}
-          BIFROEST_DARWIN_NOTARY_KEY_ID: ${{ matrix.os == 'darwin' && secrets.MACOS_APP_STORE_CONNECT_KEY_ID || '' }}
-          BIFROEST_DARWIN_NOTARY_ISSUER_ID: ${{ matrix.os == 'darwin' && secrets.MACOS_APP_STORE_CONNECT_ISSUER_ID || '' }}
+          # Private material is provided by the selected signing environment.
+          BIFROEST_DARWIN_CERTIFICATE: ${{ secrets.MACOS_DEVELOPER_ID_CERTIFICATE }}
+          BIFROEST_DARWIN_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_DEVELOPER_ID_CERTIFICATE_PASSWORD }}
+          BIFROEST_DARWIN_NOTARY_KEY: ${{ secrets.MACOS_APP_STORE_CONNECT_KEY }}
+
+          # Non-secret signer configuration; Go controls actual signing.
+          BIFROEST_DARWIN_SIGNING_IDENTITY: ${{ vars.MACOS_SIGNING_IDENTITY }}
+          BIFROEST_DARWIN_NOTARY_KEY_ID: ${{ vars.MACOS_APP_STORE_CONNECT_KEY_ID }}
+          BIFROEST_DARWIN_NOTARY_ISSUER_ID: ${{ vars.MACOS_APP_STORE_CONNECT_ISSUER_ID }}
+          BIFROEST_AZURE_SIGNING_CLIENT_ID: ${{ vars.AZURE_SIGNING_CLIENT_ID }}
+          BIFROEST_AZURE_SIGNING_TENANT_ID: ${{ vars.AZURE_SIGNING_TENANT_ID }}
+          BIFROEST_AZURE_SIGNING_ENDPOINT: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          BIFROEST_AZURE_SIGNING_ACCOUNT: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          BIFROEST_AZURE_SIGNING_PROFILE: ${{ vars.AZURE_SIGNING_PROFILE }}
+          BIFROEST_AZURE_SIGNING_SUBJECT: ${{ vars.AZURE_SIGNING_SUBJECT }}
 
       - name: Upload all target variants and metadata
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -790,6 +798,9 @@ jobs:
   assemble:
     name: Assemble packages
     needs: [browser, binary-host, binary-container]
+    if: >-
+      !cancelled() && needs.browser.result == 'success' &&
+      needs.binary-host.result == 'success' && needs.binary-container.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: read

@@ -247,18 +247,40 @@ run = [
     { task = "test:e2e:kubernetes" }
 ]
 
-[tasks."build"]
-run = [
-    { task = "build:go" },
-    { task = "build:docs" }
-]
+[task_templates."windows-build"]
+# NuGet packages are ZIP archives. MISE provisions these on the build host;
+# neither the workflow nor the Go builder calls an installer or needs tool paths.
+[task_templates."windows-build".tools]
+dotnet = { version = "{{ vars.tool_version_dotnet }}", os = ["windows"] }
+wix = { version = "{{ vars.tool_version_wix }}", os = ["windows"] }
 
-[tasks."build:go"]
-tools = { go = "{{ vars.tool_version_go }}", go_licenses = "{{ vars.tool_version_go_licenses }}", syft = "{{ vars.tool_version_syft }}" }
-depends = ["build:web"]
-run = "go run ./cmd/build build --log.colorMode=always"
+[task_templates."windows-build".tools.signtool]
+version = "{{ vars.tool_version_signtool }}"
+os = ["windows"]
+url = "https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.buildtools/{{ vars.tool_version_signtool }}/microsoft.windows.sdk.buildtools.{{ vars.tool_version_signtool }}.nupkg"
+format = "zip"
+bin_path = "bin/10.0.26100.0/x64"
+checksum = "sha256:4c2e0d85f3490e7f7c065c35b4c47fe913b1bc9627e9711ae349b2cdc7edc791"
+
+[task_templates."windows-build".tools.azure_signing]
+version = "{{ vars.tool_version_azure_signing }}"
+os = ["windows"]
+url = "https://api.nuget.org/v3-flatcontainer/microsoft.artifactsigning.client/{{ vars.tool_version_azure_signing }}/microsoft.artifactsigning.client.{{ vars.tool_version_azure_signing }}.nupkg"
+format = "zip"
+bin_path = "bin/x64"
+checksum = "sha256:35375a4bc4e1102da729fc3d8d9925f774c3baae6b8b7ff6398d948ca9ab0d8a"
+
+[tasks."build"]
+extends = "windows-build"
+description = "Build all available artifacts and documentation without publishing; signing is opt-in."
+alias = "build:all"
+tools = { go = "{{ vars.tool_version_go }}", bun = "{{ vars.tool_version_bun }}", go_licenses = "{{ vars.tool_version_go_licenses }}", syft = "{{ vars.tool_version_syft }}", sevenzip = "{{ vars.tool_version_sevenzip }}" }
+depends_post = ["build:docs"]
+raw_args = true
+run = "go run ./cmd/build build"
 
 [tasks."build:go:binary"]
+extends = "windows-build"
 tools = { go = "{{ vars.tool_version_go }}", go_licenses = "{{ vars.tool_version_go_licenses }}" }
 run = "go run ./cmd/build build-binary --log.colorMode=always"
 
@@ -276,7 +298,8 @@ env = { CGO_ENABLED = "0", BIFROEST_TEST_SINGLE_BUILD = "1" }
 run = "go test -count=1 -timeout=15m -run '^TestSingleBinaryIntegration$' ./cmd/build"
 
 [tasks."build:go:package"]
-tools = { go = "{{ vars.tool_version_go }}", syft = "{{ vars.tool_version_syft }}" }
+extends = "windows-build"
+tools = { go = "{{ vars.tool_version_go }}", syft = "{{ vars.tool_version_syft }}", sevenzip = "{{ vars.tool_version_sevenzip }}" }
 run = "go run ./cmd/build package-binaries --log.colorMode=always"
 
 [tasks."release:preview"]
@@ -380,7 +403,11 @@ reuse = "pipx:reuse"
 stylua = "aqua:JohnnyMorganz/StyLua"
 luacheck = "github:lunarmodules/luacheck"
 syft = "aqua:anchore/syft"
+sevenzip = "aqua:ip7z/7zip"
 helm = "aqua:helm/helm"
+wix = "dotnet:wix"
+signtool = "http:signtool[version_list_url=https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.buildtools/index.json]"
+azure_signing = "http:azure_signing[version_list_url=https://api.nuget.org/v3-flatcontainer/microsoft.artifactsigning.client/index.json]"
 
 [tasks."ci:go:env"]
 hide = true
@@ -409,7 +436,7 @@ dir = "web"
 run = "bun run test:release"
 
 [tasks."build:go:prepare-packages"]
-tools = { go = "{{ vars.tool_version_go }}", syft = "{{ vars.tool_version_syft }}" }
+tools = { go = "{{ vars.tool_version_go }}", syft = "{{ vars.tool_version_syft }}", sevenzip = "{{ vars.tool_version_sevenzip }}" }
 run = "go run ./cmd/build prepare-packages --log.colorMode=always"
 
 [tasks."build:go:publish-packages"]

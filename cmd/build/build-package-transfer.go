@@ -217,6 +217,7 @@ func (this *build) publishPreparedPackages(ctx context.Context) error {
 func (this *build) validatePreparedPackageArtifacts(plan preparedPackages) error {
 	seen := make(map[string]bool)
 	archives := make(map[string]bool)
+	installers := make(map[string]bool)
 	images := make(map[sys.Edition]bool)
 	fileEntries := make(map[string]preparedPackageArtifact)
 	for _, entry := range plan.Artifacts {
@@ -236,19 +237,38 @@ func (this *build) validatePreparedPackageArtifacts(plan preparedPackages) error
 			return fmt.Errorf("duplicate prepared package artifact %s", key)
 		}
 		seen[key] = true
-		if entry.Type == buildArtifactTypeArchive {
+		switch entry.Type {
+		case buildArtifactTypeArchive:
 			if archives[entry.Platform.String()] {
 				return fmt.Errorf("duplicate prepared archive for %s", entry.Platform)
 			}
 			archives[entry.Platform.String()] = true
+		case buildArtifactTypeMSI:
+			p := bib.Platform(entry.Platform)
+			if !supportsMSI(&p) || installers[p.String()] || entry.Filename != p.FilenamePrefix(this.prefix)+".msi" {
+				return fmt.Errorf("invalid or duplicate prepared MSI for %s", p)
+			}
+			installers[p.String()] = true
 		}
 	}
 	for p := range this.distributablePlatforms(this.testing) {
+		if plan.Stages.contains(buildStageMSI) && supportsMSI(p) && !installers[p.String()] {
+			return fmt.Errorf("missing prepared MSI for %s", p)
+		}
 		if plan.Stages.contains(buildStageArchive) && !archives[p.String()] {
 			return fmt.Errorf("missing prepared archive for %s", p)
 		}
 		if plan.Stages.contains(buildStageImage) && p.IsImageSupported() && !images[p.Edition] {
 			return fmt.Errorf("missing prepared image index for %s", p.Edition)
+		}
+		if plan.Stages.contains(buildStageSbom) && installers[p.String()] {
+			for _, suffix := range []string{".spdx.json", ".cdx.json"} {
+				name := p.FilenamePrefix(this.prefix) + ".msi" + suffix
+				entry, exists := fileEntries[name]
+				if !exists || entry.Type != buildArtifactTypeSbom || entry.Platform != preparedPackagePlatform(*p) {
+					return fmt.Errorf("missing or invalid prepared MSI SBOM %s", name)
+				}
+			}
 		}
 	}
 	if plan.Stages.contains(buildStageDigest) && (!seen[releaseManifestFilename] || !seen["bifroest-checksums.txt"]) {

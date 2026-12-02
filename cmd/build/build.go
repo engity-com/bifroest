@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"iter"
 	gos "os"
+	osexec "os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -19,6 +20,8 @@ import (
 	"github.com/echocat/slf4g"
 
 	bib "github.com/engity-com/bifroest/internal/build"
+	buildbinary "github.com/engity-com/bifroest/internal/build/binary"
+	"github.com/engity-com/bifroest/internal/build/signing"
 	"github.com/engity-com/bifroest/pkg/common"
 	"github.com/engity-com/bifroest/pkg/sys"
 )
@@ -40,6 +43,7 @@ func newBuild(b *base) *build {
 	}
 	result.binary = newBuildBinary(result)
 	result.archive = newBuildArchive(result)
+	result.msi = newBuildMSI(result)
 	result.image = newBuildImage(result)
 	result.chart = newBuildChart(result)
 	result.sbom = newBuildSbom(result)
@@ -52,6 +56,7 @@ type build struct {
 	*base
 	binary          *buildBinary
 	archive         *buildArchive
+	msi             *buildMSI
 	image           *buildImage
 	chart           *buildChart
 	sbom            *buildSbom
@@ -69,6 +74,7 @@ type build struct {
 	wslBuildDistribution string
 	binaryMode           binaryBuildMode
 	preparePackages      bool
+	local                bool
 
 	timeP         atomic.Pointer[time.Time]
 	buildContextP atomic.Pointer[buildContext]
@@ -83,57 +89,54 @@ const (
 	binaryUseExisting
 )
 
+func (this *build) attach(cmd *kingpin.CmdClause) {
+	cmd.Flag("vendor", "").
+		Envar("BIFROEST_VENDOR").
+		PlaceHolder("<name>").
+		StringVar(&this.vendor)
+	cmd.Flag("dest", "").
+		Default(this.dest).
+		PlaceHolder("<path>").
+		StringVar(&this.dest)
+	cmd.Flag("prefix", "").
+		PlaceHolder("<prefix>").
+		Default(this.prefix).
+		StringVar(&this.prefix)
+	cmd.Flag("stages", "").
+		PlaceHolder("<" + strings.Join(allBuildStageVariants.Strings(), "|") + ">[,...]").
+		SetValue(&this.rawStages)
+	cmd.Flag("os", "").
+		PlaceHolder("<" + strings.Join(sys.AllOsVariants().Strings(), "|") + ">[,...]").
+		Default(this.oses.String()).
+		SetValue(&this.oses)
+	cmd.Flag("arch", "").
+		PlaceHolder("<" + strings.Join(sys.AllArchVariants().Strings(), "|") + ">[,...]").
+		Default(this.archs.String()).
+		SetValue(&this.archs)
+	cmd.Flag("edition", "").
+		PlaceHolder("<" + strings.Join(sys.AllEditionVariants().Strings(), "|") + ">[,...]").
+		Default(this.editions.String()).
+		SetValue(&this.editions)
+	cmd.Flag("testing", "").
+		BoolVar(&this.testing)
+	cmd.Flag("wslBuildDistribution", "").
+		PlaceHolder("<distroName>").
+		Default(this.wslBuildDistribution).
+		StringVar(&this.wslBuildDistribution)
+
+	this.binary.attach(cmd)
+	this.archive.attach(cmd)
+	this.msi.attach(cmd)
+	this.image.attach(cmd)
+	this.sbom.attach(cmd)
+	this.digest.attach(cmd)
+}
+
 func (this *build) init(ctx context.Context, app *kingpin.Application) {
-	attach := func(cmd *kingpin.CmdClause) {
-		cmd.Flag("vendor", "").
-			Envar("BIFROEST_VENDOR").
-			PlaceHolder("<name>").
-			StringVar(&this.vendor)
-		cmd.Flag("dest", "").
-			Default(this.dest).
-			PlaceHolder("<path>").
-			StringVar(&this.dest)
-		cmd.Flag("prefix", "").
-			PlaceHolder("<prefix>").
-			Default(this.prefix).
-			StringVar(&this.prefix)
-		cmd.Flag("stages", "").
-			PlaceHolder("<" + strings.Join(allBuildStageVariants.Strings(), "|") + ">[,...]").
-			SetValue(&this.rawStages)
-		cmd.Flag("os", "").
-			PlaceHolder("<" + strings.Join(sys.AllOsVariants().Strings(), "|") + ">[,...]").
-			Default(this.oses.String()).
-			SetValue(&this.oses)
-		cmd.Flag("arch", "").
-			PlaceHolder("<" + strings.Join(sys.AllArchVariants().Strings(), "|") + ">[,...]").
-			Default(this.archs.String()).
-			SetValue(&this.archs)
-		cmd.Flag("edition", "").
-			PlaceHolder("<" + strings.Join(sys.AllEditionVariants().Strings(), "|") + ">[,...]").
-			Default(this.editions.String()).
-			SetValue(&this.editions)
-		cmd.Flag("testing", "").
-			BoolVar(&this.testing)
-		cmd.Flag("wslBuildDistribution", "").
-			PlaceHolder("<distroName>").
-			Default(this.wslBuildDistribution).
-			StringVar(&this.wslBuildDistribution)
-
-		this.binary.attach(cmd)
-		this.archive.attach(cmd)
-		this.image.attach(cmd)
-		this.sbom.attach(cmd)
-		this.digest.attach(cmd)
-	}
-
+	attach := this.attach
 	attach(app.Command("evaluate-environment", "").
 		Action(func(*kingpin.ParseContext) error {
 			return this.evaluateEnvironment(ctx)
-		}))
-
-	attach(app.Command("build", "").
-		Action(func(*kingpin.ParseContext) error {
-			return this.runBuild(ctx)
 		}))
 
 	attach(app.Command("build-binary", "").
@@ -142,7 +145,7 @@ func (this *build) init(ctx context.Context, app *kingpin.Application) {
 				return errors.New("build-binary does not accept --stages")
 			}
 			this.binaryMode = binaryBuildOnly
-			this.rawStages = buildStages{buildStageBinary}
+			this.rawStages = this.binaryBuildStages()
 			return this.runBuild(ctx)
 		}))
 
@@ -166,6 +169,11 @@ func (this *build) init(ctx context.Context, app *kingpin.Application) {
 }
 
 func (this *build) runBuild(ctx context.Context) (rErr error) {
+	if this.packageSigning() {
+		if err := signing.ValidateCI(); err != nil {
+			return err
+		}
+	}
 	this.binary.clearSecretsFromEnvironment()
 	as, err := this.buildAll(ctx, this.testing)
 	if err != nil {
@@ -176,7 +184,7 @@ func (this *build) runBuild(ctx context.Context) (rErr error) {
 }
 
 func (this *build) allPlatforms(forTesting bool) iter.Seq[*bib.Platform] {
-	if this.binaryMode == binaryUseExisting {
+	if this.binaryMode == binaryUseExisting || this.local {
 		return this.distributablePlatforms(forTesting)
 	}
 	return this.platforms(forTesting, this.assumedBuildOs(), this.assumedBuildArch())
@@ -258,6 +266,10 @@ func (this *build) evaluateEnvironment(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	packageSign, err := signing.CIRequest()
+	if err != nil {
+		return err
+	}
 
 	if fn := this.optionsOutputFilename; fn != "" {
 		f, err := gos.OpenFile(fn, gos.O_CREATE|gos.O_APPEND|gos.O_WRONLY, 0644)
@@ -270,7 +282,8 @@ func (this *build) evaluateEnvironment(ctx context.Context) error {
 			"commit="+commit+"\n"+
 			"version="+ver.String()+"\n"+
 			"ref="+ref+"\n"+
-			"pr="+prStr+"\n",
+			"pr="+prStr+"\n"+
+			"package-sign="+strconv.FormatBool(packageSign)+"\n",
 		); err != nil {
 			return err
 		}
@@ -437,34 +450,89 @@ func (this *build) buildSingle(ctx context.Context, p *bib.Platform) (_ buildArt
 	}
 
 	l := log.With("platform", p)
+	if this.local && this.binaryMode != binaryUseExisting {
+		if !p.IsBinarySupported(this.assumedBuildOs(), this.assumedBuildArch()) {
+			l.With("stage", buildStageBinary).Warn("binary skipped: target requires a different build host")
+			return nil, nil
+		}
+		env := (buildbinary.BuildRequest{Platform: *p, AssumedBuildOs: this.assumedBuildOs(), AssumedBuildArch: this.assumedBuildArch()}).Environment()
+		if env["CGO_ENABLED"] == "1" {
+			compiler := env["CC"]
+			if compiler == "" {
+				compiler = "gcc"
+			}
+			if _, err := osexec.LookPath(strings.Fields(compiler)[0]); err != nil {
+				l.With("stage", buildStageBinary).With("compiler", compiler).Warn("binary skipped: required C compiler unavailable")
+				return nil, nil
+			}
+		}
+	}
 
 	success := false
 	var artifacts buildArtifacts
 	defer func() { common.IgnoreCloseErrorIfFalse(&success, artifacts) }()
 
 	var ba *buildArtifact
+	var notice *buildArtifact
 	if this.binaryMode == binaryUseExisting {
-		var notice *buildArtifact
+		if this.local {
+			bc, err := this.getBuildContext(ctx)
+			if err != nil {
+				return fail(err)
+			}
+			metadata := bc.filepath(p.FilenamePrefix(this.prefix) + ".binary-build.json")
+			if _, err := gos.Stat(metadata); gos.IsNotExist(err) {
+				l.With("stage", buildStageBinary).With("file", metadata).Warn("packaging skipped: no existing binary build metadata")
+				return nil, nil
+			}
+		}
 		ba, notice, err = this.binary.load(ctx, p)
 		if err != nil {
 			return fail(err)
 		}
 		artifacts = append(artifacts, ba, notice)
 	} else if stages.contains(buildStageBinary) && p.IsBinarySupported(this.assumedBuildOs(), this.assumedBuildArch()) {
-		var notice *buildArtifact
 		ba, notice, err = this.binary.compile(ctx, p)
 		if err != nil {
 			return fail(err)
 		}
 		artifacts = append(artifacts, ba, notice)
-		if this.binaryMode == binaryBuildOnly {
-			if err := this.binary.save(ba, notice); err != nil {
+	} else {
+		l.With("stage", buildStageBinary).Info("build binary skipped")
+	}
+
+	// Sign before any package consumes the executable; reuse the normal metadata
+	// writer so existing-binary handoffs retain all their integrity checks.
+	signExisting := this.binary.sign && !this.reuseCIPackages()
+	if ba != nil && p.Os == sys.OsWindows && !this.reuseCIPackages() {
+		if this.binary.sign {
+			if err := validateWindowsPE(ba); err != nil {
 				return fail(err)
 			}
 		}
-
+		if err := this.binary.signWindowsFile(ctx, ba.filepath); err != nil {
+			return fail(err)
+		}
+	}
+	if ba != nil && (this.binaryMode != binaryUseExisting || (signExisting && p.Os == sys.OsWindows)) {
+		if err := this.binary.save(ba, notice); err != nil {
+			return fail(err)
+		}
+	}
+	if ba != nil && stages.contains(buildStageMSI) && supportsMSI(p) {
+		installer, err := this.msi.create(ctx, ba)
+		if err != nil {
+			return fail(err)
+		}
+		if installer != nil {
+			artifacts = append(artifacts, installer)
+		}
 	} else {
-		l.With("stage", buildStageBinary).Info("build binary skipped")
+		if this.local && stages.contains(buildStageMSI) && ba != nil {
+			l.With("stage", buildStageMSI).Warn("MSI packaging skipped: target has no native MSI package")
+		} else {
+			l.With("stage", buildStageMSI).Info("build MSI skipped")
+		}
 	}
 
 	if ba != nil && stages.contains(buildStageArchive) {
@@ -488,7 +556,11 @@ func (this *build) buildSingle(ctx context.Context, p *bib.Platform) (_ buildArt
 		}
 		artifacts = append(artifacts, aas...)
 	} else {
-		l.With("stage", buildStageImage).Info("build image skipped")
+		if this.local && stages.contains(buildStageImage) && ba != nil {
+			l.With("stage", buildStageImage).Warn("image build skipped: target has no supported OCI base image")
+		} else {
+			l.With("stage", buildStageImage).Info("build image skipped")
+		}
 	}
 
 	success = true
@@ -660,6 +732,9 @@ func (this *build) resolveStages(ctx context.Context) (buildStages, error) {
 	if v := this.rawStages; len(v) > 0 {
 		return v, nil
 	}
+	defaultStages := allBuildStageVariants.filter(func(stage buildStage) bool {
+		return stage != buildStageMSI || this.msi.enabled || this.packageSigning()
+	})
 
 	ver, err := this.version(ctx)
 	if err != nil {
@@ -670,7 +745,7 @@ func (this *build) resolveStages(ctx context.Context) (buildStages, error) {
 	if ver.semver != nil {
 		log.With("version", ver).
 			Infof("as this is a release version; stage %v was implicitly enabled", buildStagePublish)
-		return allBuildStageVariants, nil
+		return defaultStages, nil
 	}
 
 	// Check if the PR is allowed to have images...
@@ -683,12 +758,12 @@ func (this *build) resolveStages(ctx context.Context) (buildStages, error) {
 		if pr.isOpen() && pr.hasLabel(this.repo.prs.testPublishLabel) {
 			log.With("pr", v).
 				Infof("as this is a PR and it was the label %v; stage %v was implicitly enabled", this.repo.prs.testPublishLabel, buildStagePublish)
-			return allBuildStageVariants, nil
+			return defaultStages, nil
 		}
 	}
 
 	// Never publish this states...
-	return allBuildStageVariants.filter(func(v buildStage) bool {
+	return defaultStages.filter(func(v buildStage) bool {
 		return v != buildStagePublish
 	}), nil
 
