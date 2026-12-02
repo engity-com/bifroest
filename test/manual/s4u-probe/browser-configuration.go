@@ -87,6 +87,9 @@ flows:
 
 func browserPrivilegeConfiguration(root, user, sid, level string) (string, error) {
 	text := browserConfiguration(root, user, sid)
+	// Pass the control path as an environment value, not through cmd.exe's
+	// separate command-line quoting rules (including in the ConPTY relay).
+	text += fmt.Sprintf("      variables:\n        BIFROEST_TEST_PRIVILEGE_CONTROL: %q\n", filepath.Join(root, "privilege-control.txt"))
 	switch level {
 	case "default":
 		return text, nil // Exercise omission, not just an explicit standard value.

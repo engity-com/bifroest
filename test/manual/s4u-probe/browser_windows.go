@@ -461,8 +461,12 @@ func printBrowserProbe(marker, write string) error {
 
 func runBrowserProbe(args []string) error {
 	switch {
-	case len(args) == 2 && args[0] == "browser-privileges":
-		return printBrowserPrivileges(args[1])
+	case len(args) == 1 && args[0] == "browser-privileges":
+		path := os.Getenv("BIFROEST_TEST_PRIVILEGE_CONTROL")
+		if path == "" {
+			return fmt.Errorf("missing privilege control path")
+		}
+		return printBrowserPrivileges(path)
 	case len(args) == 2 && args[0] == "browser-sftp-file-owner":
 		return printBrowserSFTPFileOwner(args[1])
 	case len(args) == 1 && args[0] == "browser-events":

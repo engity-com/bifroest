@@ -72,12 +72,12 @@ func browserFreshFileOwner(profile string) (_ string, resultErr error) {
 	return browserSecurityDescriptorOwner(descriptor)
 }
 
-func browserProcessOwners(pty bool) ([]browserfixture.ProcessOwner, error) {
+func browserProcessOwners(pty bool) (_ []browserfixture.ProcessOwner, resultErr error) {
 	snapshot, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
 	if err != nil {
 		return nil, err
 	}
-	defer windows.CloseHandle(snapshot)
+	defer func() { resultErr = errors.Join(resultErr, windows.CloseHandle(snapshot)) }()
 	processes := make(map[uint32]windows.ProcessEntry32)
 	entry := windows.ProcessEntry32{Size: uint32(unsafe.Sizeof(windows.ProcessEntry32{}))}
 	for err = windows.Process32First(snapshot, &entry); err == nil; err = windows.Process32Next(snapshot, &entry) {
@@ -110,13 +110,13 @@ func browserProcessOwners(pty bool) ([]browserfixture.ProcessOwner, error) {
 	return result, nil
 }
 
-func browserProcessObjectOwner(pid uint32) (string, error) {
+func browserProcessObjectOwner(pid uint32) (_ string, resultErr error) {
 	// READ_CONTROL only; no SeDebugPrivilege, owner changes, or DACL changes.
 	handle, err := windows.OpenProcess(windows.READ_CONTROL, false, pid)
 	if err != nil {
 		return "", err
 	}
-	defer windows.CloseHandle(handle)
+	defer func() { resultErr = errors.Join(resultErr, windows.CloseHandle(handle)) }()
 	descriptor, err := windows.GetSecurityInfo(handle, windows.SE_KERNEL_OBJECT, windows.OWNER_SECURITY_INFORMATION)
 	if err != nil {
 		return "", err

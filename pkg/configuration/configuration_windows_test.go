@@ -117,6 +117,7 @@ func TestConfiguration_UnmarshalYAML(t *testing.T) {
 						RetrieveUserInfo: DefaultAuthorizationOidcRetrieveUserInfo,
 					}},
 					Environment: Environment{V: &EnvironmentLocal{
+						PrivilegeLevel: DefaultEnvironmentLocalPrivilegeLevel,
 						WindowsUserRequirementTemplate: WindowsUserRequirementTemplate{
 							Name:        template.MustNewString("foosel"),
 							DisplayName: DefaultEnvironmentLocalDisplayName,

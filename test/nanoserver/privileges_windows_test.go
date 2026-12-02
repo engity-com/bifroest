@@ -32,15 +32,21 @@ func exerciseServerCorePrivileges(t *testing.T, parent context.Context, root, im
 			defer cancel()
 			name := fmt.Sprintf("bifroest-servercore-privileges-%d", time.Now().UnixNano())
 			h := windowsBrowserHarness{t: t, ctx: ctx, root: root, container: name}
+			diagnosed := false
+			diagnose := func(cleanup context.Context) {
+				if diagnosed || !t.Failed() {
+					return
+				}
+				diagnosed = true
+				logs, _ := exec.CommandContext(cleanup, "docker", "logs", name).CombinedOutput()
+				t.Logf("owned privilege container: %s", logs)
+				events, _ := exec.CommandContext(cleanup, "docker", "exec", name, `C:\smoke\s4u-probe.exe`, "browser-events").CombinedOutput()
+				t.Logf("owned privilege service: %s", events)
+			}
 			t.Cleanup(func() {
 				cleanup, stop := context.WithTimeout(context.Background(), 20*time.Second)
 				defer stop()
-				if t.Failed() {
-					logs, _ := exec.CommandContext(cleanup, "docker", "logs", name).CombinedOutput()
-					t.Logf("owned privilege container: %s", logs)
-					events, _ := exec.CommandContext(cleanup, "docker", "exec", name, `C:\smoke\s4u-probe.exe`, "browser-events").CombinedOutput()
-					t.Logf("owned privilege service: %s", events)
-				}
+				diagnose(cleanup)
 				raw, err := exec.CommandContext(cleanup, "docker", "container", "rm", "--force", name).CombinedOutput()
 				require.NoError(t, err, "remove only the owned privilege container: %s", raw)
 			})
@@ -87,7 +93,7 @@ func exerciseServerCorePrivileges(t *testing.T, parent context.Context, root, im
 				return nil
 			})
 			protected := filepath.Join(fixture.Root, "privilege-control.txt")
-			command := `browser-privileges "` + protected + `"`
+			command := "browser-privileges"
 			if level == "template-invalid" {
 				exerciseRejectedPrivilegeTemplate(t, ctx, address, fixture, keyFile, command)
 				// Detailed configuration errors stay in the service log, not
@@ -146,6 +152,8 @@ func exerciseServerCorePrivileges(t *testing.T, parent context.Context, root, im
 					}
 				})
 			}
+			// Capture service errors while the container is still running.
+			diagnose(ctx)
 			h.mustDocker("exec", name, `C:\smoke\s4u-probe.exe`, "browser-stop")
 			require.Equal(t, "0", strings.TrimSpace(h.mustDocker("wait", name)))
 		})

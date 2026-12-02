@@ -153,16 +153,20 @@ func (this *nativeSSHProbe) observe(t *testing.T, marker string) browserfixture.
 	t.Helper()
 	require.NoError(t, this.connection.SetDeadline(time.Now().Add(15*time.Second)))
 	defer func() { _ = this.connection.SetDeadline(time.Time{}) }()
+	var output []string
 	for range 32 {
 		if !this.scanner.Scan() {
 			break
 		}
-		probe, err := browserfixture.Decode(this.scanner.Text(), marker)
+		line := this.scanner.Text()
+		output = append(output, line)
+		probe, err := browserfixture.Decode(line, marker)
 		if err == nil {
 			return probe
 		}
 	}
-	t.Fatalf("missing native SSH probe %q: %v", marker, this.scanner.Err())
+	exitErr := this.session.Wait()
+	t.Fatalf("missing native SSH probe %q: scanner=%v exit=%v output=%q", marker, this.scanner.Err(), exitErr, strings.Join(output, "\n"))
 	return browserfixture.Probe{}
 }
 

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -56,6 +57,10 @@ func TestBrowserPrivilegeConfiguration(t *testing.T) {
 			env := flow["environment"].(map[string]any)
 			require.Equal(t, "local", env["type"])
 			require.Equal(t, "alice", env["name"])
+			control := template.MustNewString(env["variables"].(map[string]any)["BIFROEST_TEST_PRIVILEGE_CONTROL"].(string))
+			path, err := control.Render(nil)
+			require.NoError(t, err)
+			require.Equal(t, filepath.Join(`C:\owned`, "privilege-control.txt"), path, "control paths must not pass through cmd.exe quoting")
 			if level == "default" {
 				require.NotContains(t, env, "privilegeLevel", "must exercise the actual omitted-property default")
 			} else if !strings.HasPrefix(level, "template-") {
@@ -86,4 +91,22 @@ func TestBrowserPrivilegeConfiguration(t *testing.T) {
 		_, err := browserPrivilegeConfiguration(`C:\owned`, "alice", "S-1-5-21-1-2-3-1001", level)
 		require.Error(t, err)
 	}
+}
+
+func TestBrowserPrivilegeControlPathPreservesSpaces(t *testing.T) {
+	text, err := browserPrivilegeConfiguration(`C:\owned directory`, "alice", "S-1-5-21-1-2-3-1001", "standard")
+	require.NoError(t, err)
+	var document struct {
+		Flows []struct {
+			Environment struct {
+				Variables map[string]template.String `yaml:"variables"`
+			} `yaml:"environment"`
+		} `yaml:"flows"`
+	}
+	require.NoError(t, yaml.Unmarshal([]byte(text), &document))
+	require.Len(t, document.Flows, 1)
+	path, err := document.Flows[0].Environment.Variables["BIFROEST_TEST_PRIVILEGE_CONTROL"].Render(nil)
+	require.NoError(t, err)
+	require.Equal(t, filepath.Join(`C:\owned directory`, "privilege-control.txt"), path)
+	require.NotContains(t, path, `"`)
 }
