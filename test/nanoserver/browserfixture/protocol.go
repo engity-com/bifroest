@@ -60,6 +60,7 @@ type Privileges struct {
 	ElevatedMetadata      bool              `json:"elevatedMetadata"`
 	ProtectedReadable     bool              `json:"protectedReadable"`
 	ProtectedDenied       bool              `json:"protectedDenied"`
+	ProtectedReadError    string            `json:"protectedReadError,omitempty"`
 	TokenOwnerSID         string            `json:"tokenOwnerSID"`
 	FileOwnerSID          string            `json:"fileOwnerSID"`
 	ProcessOwners         []ProcessOwner    `json:"processOwners"`

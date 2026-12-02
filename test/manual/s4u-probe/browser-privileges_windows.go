@@ -116,6 +116,11 @@ func printBrowserPrivileges(protectedPath string) error {
 	if readErr != nil && !state.ProtectedDenied {
 		return fmt.Errorf("unexpected protected control read failure: %w", readErr)
 	}
+	if state.ProtectedDenied {
+		// Retain the exact native error, including path and localized Windows
+		// message, only after confirming ERROR_ACCESS_DENIED independently.
+		state.ProtectedReadError = readErr.Error()
+	}
 	probe, err := browserProbe("privileges", "privilege-profile-control")
 	if err != nil {
 		return err

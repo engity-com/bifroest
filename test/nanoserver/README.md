@@ -45,6 +45,13 @@ template results must reject exec, ConPTY and SFTP after successful SSH
 authentication, without starting the observation probe.
 The existing Windows 2022/2025 CI matrix includes this subtest.
 
+For SFTP, `pkg/sftp` v1.13.13 maps Windows `ERROR_ACCESS_DENIED` to generic
+`SSH_FX_FAILURE` rather than `SSH_FX_PERMISSION_DENIED`. The test accepts this
+known mapping only if its complete error message matches the independently
+observed native access denial for the same control file, including its path
+and localized Windows message. Arbitrary failures, missing files and successful
+opens remain failures; no dependency fork or production workaround is used.
+
 Ownership is checked separately: `TokenOwner` is the token's default owner, not
 the process object's owner. Each probe independently reads the real security
 descriptors of itself, its `cmd.exe` parent, and (for ConPTY) the Bifröst relay

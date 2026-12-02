@@ -29,7 +29,8 @@ func TestNativePrivilegeProbeRoundTrip(t *testing.T) {
 			Integrity: 0x2000, Groups: map[string]uint32{"S-1-5-32-544": 0x10},
 			OnlyTraversePrivilege: true, PrivilegeCount: 1,
 			ElevatedMetadata: true, ProtectedDenied: true,
-			TokenOwnerSID: "S-1-5-32-544", FileOwnerSID: "S-1-5-21-1-2-3-1001",
+			ProtectedReadError: `open C:\ProgramData\fixture with spaces\control.txt: Zugriff verweigert`,
+			TokenOwnerSID:      "S-1-5-32-544", FileOwnerSID: "S-1-5-21-1-2-3-1001",
 			ProcessOwners: []ProcessOwner{
 				{Role: "probe", PID: 10, ParentPID: 11, Image: "probe.exe", OwnerSID: "S-1-5-21-1-2-3-1001"},
 				{Role: "shell", PID: 11, ParentPID: 12, Image: "cmd.exe", OwnerSID: "S-1-5-32-544"},

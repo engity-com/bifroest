@@ -5,7 +5,6 @@ package nanoserver
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/netip"
@@ -142,7 +141,7 @@ func exerciseServerCorePrivileges(t *testing.T, parent context.Context, root, im
 						require.True(t, state.ProtectedDenied)
 					}
 					if !pty {
-						exercisePrivilegeSFTP(t, probe, observed.Profile, protected, full, func(path string) {
+						exercisePrivilegeSFTP(t, probe, observed.Profile, protected, full, *state, func(path string) {
 							controller := h
 							controller.t = t
 							owner := strings.TrimSpace(controller.mustDocker("exec", name, fixture.Probe, "browser-sftp-file-owner", path))
@@ -192,7 +191,7 @@ func exerciseRejectedPrivilegeTemplate(t *testing.T, ctx context.Context, addres
 	})
 }
 
-func exercisePrivilegeSFTP(t *testing.T, probe *nativeSSHProbe, profile, protected string, full bool, checkOwner func(string)) {
+func exercisePrivilegeSFTP(t *testing.T, probe *nativeSSHProbe, profile, protected string, full bool, state browserfixture.Privileges, checkOwner func(string)) {
 	t.Helper()
 	require.NoError(t, probe.connection.SetDeadline(time.Now().Add(15*time.Second)))
 	defer func() { _ = probe.connection.SetDeadline(time.Time{}) }()
@@ -225,10 +224,6 @@ func exercisePrivilegeSFTP(t *testing.T, probe *nativeSSHProbe, profile, protect
 	} else {
 		require.Error(t, err, "SFTP must not escape the restricted process policy")
 		require.Nil(t, file)
-		if !errors.Is(err, os.ErrPermission) {
-			var status *sftp.StatusError
-			require.ErrorAs(t, err, &status)
-			require.Equal(t, uint32(3), status.Code, "must fail with permission denied, not a missing file or broken fixture")
-		}
+		require.NoError(t, state.ValidateSFTPDenial(err))
 	}
 }

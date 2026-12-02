@@ -23,6 +23,11 @@ func TestLocalStandardTokenDefaultDACLIntegration(t *testing.T) {
 	self, err := windows.GetCurrentProcessToken().GetTokenUser()
 	require.NoError(t, err)
 	require.Equal(t, "S-1-5-93-2-1", self.User.Sid.String(), "requires ContainerAdministrator, never a host account")
+	// GetCurrentProcessToken is a query-only pseudo-handle. DuplicateTokenEx
+	// needs a real handle opened with TOKEN_DUPLICATE.
+	var process windows.Token
+	require.NoError(t, windows.OpenProcessToken(windows.CurrentProcess(), windows.TOKEN_QUERY|windows.TOKEN_DUPLICATE, &process))
+	defer func() { require.NoError(t, process.Close()) }()
 
 	daclString := func(acl *windows.ACL) string {
 		t.Helper()
@@ -40,7 +45,7 @@ func TestLocalStandardTokenDefaultDACLIntegration(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			// Only duplicate/restrict this disposable container's own token.
 			var source windows.Token
-			require.NoError(t, windows.DuplicateTokenEx(windows.GetCurrentProcessToken(), windows.MAXIMUM_ALLOWED,
+			require.NoError(t, windows.DuplicateTokenEx(process, windows.MAXIMUM_ALLOWED,
 				nil, windows.SecurityImpersonation, windows.TokenPrimary, &source))
 			defer func() { require.NoError(t, source.Close()) }()
 			descriptor, err := windows.SecurityDescriptorFromString(test.dacl)
