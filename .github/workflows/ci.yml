@@ -106,6 +106,7 @@ jobs:
     needs: evaluate
     permissions:
       contents: read
+      packages: read
     strategy:
       matrix: ${{ fromJSON(needs.evaluate.outputs.test-container-matrix) }}
     runs-on: ${{ matrix.runner }}

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"debug/buildinfo"
 	"encoding/json"
@@ -157,8 +158,36 @@ func TestMiseBuildIsTheCentralEntryPointAndForwardsFlagsOnlyToGo(t *testing.T) {
 	if err != nil {
 		t.Skip("MISE unavailable; structural guards still run")
 	}
+	// Even a MISE dry-run activates task environments. Exercise argument
+	// forwarding with the real commands, but without provisioning tools or
+	// creating the documentation venv inside the checkout.
+	directory := t.TempDir()
+	data := filepath.Join(directory, "data")
+	var manifest bytes.Buffer
+	require.NoError(t, toml.NewEncoder(&manifest).Encode(map[string]any{
+		"tasks": map[string]any{
+			"build": map[string]any{
+				"alias": task.Alias, "run": task.Run,
+				"raw_args": task.RawArgs, "depends_post": task.DependsPost,
+			},
+			"build:docs": map[string]any{"run": configuration.Tasks["build:docs"].Run},
+		},
+	}))
+	require.NoError(t, gos.WriteFile(filepath.Join(directory, "mise.toml"), manifest.Bytes(), 0600))
 	command := goexec.CommandContext(t.Context(), mise, "run", "--dry-run", "--skip-tools", "build", "--", "--sign", "--os=windows")
-	command.Dir = filepath.Join("..", "..")
+	command.Dir = directory
+	command.Env = append(gos.Environ(),
+		"MISE_CONFIG_DIR="+filepath.Join(directory, "config"),
+		"MISE_GLOBAL_CONFIG_FILE="+filepath.Join(directory, "global.toml"),
+		"MISE_SYSTEM_CONFIG_FILE="+filepath.Join(directory, "system.toml"),
+		"MISE_CEILING_PATHS="+filepath.Dir(directory),
+		"MISE_DATA_DIR="+data,
+		"MISE_CACHE_DIR="+filepath.Join(directory, "cache"),
+		"MISE_STATE_DIR="+filepath.Join(directory, "state"),
+		"MISE_TRUSTED_CONFIG_PATHS="+directory,
+		"MISE_AUTO_INSTALL=false",
+		"MISE_YES=1",
+	)
 	output, err := command.CombinedOutput()
 	require.NoError(t, err, string(output))
 	require.Contains(t, string(output), "go run ./cmd/build build --sign")
@@ -167,6 +196,8 @@ func TestMiseBuildIsTheCentralEntryPointAndForwardsFlagsOnlyToGo(t *testing.T) {
 			require.NotContains(t, line, "--sign", "documentation must not receive builder flags")
 		}
 	}
+	require.NoDirExists(t, filepath.Join(directory, ".pyvenv"))
+	require.NoDirExists(t, filepath.Join(data, "installs"))
 }
 
 func TestMiseNativeTaskParsingDoesNotInstallAnyTool(t *testing.T) {

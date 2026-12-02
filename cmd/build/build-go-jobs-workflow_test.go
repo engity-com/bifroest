@@ -82,7 +82,11 @@ func TestGoWorkflowTestsRaceAndLintRunIndependently(t *testing.T) {
 			require.True(t, found)
 			require.Zero(t, job.Needs.Kind, "checks must use independent runners, not wait for one another")
 			require.False(t, job.ContinueOnError)
-			require.Equal(t, map[string]string{"contents": "read"}, job.Permissions)
+			permissions := map[string]string{"contents": "read"}
+			if check.native {
+				permissions["packages"] = "read"
+			}
+			require.Equal(t, permissions, job.Permissions)
 			require.Equal(t, "${{ matrix.runner }}", job.RunsOn)
 			require.Equal(t, "${{ fromJSON(inputs."+check.matrix+") }}", job.Strategy.Matrix)
 			require.NotNil(t, job.Strategy.FailFast)

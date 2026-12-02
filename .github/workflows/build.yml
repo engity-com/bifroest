@@ -218,6 +218,16 @@ jobs:
       - name: Test browser sources and real profile restart
         run: mise -C web run test:web
 
+      - name: Upload browser failure screenshots
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: browser-source-failures
+          path: web/.vitest/attachments/failure-screenshots/
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: ignore
+
   test-browser:
     name: Built HTTPS browser ${{ matrix.shard }}
     needs: browser
@@ -501,6 +511,8 @@ jobs:
     name: Tests ${{ matrix.os }}
     permissions:
       contents: read
+      # Hosted runners automatically authenticate GHCR job-container pulls.
+      packages: read
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(inputs.test_container_matrix) }}
@@ -571,6 +583,7 @@ jobs:
     name: Race tests ${{ matrix.os }}
     permissions:
       contents: read
+      packages: read
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(inputs.test_container_matrix) }}
@@ -625,6 +638,7 @@ jobs:
     if: inputs.lint_go
     permissions:
       contents: read
+      packages: read
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(inputs.test_container_matrix) }}
@@ -745,6 +759,7 @@ jobs:
     needs: browser
     permissions:
       contents: read
+      packages: read
     strategy:
       matrix: ${{ fromJSON(inputs.binary_container_matrix) }}
     runs-on: ${{ matrix.runner }}
