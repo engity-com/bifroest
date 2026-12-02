@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { required } from './required.ts';
+import {
+    type AuthorizedLoginObservation,
+    installAuthorizedLoginObserver,
+} from './response-capture.ts';
 
 const origin = required(process.argv[2]);
 assert.match(origin, /^https:\/\/app\.example\.org:[0-9]+$/u);
@@ -22,23 +26,25 @@ try {
             .click();
         await original.getByRole('heading', { name: 'Login successful' }).waitFor();
     } else {
+        await original.addInitScript(installAuthorizedLoginObserver, `${prefix}/api/v1/login/poll`);
         await original.goto(`${base}/#Work`);
         await original.getByRole('dialog', { name: 'Sign in', exact: true }).waitFor();
-        const completed = original.waitForResponse(
-            async (response) =>
-                new URL(response.url()).pathname === `${prefix}/api/v1/login/poll` &&
-                response.status() === 200 &&
-                ((await response.json()) as { status?: string }).status === 'authorized',
-        );
         const popupEvent = original.waitForEvent('popup');
         await original.locator('form button[type="submit"]').click();
         const popup = await popupEvent;
         await popup.waitForEvent('close');
         assert.equal(original.isClosed(), false);
-        const result = (await (await completed).json()) as {
-            principal: string;
-            rememberMe: string;
-        };
+        await original.waitForFunction(
+            () =>
+                (globalThis as { testAuthorizedLogin?: AuthorizedLoginObservation })
+                    .testAuthorizedLogin !== undefined,
+        );
+        const result = await original.evaluate(
+            () =>
+                (globalThis as { testAuthorizedLogin?: AuthorizedLoginObservation })
+                    .testAuthorizedLogin,
+        );
+        assert(result && !('error' in result), 'the actual login result must be captured');
         assert.equal(result.principal, 'alice@example.org');
         assert.equal(result.rememberMe, 'forbidden');
     }

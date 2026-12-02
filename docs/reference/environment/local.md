@@ -86,6 +86,22 @@ For non-PTY commands and SFTP, after the process exits Bifröst waits up to two 
 <<property("loginAllowed", "bool", template_context="../context/authorization-request.md", default=True, heading=4)>>
 Whether this authorization may use the environment.
 
+<<property("privilegeLevel", "standard | full", template_context="../context/environment.md", default="standard", heading=4)>>
+**Windows only.** Select the privileges of session processes, including shells, commands, ConPTY relays and SFTP:
+
+* `standard`: create a restricted user token. Privileged local groups (including Administrators and Power Users) become deny-only; privileges other than `SeChangeNotifyPrivilege` are removed. Integrity is capped at Medium, never raised. A failed restriction or verification rejects the process start; Bifröst never falls back to full rights.
+* `full`: use the account's full S4U token. Administrators start with administrative rights without an additional UAC prompt; standard accounts do not gain administrator rights.
+
+The account SID, profile and actual group memberships remain unchanged. This setting does not affect service privileges or account/profile management, and is not a sandbox against permissions granted directly to the user or through other groups.
+
+Templates are evaluated for each authorized execution before logon, using the current environment context (including `.authorization` and `.connection`). The rendered value, ignoring surrounding whitespace, must be exactly `standard` or `full`. Missing fields, evaluation errors, empty results and unknown values reject the process start; no result is cached across connections or tasks.
+
+```yaml
+privilegeLevel: '{{ if eq .authorization.user.name "maintenance" }}full{{ else }}standard{{ end }}'
+```
+
+A restricted S4U token is not a normal UAC split token; Windows may still report its elevation metadata as elevated despite the removed administrative permissions. Windows `sudo` and PowerShell `-Verb RunAs` are not supported elevation paths from this headless session. Deliberate administration needs a separately authorized path, such as a new connection through a flow with `privilegeLevel: full`. System-wide UAC settings are not changed.
+
 <<property("variables", "Environment Variables", "../data-type.md#environment-variables", template_context="../context/authorization-request.md", heading=4)>>
 Variables for commands and shells. Bifröst-generated identity variables take precedence; names are case-insensitive on Windows.
 

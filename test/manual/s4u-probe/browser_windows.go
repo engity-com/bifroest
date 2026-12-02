@@ -149,6 +149,15 @@ func prepareBrowserConfiguration(binary string) (browserfixture.Fixture, error) 
 		return fixture, err
 	}
 	fixture = browserfixture.Fixture{Service: service, Root: root, User: user, SID: sid.String(), Probe: probe, PasswordResume: os.Getenv("BIFROEST_TEST_SERVERCORE_BROWSER_PASSWORD") == "1"}
+	fixture.PrivilegeLevel = os.Getenv("BIFROEST_TEST_SERVERCORE_PRIVILEGES")
+	if fixture.PrivilegeLevel != "" {
+		if fixture.PasswordResume {
+			return fixture, fmt.Errorf("privilege and password-resume fixtures must be isolated")
+		}
+		if err := prepareBrowserPrivilegeAccount(fixture); err != nil {
+			return fixture, err
+		}
+	}
 	if fixture.PasswordResume {
 		if err := prepareRememberBrowserGroup(&fixture); err != nil {
 			return fixture, err
@@ -209,6 +218,17 @@ func initializeSystemBrowserState(fixture browserfixture.Fixture) (browserfixtur
 		return fixture, err
 	}
 	configuration := browserConfigurationWithPassword(root, user, sid, fixture.PasswordResume, fixture.RememberGroupSID)
+	if fixture.PrivilegeLevel != "" {
+		configuration, err = browserPrivilegeConfiguration(root, user, sid, fixture.PrivilegeLevel)
+		if err != nil {
+			return fixture, err
+		}
+		// Inherits only SYSTEM/Administrators access from the private root.
+		// No direct user ACE is added: full must succeed and standard must fail.
+		if err := os.WriteFile(filepath.Join(root, "privilege-control.txt"), []byte("admin-only-control"), 0600); err != nil {
+			return fixture, err
+		}
+	}
 	if err := os.WriteFile(filepath.Join(root, "configuration.yaml"), []byte(configuration), 0600); err != nil {
 		return fixture, err
 	}
@@ -441,6 +461,14 @@ func printBrowserProbe(marker, write string) error {
 
 func runBrowserProbe(args []string) error {
 	switch {
+	case len(args) == 1 && args[0] == "browser-privileges":
+		path := os.Getenv("BIFROEST_TEST_PRIVILEGE_CONTROL")
+		if path == "" {
+			return fmt.Errorf("missing privilege control path")
+		}
+		return printBrowserPrivileges(path)
+	case len(args) == 2 && args[0] == "browser-sftp-file-owner":
+		return printBrowserSFTPFileOwner(args[1])
 	case len(args) == 1 && args[0] == "browser-events":
 		fixture, err := readBrowserFixture()
 		if err != nil {

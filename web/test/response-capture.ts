@@ -65,6 +65,43 @@ export function captureJsonResponse(page: object, pathname: string): Promise<Cap
     return Promise.race([captured, deadline]).finally(() => clearTimeout(timer));
 }
 
+export type AuthorizedLoginObservation =
+    | { principal: string; rememberMe: string }
+    | { error: 'capture-failed' | 'invalid-result' };
+
+// Test-only init script: read before the app can navigate or retire this fetch.
+// Keep Chrome's real transport and the original response; retain no bearer token.
+export function installAuthorizedLoginObserver(pathname: string) {
+    const state = globalThis as typeof globalThis & {
+        testAuthorizedLogin: AuthorizedLoginObservation | undefined;
+    };
+    const endpoint = new URL(pathname, location.origin).href;
+    const transport = globalThis.fetch.bind(globalThis);
+    state.testAuthorizedLogin = undefined;
+    globalThis.fetch = async (...args) => {
+        const response = await transport(...args);
+        if (
+            args[1]?.method === 'POST' &&
+            response.url === endpoint &&
+            response.status === 200 &&
+            state.testAuthorizedLogin === undefined
+        ) {
+            try {
+                const body = await response.clone().json();
+                if (body?.status === 'authorized' && state.testAuthorizedLogin === undefined) {
+                    state.testAuthorizedLogin =
+                        typeof body.principal === 'string' && typeof body.rememberMe === 'string'
+                            ? { principal: body.principal, rememberMe: body.rememberMe }
+                            : { error: 'invalid-result' };
+                }
+            } catch {
+                state.testAuthorizedLogin ??= { error: 'capture-failed' };
+            }
+        }
+        return response;
+    };
+}
+
 // Test-only init script: install BEFORE BrowserClient binds its transport.
 // Keep Chrome's actual fetch/DNS/TLS/Origin/abort policy, not a Node HTTP proxy.
 // Do not close over module state: Playwright serializes this function.

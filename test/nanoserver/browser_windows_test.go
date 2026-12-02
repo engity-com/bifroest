@@ -112,7 +112,7 @@ type nativeSSHProbe struct {
 	scanner    *bufio.Scanner
 }
 
-func startNativeSSH(t *testing.T, ctx context.Context, address string, fixture browserfixture.Fixture, keyFile, command string, pty bool) *nativeSSHProbe {
+func connectNativeSSH(t *testing.T, ctx context.Context, address string, fixture browserfixture.Fixture, keyFile string) (net.Conn, *ssh.Client) {
 	t.Helper()
 	raw, err := os.ReadFile(keyFile)
 	require.NoError(t, err)
@@ -128,6 +128,12 @@ func startNativeSSH(t *testing.T, ctx context.Context, address string, fixture b
 	require.NoError(t, err)
 	client := ssh.NewClient(transport, channels, requests)
 	t.Cleanup(func() { _ = client.Close() })
+	return connection, client
+}
+
+func startNativeSSH(t *testing.T, ctx context.Context, address string, fixture browserfixture.Fixture, keyFile, command string, pty bool) *nativeSSHProbe {
+	t.Helper()
+	connection, client := connectNativeSSH(t, ctx, address, fixture, keyFile)
 	current, err := client.NewSession()
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = current.Close() })
@@ -147,16 +153,20 @@ func (this *nativeSSHProbe) observe(t *testing.T, marker string) browserfixture.
 	t.Helper()
 	require.NoError(t, this.connection.SetDeadline(time.Now().Add(15*time.Second)))
 	defer func() { _ = this.connection.SetDeadline(time.Time{}) }()
+	var output []string
 	for range 32 {
 		if !this.scanner.Scan() {
 			break
 		}
-		probe, err := browserfixture.Decode(this.scanner.Text(), marker)
+		line := this.scanner.Text()
+		output = append(output, line)
+		probe, err := browserfixture.Decode(line, marker)
 		if err == nil {
 			return probe
 		}
 	}
-	t.Fatalf("missing native SSH probe %q: %v", marker, this.scanner.Err())
+	exitErr := this.session.Wait()
+	t.Fatalf("missing native SSH probe %q: scanner=%v exit=%v output=%q", marker, this.scanner.Err(), exitErr, strings.Join(output, "\n"))
 	return browserfixture.Probe{}
 }
 

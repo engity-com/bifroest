@@ -19,7 +19,7 @@ func TestLocalNanoServerDLLExports(t *testing.T) {
 		procs []string
 	}{
 		{"secur32.dll", []string{"LsaRegisterLogonProcess", "LsaLookupAuthenticationPackage", "LsaLogonUser", "LsaDeregisterLogonProcess", "LsaFreeReturnBuffer"}},
-		{"advapi32.dll", []string{"AllocateLocallyUniqueId", "CreateProcessAsUserW"}},
+		{"advapi32.dll", []string{"AllocateLocallyUniqueId", "CreateProcessAsUserW", "CreateRestrictedToken", "GetTokenInformation", "SetTokenInformation", "SetEntriesInAclW"}},
 		{"userenv.dll", []string{"LoadUserProfileW", "UnloadUserProfile", "CreateEnvironmentBlock", "GetUserProfileDirectoryW"}},
 		{"kernel32.dll", []string{"CreatePseudoConsole", "ResizePseudoConsole", "ClosePseudoConsole"}},
 	} {

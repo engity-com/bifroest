@@ -62,7 +62,13 @@ func (this *LocalRepository) new(user windowsLocalAccount, sess session.Session,
 }
 
 func (this *local) createPlatformCmdAndEnv(t TaskContext) (*exec.Cmd, *sys.EnvVars, func(), error) {
-	token, release, err := this.user.logon()
+	// Evaluate for the current authorized execution, before creating any logon
+	// token. A failed/invalid template must never select full account rights.
+	privilegeLevel, err := this.repository.conf.PrivilegeLevel.Render(t)
+	if err != nil {
+		return nil, nil, nil, errors.Config.Newf("cannot evaluate environment's privilegeLevel: %w", err)
+	}
+	token, release, err := this.user.logonWithPrivileges(privilegeLevel)
 	if err != nil {
 		return nil, nil, nil, errors.System.Newf("cannot log on as local account %q: %w", this.user.Name, err)
 	}

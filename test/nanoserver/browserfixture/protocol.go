@@ -25,27 +25,55 @@ type Fixture struct {
 	PasswordResume   bool   `json:"passwordResume,omitempty"`
 	RememberGroup    string `json:"rememberGroup,omitempty"`
 	RememberGroupSID string `json:"rememberGroupSID,omitempty"`
+	PrivilegeLevel   string `json:"privilegeLevel,omitempty"`
 }
 
 type Probe struct {
-	Marker         string `json:"marker"`
-	Session        string `json:"session"`
-	Connection     string `json:"connection"`
-	Execution      string `json:"execution"`
-	SID            string `json:"sid"`
-	User           string `json:"user"`
-	Profile        string `json:"profile"`
-	PID            int    `json:"pid"`
-	Pty            bool   `json:"pty"`
-	Columns        int    `json:"columns"`
-	Rows           int    `json:"rows"`
-	Content        string `json:"content"`
-	Term           string `json:"term"`
-	StdinPty       bool   `json:"stdinPty"`
-	StdoutError    string `json:"stdoutError"`
-	Console        bool   `json:"console"`
-	ConsoleColumns int    `json:"consoleColumns"`
-	ConsoleRows    int    `json:"consoleRows"`
+	Marker         string      `json:"marker"`
+	Session        string      `json:"session"`
+	Connection     string      `json:"connection"`
+	Execution      string      `json:"execution"`
+	SID            string      `json:"sid"`
+	User           string      `json:"user"`
+	Profile        string      `json:"profile"`
+	PID            int         `json:"pid"`
+	Pty            bool        `json:"pty"`
+	Columns        int         `json:"columns"`
+	Rows           int         `json:"rows"`
+	Content        string      `json:"content"`
+	Term           string      `json:"term"`
+	StdinPty       bool        `json:"stdinPty"`
+	StdoutError    string      `json:"stdoutError"`
+	Console        bool        `json:"console"`
+	ConsoleColumns int         `json:"consoleColumns"`
+	ConsoleRows    int         `json:"consoleRows"`
+	Privileges     *Privileges `json:"privileges,omitempty"`
+}
+
+// Privileges is an independent observation from the actual child process, not
+// a report from Bifroest's token-restriction implementation.
+type Privileges struct {
+	Integrity             uint32            `json:"integrity"`
+	Groups                map[string]uint32 `json:"groups"`
+	OnlyTraversePrivilege bool              `json:"onlyTraversePrivilege"`
+	PrivilegeCount        uint32            `json:"privilegeCount"`
+	ElevatedMetadata      bool              `json:"elevatedMetadata"`
+	ProtectedReadable     bool              `json:"protectedReadable"`
+	ProtectedDenied       bool              `json:"protectedDenied"`
+	ProtectedReadError    string            `json:"protectedReadError,omitempty"`
+	TokenOwnerSID         string            `json:"tokenOwnerSID"`
+	FileOwnerSID          string            `json:"fileOwnerSID"`
+	ProcessOwners         []ProcessOwner    `json:"processOwners"`
+}
+
+// ProcessOwner comes from the process object's security descriptor, not its
+// TokenUser or TokenOwner. Parent links pin the observed probe/shell/relay chain.
+type ProcessOwner struct {
+	Role      string `json:"role"`
+	PID       uint32 `json:"pid"`
+	ParentPID uint32 `json:"parentPid"`
+	Image     string `json:"image"`
+	OwnerSID  string `json:"ownerSID"`
 }
 
 func Encode(probe Probe) (string, error) {

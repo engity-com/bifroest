@@ -20,6 +20,13 @@ func TestEnvironmentLocalUnixAllowsUIDWithoutName(t *testing.T) {
 	require.Equal(t, uint32(1234), uint32(uid))
 }
 
+func TestEnvironmentLocalUnixRejectsPrivilegeLevel(t *testing.T) {
+	for _, value := range []string{"standard", "full", `'{{ .authorization.level }}'`} {
+		var env Environment
+		require.ErrorContains(t, yaml.Unmarshal([]byte("type: local\nname: alice\nprivilegeLevel: "+value+"\n"), &env), "privilegeLevel")
+	}
+}
+
 func TestEnvironmentLocalUnixRoundTripRetainsEffectiveAccountSelectors(t *testing.T) {
 	for _, test := range []struct{ name, input string }{
 		{"name", "type: local\nname: selected-user\n"},

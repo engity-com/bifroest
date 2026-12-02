@@ -16,8 +16,112 @@ import type { CaptureResponse } from './response-capture.ts';
 import {
     assertCatalogRequestPrivacy,
     captureJsonResponse,
+    installAuthorizedLoginObserver,
     installPreparationObserver,
 } from './response-capture.ts';
+
+function authorizedLoginFixture({
+    body = {
+        status: 'authorized',
+        principal: 'alice@example.org',
+        rememberMe: 'forbidden',
+    } as unknown,
+    url = 'https://app.example.org/mount/api/v1/login/poll',
+    status = 200,
+    failed = false,
+} = {}) {
+    const events: string[] = [];
+    const requests: unknown[][] = [];
+    const secret = 'PRIVATE-LOGIN-TOKEN-CAUSE';
+    const response = {
+        url,
+        status,
+        clone() {
+            events.push('clone');
+            return {
+                async json() {
+                    events.push('capture');
+                    if (failed) {
+                        throw new Error(secret, { cause: { token: secret } });
+                    }
+                    return body;
+                },
+            };
+        },
+    };
+    const globals = {
+        URL,
+        location: { origin: 'https://app.example.org' },
+        testAuthorizedLogin: undefined as unknown,
+        fetch: async (...args: unknown[]) => {
+            events.push('fetch');
+            requests.push(args);
+            return response;
+        },
+    };
+    runInNewContext(
+        `(${installAuthorizedLoginObserver.toString()})('/mount/api/v1/login/poll')`,
+        globals,
+    );
+    return { globals, events, requests, response, secret };
+}
+
+test('authorized login capture uses the real browser fetch before delivering its original response', async () => {
+    const f = authorizedLoginFixture({
+        body: {
+            status: 'authorized',
+            principal: 'alice@example.org',
+            rememberMe: 'forbidden',
+            accessToken: 'PRIVATE-LOGIN-TOKEN-CAUSE',
+        },
+    });
+    const url = new URL(f.response.url);
+    const init = {
+        method: 'POST',
+        credentials: 'same-origin',
+        signal: new AbortController().signal,
+    };
+    assert.equal(await f.globals.fetch(url, init), f.response);
+    assert.deepEqual(f.events, ['fetch', 'clone', 'capture']);
+    assert.equal(f.requests.length, 1);
+    assert.equal(required(f.requests[0])[0], url);
+    assert.equal(required(f.requests[0])[1], init);
+    assert.deepEqual(JSON.parse(JSON.stringify(f.globals.testAuthorizedLogin)), {
+        principal: 'alice@example.org',
+        rememberMe: 'forbidden',
+    });
+    assert(!JSON.stringify(f.globals.testAuthorizedLogin).includes(f.secret));
+});
+
+test('login capture keeps failures explicit, never retries, and does not fabricate authorization', async () => {
+    for (const options of [{ failed: true }, { body: { status: 'authorized' } }]) {
+        const f = authorizedLoginFixture(options);
+        assert.equal(await f.globals.fetch(f.response.url, { method: 'POST' }), f.response);
+        const observed = JSON.parse(JSON.stringify(f.globals.testAuthorizedLogin));
+        assert.deepEqual(observed, {
+            error: 'failed' in options ? 'capture-failed' : 'invalid-result',
+        });
+        assert(!JSON.stringify(observed).includes(f.secret));
+        await f.globals.fetch(f.response.url, { method: 'POST' });
+        assert.equal(f.requests.length, 2, 'only the caller, never the observer, makes a request');
+        assert.equal(f.events.filter((event) => event === 'clone').length, 1);
+    }
+    for (const options of [
+        { body: { status: 'pending' } },
+        { url: 'https://other.invalid/mount/api/v1/login/poll' },
+        { url: 'https://app.example.org/other-mount/api/v1/login/poll' },
+        { status: 401 },
+    ]) {
+        const f = authorizedLoginFixture(options);
+        assert.equal(await f.globals.fetch(f.response.url, { method: 'POST' }), f.response);
+        assert.equal(f.globals.testAuthorizedLogin, undefined);
+        assert.equal(f.requests.length, 1);
+    }
+    const get = authorizedLoginFixture();
+    assert.equal(await get.globals.fetch(get.response.url, { method: 'GET' }), get.response);
+    assert.equal(get.globals.testAuthorizedLogin, undefined);
+    assert.deepEqual(get.events, ['fetch']);
+});
 
 function controlFixture({
     action = 'poll',

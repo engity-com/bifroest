@@ -401,7 +401,7 @@ run = "bun scripts/native-go-tests.ts"
 
 [tasks."test:go:windows-local"]
 tools = { go = "{{ vars.tool_version_go }}" }
-run = 'go test ./pkg/configuration ./pkg/authorization ./pkg/windowslocal ./pkg/environment ./pkg/service -run "^(TestWindowsLocal.*|TestLocalWindowsAuthorizationAccountReplacement|TestLocalSAMIntegration|TestSIDMatching|TestMissingIdentity|TestNames|TestFieldsWithoutConfiguration|TestInvalidCredentials|TestAccountUnavailable|TestS4ULogonBuffer)$"'
+run = 'go test ./pkg/configuration ./pkg/authorization ./pkg/windowslocal ./pkg/environment ./pkg/service ./test/nanoserver/browserfixture -run "^(TestWindowsLocal.*|TestEnvironmentLocalWindows.*|TestPrivilegeLevel.*|TestLocalSessionPrivilegeToken.*|TestPrivilegeOwner.*|TestNativePrivilegeProbeRoundTrip|TestLocalWindowsAuthorizationAccountReplacement|TestLocalSAMIntegration|TestSIDMatching|TestMissingIdentity|TestNames|TestFieldsWithoutConfiguration|TestInvalidCredentials|TestAccountUnavailable|TestS4ULogonBuffer)$"'
 
 [tasks."test:web:release"]
 tools = { go = "{{ vars.tool_version_go }}", go_licenses = "{{ vars.tool_version_go_licenses }}", bun = "{{ vars.tool_version_bun }}" }
