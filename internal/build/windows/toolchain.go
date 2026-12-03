@@ -78,15 +78,10 @@ func Compile(ctx context.Context, req BuildRequest) error {
 		return fmt.Errorf("WiX version %q does not match pinned %s", actual, version)
 	}
 	extension := "WixToolset.UI.wixext/" + version
-	cached, err := command(ctx, "", wix, "extension", "list", "-g").Output()
+	cached, err := command(ctx, "", wix, "extension", "list", "-g").CombinedOutput()
+	found, err := wixUIExtensionCached(version, cached, err)
 	if err != nil {
-		return fmt.Errorf("cannot inspect WiX extension cache: %w", err)
-	}
-	found := false
-	for line := range strings.SplitSeq(string(cached), "\n") {
-		if strings.TrimSpace(line) == "WixToolset.UI.wixext "+version {
-			found = true
-		}
+		return err
 	}
 	if !found {
 		if err := run(ctx, "", wix, "extension", "add", "-g", extension); err != nil {
@@ -124,6 +119,24 @@ func Compile(ctx context.Context, req BuildRequest) error {
 		return err
 	}
 	return copyFile(file, req.Output)
+}
+
+func wixUIExtensionCached(version string, output []byte, err error) (bool, error) {
+	if err != nil {
+		// WiX 5 returns 2, without output, when the list is empty. This is
+		// normal on a fresh runner: Compile will add the pinned extension.
+		var exit *exec.ExitError
+		if errors.As(err, &exit) && exit.ExitCode() == 2 && strings.TrimSpace(string(output)) == "" {
+			return false, nil
+		}
+		return false, fmt.Errorf("cannot inspect WiX extension cache: %w (output: %q)", err, strings.TrimSpace(string(output)))
+	}
+	for line := range strings.SplitSeq(string(output), "\n") {
+		if strings.TrimSpace(line) == "WixToolset.UI.wixext "+version {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func copyFile(source, target string) (resultErr error) {
