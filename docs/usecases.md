@@ -163,7 +163,7 @@ Use Bifröst with multiple configured [flows](reference/flow.md). Each flow can 
 
 ## Migrating from sshd {: #drop-in-replacement}
 
-For local-account SSH access, use the << asset_link("contrib/configurations/on-host.yaml", "host configuration") >> and [installation guide](setup/on-host.md). Bifröst uses port 22 by default; stop the previous SSH server only if Bifröst will bind the same address and port. To keep that server running, choose a different listen address or port, or use [SSH over HTTPS without a direct SSH listener](#ssh-over-https).
+For local-account SSH access, use the << asset_link("contrib/configurations/on-host.yaml", "host configuration") >> and [installation guide](setup/index.md). Bifröst uses port 22 by default; stop the previous SSH server only if Bifröst will bind the same address and port. To keep that server running, choose a different listen address or port, or use [SSH over HTTPS without a direct SSH listener](#ssh-over-https).
 
 Test your particular `sshd` configuration: Bifröst does not implement every OpenSSH extension or [`authorized_keys` option](reference/data-type.md#authorized-keys), such as `no-touch-required`.
 

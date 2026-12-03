@@ -41,12 +41,8 @@ func replaceReleaseArtifacts(body, fragment string) (string, error) {
 	if len(placeholder) == 1 {
 		return body[:placeholder[0][0]] + block + body[placeholder[0][1]:], nil
 	}
-	separator := ""
-	if body != "" && !strings.HasSuffix(body, newline+newline) {
-		separator = newline
-		if !strings.HasSuffix(body, newline) {
-			separator += newline
-		}
+	if body == "" {
+		return block + newline, nil
 	}
-	return body + separator + block + newline, nil
+	return block + newline + newline + body, nil
 }

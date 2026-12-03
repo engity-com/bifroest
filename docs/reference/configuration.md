@@ -16,7 +16,7 @@ This location can be changed by the `--configuration=<path>` flag when executing
 bifroest run --configuration=/my/config.yaml
 ```
 
-With the [Helm chart](../setup/in-kubernetes.md#configuration-sources), place these same settings under the `configuration` value, load a complete YAML file, or reference an existing Secret or ConfigMap. Chart settings such as `replicaCount` and `service` are separate from the Bifröst configuration.
+With the [Helm chart](../setup/kubernetes.md#configuration-sources), place these same settings under the `configuration` value, load a complete YAML file, or reference an existing Secret or ConfigMap. Chart settings such as `replicaCount` and `service` are separate from the Bifröst configuration.
 
 ## Properties
 

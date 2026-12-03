@@ -11,7 +11,7 @@ This **local example** shows how Google Workspace and Bifröst work together for
 
 ## What you need
 
-* A [Bifröst executable](../../setup/distribution.md#archive-matrix).
+* A [Bifröst executable](../../setup/index.md#downloads).
 * Google Workspace super-administrator access.
 * A group named `bifroest-ssh`, with one member and one non-member test account.
 * Free ports `8443` and `2222`.

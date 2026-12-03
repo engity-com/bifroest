@@ -19,4 +19,4 @@ For direct foreground startup, see [`serve`](../serve.md).
 
 ## Examples
 
-Follow [host installation](../../../setup/on-host.md) for platform configuration and privileges, then use the numbered [installation examples](install.md#examples).
+Follow [host installation](../../../setup/index.md) for platform configuration and privileges, then use the numbered [installation examples](install.md#examples).

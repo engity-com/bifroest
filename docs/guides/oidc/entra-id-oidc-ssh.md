@@ -13,7 +13,7 @@ exits. For the other protocol, see [Entra ID with SAML](../saml/entra-id-saml-ss
 
 ## What you need
 
-* A [Bifröst executable](../../setup/distribution.md#archive-matrix).
+* A [Bifröst executable](../../setup/index.md#downloads).
 * A Microsoft Entra workforce tenant, with
   [Cloud Application Administrator](https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/permissions-reference#cloud-application-administrator)
   access and two test accounts.

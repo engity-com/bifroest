@@ -6,7 +6,7 @@ description: Configure Bifröst as an SSH gateway to an existing OpenSSH server 
 
 Connect with a regular SSH client to Bifröst and open a shell on a private OpenSSH server. Bifröst authenticates the incoming connection, then makes a **separate** SSH connection to the target. It is not a transparent proxy.
 
-This Linux example requires a running [Bifröst host service](../setup/on-host.md), an existing `target-user` account on `target.example.org`, and two distinct SSH keys: the client's key for Bifröst and Bifröst's key for the target.
+This Linux example requires a running [Bifröst host service](../setup/linux.md#installation), an existing `target-user` account on `target.example.org`, and two distinct SSH keys: the client's key for Bifröst and Bifröst's key for the target.
 
 ## Prepare the two connections
 

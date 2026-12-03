@@ -136,8 +136,8 @@ class ConceptDocumentationTest(TestCase):
     def test_setup_terms_link_to_operational_documentation(self):
         links = re.findall(r'\[([^]]+)\]\(([^)]+)\)', PAGE.read_text())
         expected = (
-            ('Binary', 'setup/on-host.md'),
-            ('container', 'setup/in-docker.md'),
+            ('Binary', 'setup/index.md'),
+            ('container', 'setup/docker.md'),
             ('configuration', 'reference/configuration.md'),
             ('required keys', 'security.md#service-and-storage-permissions'),
             ('persistent storage', 'setup/operations.md#restart-and-recovery-checklist'),

@@ -15,7 +15,7 @@ Use an IdP with [OIDC](reference/authorization/oidc/index.md) or [SAML 2.0](refe
 
 **Config-first, testable, simple to deploy** — [version rules, test changes and deploy with your existing tools](concept.md).
 
-Start with a [host service](setup/on-host.md), [Docker](setup/in-docker.md) or [Kubernetes with Helm](setup/in-kubernetes.md).
+Start with [installation](setup/index.md), or go directly to [Docker](setup/docker.md) or [Kubernetes with Helm](setup/kubernetes.md).
 
 ## Choose your task
 

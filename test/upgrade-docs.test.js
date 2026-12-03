@@ -79,10 +79,10 @@ async function render(
 test('upgrade page pins only the published compatibility baseline and uses a target release macro', () => {
     assert.match(
         page,
-        /^# .*\{: #upgrade-notes \.upgrade-notes-headline data-release="<<release_name\(\)>>" data-baseline="v0\.7\.8" \}/m,
+        /^# .*\{: #upgrade-notes \.upgrade-notes-headline data-release="<<release_name\(\)>>" data-baseline="v0\.7\.7" \}/m,
     );
-    assert.ok([...page.matchAll(/v\d+\.\d+\.\d+/g)].every(([version]) => version === 'v0.7.8'));
-    assert.match(page, /Sessions created by v0\.7\.8 are not imported or reused/);
+    assert.ok([...page.matchAll(/v\d+\.\d+\.\d+/g)].every(([version]) => version === 'v0.7.7'));
+    assert.match(page, /Sessions created by v0\.7\.7 are not imported or reused/);
 });
 
 test('an explicit baseline is not widened or replaced by predecessor metadata', async () => {
@@ -95,9 +95,9 @@ test('an explicit baseline is not widened or replaced by predecessor metadata', 
         '/v1.0.0-beta1/setup/upgrade/',
         'material',
         true,
-        'v0.7.8',
+        'v0.7.7',
     );
-    assert.equal(headline.textContent, 'Upgrade from v0.7.8 to v1.0.0-beta1');
+    assert.equal(headline.textContent, 'Upgrade from v0.7.7 to v1.0.0-beta1');
     assert.deepEqual(requests, []);
     assert.equal(hint.hidden, true);
 });

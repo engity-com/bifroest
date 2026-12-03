@@ -11,14 +11,29 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class DocsHelmTest(TestCase):
     def test_installation_is_linked_from_navigation_and_existing_topics(self):
-        self.assertIn('In Kubernetes with Helm: setup/in-kubernetes.md', (ROOT / 'mkdocs.yml').read_text())
-        for page in ['setup/index.md', 'setup/distribution.md', 'setup/operations.md', 'reference/configuration.md', 'reference/environment/kubernetes.md']:
+        self.assertIn('Kubernetes/Helm: setup/kubernetes.md', (ROOT / 'mkdocs.yml').read_text())
+        for page in ['setup/index.md', 'setup/operations.md', 'reference/configuration.md', 'reference/environment/kubernetes.md']:
             with self.subTest(page=page):
-                self.assertIn('in-kubernetes.md', (ROOT / 'docs' / page).read_text())
-        guide = (ROOT / 'docs/setup/in-kubernetes.md').read_text()
-        self.assertIn('<<compatibility_matrix(os="linux", packaging="image")>>', guide)
+                self.assertIn('kubernetes.md', (ROOT / 'docs' / page).read_text())
+        guide = (ROOT / 'docs/setup/kubernetes.md').read_text()
+        self.assertIn('<<compatibility_matrix(packaging="image")>>', guide)
         self.assertNotIn('--version latest', guide)
         self.assertIn('StrictHostKeyChecking=yes', guide)
+
+    def test_worker_os_documentation_covers_both_chart_platforms(self):
+        guide = (ROOT / 'docs/setup/kubernetes.md').read_text()
+        template = (ROOT / 'charts/bifroest/templates/statefulset.yaml').read_text()
+        self.assertIn('Linux and Windows worker nodes', guide)
+        self.assertIn('image availability', guide)
+        self.assertIn('`os: linux`', guide)
+        self.assertIn('`os: windows`', guide)
+        self.assertIn('10.0.20348', guide)
+        self.assertIn('ContainerUser', guide)
+        self.assertIn('windows-values.yaml', guide)
+        self.assertIn('name: {{ .Values.os }}', template)
+        self.assertNotIn('The current Helm chart targets Linux', guide)
+        self.assertIn('1. <span id="1-prepare-the-gateway-credentials"></span>', guide)
+        self.assertIn('7. **Check the deployment', guide)
 
     def test_prometheus_discovers_each_named_monitoring_port_once(self):
         guide = (ROOT / 'docs/guides/monitoring.md').read_text()

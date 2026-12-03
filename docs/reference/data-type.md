@@ -4,7 +4,7 @@ toc_depth: 2
 ---
 
 ## Arch (Architecture) {: #arch }
-Represents an architecture. Here are all values supported where also a distribution of Bifröst is available for. See [distributions](../setup/distribution.md#compatibility) for available values.
+Represents an architecture. Here are all values supported where also a distribution of Bifröst is available for. See [distributions](../setup/index.md#downloads) for available values.
 
 # Data types
 
@@ -157,7 +157,7 @@ Can be one of:
 Socket address in format <code>\[&lt;[Host](#host)&gt;]:&lt;port&gt;</code>.
 
 ## Os (Operating System) {: #os }
-Represents an operating system. Here are all values supported where also a distribution of Bifröst is available for. See [distributions](../setup/distribution.md#compatibility) for available values.
+Represents an operating system. Here are all values supported where also a distribution of Bifröst is available for. See [distributions](../setup/index.md#downloads) for available values.
 
 ## Password
 Represents an encoded or plain password that can be evaluated if it does match a requested one.

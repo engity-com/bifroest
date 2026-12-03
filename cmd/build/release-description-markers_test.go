@@ -12,7 +12,9 @@ func TestReleaseDescriptionMarkersPreserveOutsideTextAndAreIdempotent(t *testing
 		name, input, expected string
 	}{
 		{"empty", "", releaseArtifactsBegin + "\n\nNEW\n\n" + releaseArtifactsEnd + "\n"},
-		{"append", "Manual notes", "Manual notes\n\n" + releaseArtifactsBegin + "\n\nNEW\n\n" + releaseArtifactsEnd + "\n"},
+		{"prepend", "Manual notes", releaseArtifactsBegin + "\n\nNEW\n\n" + releaseArtifactsEnd + "\n\nManual notes"},
+		{"prepend preserving trailing newlines", "Manual notes\n\n", releaseArtifactsBegin + "\n\nNEW\n\n" + releaseArtifactsEnd + "\n\nManual notes\n\n"},
+		{"prepend CRLF", "Manual\r\nnotes\r\n", releaseArtifactsBegin + "\r\n\r\nNEW\r\n\r\n" + releaseArtifactsEnd + "\r\n\r\nManual\r\nnotes\r\n"},
 		{"placeholder", "Before\n<!-- release artifacts -->\nAfter", "Before\n" + releaseArtifactsBegin + "\n\nNEW\n\n" + releaseArtifactsEnd + "\nAfter"},
 		{"pair", "Before\n<!-- begin: release artifacts -->old<!-- end: release artifacts -->\nAfter", "Before\n<!-- begin: release artifacts -->\n\nNEW\n\n<!-- end: release artifacts -->\nAfter"},
 		{"unicode", "K ſ İ before\n" + releaseArtifactsPlaceholder + "\nafter", "K ſ İ before\n" + releaseArtifactsBegin + "\n\nNEW\n\n" + releaseArtifactsEnd + "\nafter"},

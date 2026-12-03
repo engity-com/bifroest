@@ -38,15 +38,15 @@ class GitHubActionsDocumentationTest(TestCase):
 
     def test_setup_overview_groups_all_installation_choices(self):
         overview = (DOCS / 'setup/index.md').read_text()
-        installation = re.search(r'^## Installation\n(.*?)(?=^## |\Z)', overview, re.MULTILINE | re.DOTALL).group(1)
-        self.assertIn('| Installation | Use it when | Prerequisites |', installation)
+        installation = re.search(r'^## Choose your installation[^\n]*\n(.*?)(?=^## |\Z)', overview, re.MULTILINE | re.DOTALL).group(1)
+        self.assertIn('| Platform | Use it when |', installation)
         choices = re.findall(r'^\| \[[^\]]+\]\(([^)]+)\) \|', installation, re.MULTILINE)
-        self.assertEqual(choices, ['on-host.md', 'in-docker.md', 'in-kubernetes.md', 'github-actions.md'])
+        self.assertCountEqual(choices, ['windows.md', 'linux.md', 'macos.md', 'docker.md', 'kubernetes.md', 'github-actions.md'])
         for choice in choices:
-            self.assertEqual(overview.count(f']({choice})'), 1)
+            self.assertEqual(installation.count(f']({choice})'), 1)
 
     def test_entry_points_link_to_the_action_page(self):
-        for name in ('index.md', 'setup/index.md', 'setup/distribution.md', 'guides/index.md', 'guides/testing.md'):
+        for name in ('index.md', 'setup/index.md', 'guides/index.md', 'guides/testing.md'):
             page = DOCS / name
             targets = re.findall(r'\]\(([^)]+)\)', page.read_text())
             with self.subTest(page=name):
@@ -89,3 +89,8 @@ class GitHubActionsDocumentationTest(TestCase):
 
     def test_action_details_link_to_upstream_documentation(self):
         self.assertIn('https://github.com/engity-com/bifroest-action#readme', PAGE.read_text())
+
+    def test_next_steps_link_to_testing_cli_and_installation(self):
+        section = PAGE.read_text().split('## Next steps\n', 1)[1]
+        for target in ['../guides/testing.md', '../reference/cli/index.md', 'index.md']:
+            self.assertIn(f']({target})', section)

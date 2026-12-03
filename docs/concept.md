@@ -29,7 +29,7 @@ Neither Git nor CI/CD is a runtime dependency: Bifröst reads the deployed files
 
 ## Small setup
 
-[Binary](setup/on-host.md) or [container](setup/in-docker.md), [configuration](reference/configuration.md), [required keys](security.md#service-and-storage-permissions) and [persistent storage](setup/operations.md#restart-and-recovery-checklist) — **no separate management database**. The [Helm chart](setup/in-kubernetes.md) uses one PVC per Bifröst Pod. Other dependencies follow your chosen [authorization](reference/authorization/index.md) and [environment](reference/environment/index.md).
+[Binary](setup/index.md) or [container](setup/docker.md), [configuration](reference/configuration.md), [required keys](security.md#service-and-storage-permissions) and [persistent storage](setup/operations.md#restart-and-recovery-checklist) — **no separate management database**. The [Helm chart](setup/kubernetes.md) uses one PVC per Bifröst Pod. Other dependencies follow your chosen [authorization](reference/authorization/index.md) and [environment](reference/environment/index.md).
 
 ## More topics
 

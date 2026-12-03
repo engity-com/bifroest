@@ -41,6 +41,41 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | 
   {{- end -}}
 {{- end -}}
 
+{{- define "bifroest.paths" -}}
+  {{- if eq .Values.os "windows" -}}
+    {{- dict "configuration" `C:\bifroest\config` "data" `C:\ProgramData\Engity\Bifroest` "tmp" `C:\bifroest\tmp` "separator" `\` | toYaml -}}
+  {{- else -}}
+    {{- dict "configuration" "/etc/engity/bifroest" "data" "/var/lib/engity/bifroest" "tmp" "/tmp" "separator" "/" | toYaml -}}
+  {{- end -}}
+{{- end -}}
+
+{{- define "bifroest.nodeSelector" -}}
+  {{- $selector := dict "kubernetes.io/os" .Values.os -}}
+  {{- if eq .Values.os "windows" -}}
+    {{- $_ := set $selector "kubernetes.io/arch" "amd64" -}}
+    {{- $_ := set $selector "node.kubernetes.io/windows-build" "10.0.20348" -}}
+  {{- end -}}
+  {{- mergeOverwrite $selector (deepCopy .Values.nodeSelector) | toYaml -}}
+{{- end -}}
+
+{{- define "bifroest.podSecurityContext" -}}
+  {{- $defaults := dict -}}
+  {{- if eq .Values.os "windows" -}}
+    {{- $defaults = dict "runAsNonRoot" true "windowsOptions" (dict "runAsUserName" "ContainerUser" "hostProcess" false) -}}
+  {{- else -}}
+    {{- $defaults = dict "runAsNonRoot" true "runAsUser" 10001 "runAsGroup" 10001 "fsGroup" 10001 "fsGroupChangePolicy" "OnRootMismatch" "seccompProfile" (dict "type" "RuntimeDefault") -}}
+  {{- end -}}
+  {{- mergeOverwrite $defaults (deepCopy .Values.podSecurityContext) | toYaml -}}
+{{- end -}}
+
+{{- define "bifroest.securityContext" -}}
+  {{- $defaults := dict -}}
+  {{- if ne .Values.os "windows" -}}
+    {{- $defaults = dict "allowPrivilegeEscalation" false "readOnlyRootFilesystem" true "capabilities" (dict "drop" (list "ALL")) -}}
+  {{- end -}}
+  {{- mergeOverwrite $defaults (deepCopy .Values.securityContext) | toYaml -}}
+{{- end -}}
+
 {{- define "bifroest.configurationSource" -}}
   {{- if and (kindIs "string" .Values.configuration) (regexMatch "^(secret|configMap):" .Values.configuration) -}}
     {{- regexFind "^(secret|configMap)" .Values.configuration -}}
@@ -60,7 +95,11 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | 
 
 {{- define "bifroest.configuration" -}}
   {{- if kindIs "map" .Values.configuration -}}
-    {{- toYaml .Values.configuration -}}
+    {{- $paths := include "bifroest.paths" . | fromYaml -}}
+    {{- $hostKey := printf "%s%sssh%shost" $paths.data $paths.separator $paths.separator -}}
+    {{- $sessions := printf "%s%ssessions" $paths.data $paths.separator -}}
+    {{- $defaults := dict "ssh" (dict "keys" (dict "hostKeys" (list $hostKey))) "session" (dict "storage" $sessions) -}}
+    {{- mergeOverwrite $defaults (deepCopy .Values.configuration) | toYaml -}}
   {{- else -}}
     {{- .Values.configuration -}}
   {{- end -}}
@@ -101,6 +140,25 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | 
 {{- end -}}
 
 {{- define "bifroest.validate" -}}
+  {{- if not (has .Values.os (list "linux" "windows")) -}}{{- fail "os must be linux or windows" -}}{{- end -}}
+  {{- if and (hasKey .Values.nodeSelector "kubernetes.io/os") (ne (index .Values.nodeSelector "kubernetes.io/os") .Values.os) -}}
+    {{- fail "nodeSelector kubernetes.io/os must match os" -}}
+  {{- end -}}
+  {{- range $name, $context := dict "podSecurityContext" .Values.podSecurityContext "securityContext" .Values.securityContext -}}
+    {{- if eq $.Values.os "windows" -}}
+      {{- range $field, $_ := $context -}}
+        {{- if not (has $field (list "runAsNonRoot" "windowsOptions")) -}}
+          {{- fail (printf "%s.%s is not compatible with Windows Pods" $name $field) -}}
+        {{- end -}}
+      {{- end -}}
+      {{- if (default dict $context.windowsOptions).hostProcess -}}{{- fail "Windows HostProcess Pods are not supported by this chart" -}}{{- end -}}
+    {{- else if hasKey $context "windowsOptions" -}}
+      {{- fail (printf "%s.windowsOptions requires os: windows" $name) -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if and (eq .Values.os "windows") (eq .Values.image.repository "ghcr.io/engity-com/bifroest") (regexMatch "^extended($|-)" .Values.image.tag) -}}
+    {{- fail "the Extended image is Linux-only; select a Generic image for Windows" -}}
+  {{- end -}}
   {{- if or (and .Values.service.ssh.enabled (eq (int .Values.service.ssh.targetPort) (int .Values.monitoring.port))) (and .Values.service.http.enabled (eq (int .Values.service.http.targetPort) (int .Values.monitoring.port))) -}}
     {{- fail "Services must not expose the private monitoring port" -}}
   {{- end -}}
@@ -201,8 +259,5 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | 
 
   {{- if and .Values.podDisruptionBudget.enabled (le (int .Values.replicaCount) (int .Values.podDisruptionBudget.minAvailable)) -}}
     {{- fail "podDisruptionBudget.minAvailable must be below replicaCount" -}}
-  {{- end -}}
-  {{- if and (hasKey .Values.nodeSelector "kubernetes.io/os") (ne (index .Values.nodeSelector "kubernetes.io/os") "linux") -}}
-    {{- fail "this chart requires Linux Pods" -}}
   {{- end -}}
 {{- end -}}

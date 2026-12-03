@@ -19,7 +19,7 @@ Bifröst combines **who may connect** with **where their session runs** in confi
 
 ### Session environments
 
-* **Host access with existing accounts:** Run sessions as local users on Linux, Windows or macOS. Start with the [host installation](setup/on-host.md) and review the OpenSSH `sshd` settings you currently use.
+* **Host access with existing accounts:** Run sessions as local users on Linux, Windows or macOS. Start with the [installation overview](setup/index.md) and review the OpenSSH `sshd` settings you currently use.
 * **A gateway to private SSH servers:** Authenticate at Bifröst, then use [separate target credentials and verified host keys](guides/ssh-gateway.md) to reach an existing OpenSSH server. Bifröst-to-Bifröst [delegation](reference/authorization/bifroest.md) is another option.
 * **A workspace per session:** Start a [Docker container](reference/environment/docker.md) or [Kubernetes Pod](reference/environment/kubernetes.md) with the tools its user needs. Authenticated SSH and browser connections can reuse a compatible session and its workload, but start separate executions. Isolation depends on the privileges and mounts you grant.
 

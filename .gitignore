@@ -1,5 +1,6 @@
 var
 .cache
+.hexana
 web/node_modules/
 web/.vitest/
 pkg/webui/assets/*

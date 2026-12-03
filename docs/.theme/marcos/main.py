@@ -5,9 +5,10 @@ import os.path as path
 import re
 from collections import OrderedDict
 from enum import Enum
-from pathlib import PurePath
+from pathlib import Path, PurePath
 from typing import Sequence, List
 from urllib.parse import parse_qs, quote, urlparse
+from xml.etree import ElementTree
 
 from mkdocs.structure.files import File
 from mkdocs_macros.context import Files
@@ -17,6 +18,9 @@ repo = "engity-com/bifroest"
 repo_http_url = "https://github.com/" + repo
 repo_raw_url = "https://raw.githubusercontent.com/" + repo
 repo_container_uri = "ghcr.io/" + repo
+download_icons = Path(__file__).resolve().parents[2] / 'assets' / 'downloads'
+svg_namespace = 'http://www.w3.org/2000/svg'
+ElementTree.register_namespace('', svg_namespace)
 raw_version = pos.getenv('VERSION')
 release = (("v" if raw_version.__len__() > 0 and raw_version[
     0].isdigit() else "") + raw_version) if raw_version is not None and raw_version.__len__() > 0 else "latest"
@@ -254,13 +258,18 @@ def load_release_manifest() -> dict:
 
     referenced = set()
     for variant in variants:
-        for key in ('archive', 'notice'):
+        for key in ('archive', 'installer', 'notice'):
             if variant.get(key):
                 referenced.add(variant[key])
         for subject in variant.get('sboms', {}).values():
             for name in subject.values():
                 if name:
                     referenced.add(name)
+    if manifest.get('chart'):
+        chart = manifest['chart']
+        referenced.add(chart['asset'])
+        if chart.get('version') != manifest.get('version', '').removeprefix('v'):
+            raise Exception("release chart version does not match the application")
     missing_inventory = referenced - asset_names
     if missing_inventory:
         raise Exception(f"release manifest references unknown assets: {sorted(missing_inventory)}")
@@ -289,6 +298,15 @@ def load_release_manifest() -> dict:
         archive_sboms = variant.get('sboms', {}).get('archive', {})
         if not archive_sboms.get('spdx') or not archive_sboms.get('cycloneDx'):
             raise Exception(f"release variant {key} has incomplete archive SBOMs")
+        installer = variant.get('installer')
+        installer_sboms = variant.get('sboms', {}).get('installer')
+        if installer:
+            if key[0] != 'windows' or key[1] not in ('amd64', 'arm64') or key[2] != 'generic':
+                raise Exception(f"release variant {key} has an invalid installer platform")
+            if not installer_sboms or not installer_sboms.get('spdx') or not installer_sboms.get('cycloneDx'):
+                raise Exception(f"release variant {key} has incomplete installer SBOMs")
+        elif installer_sboms is not None:
+            raise Exception(f"release variant {key} has installer SBOMs without an installer")
         if variant.get('image') is not None:
             actual_images.add(key)
             image_sboms = variant.get('sboms', {}).get('image', {})
@@ -336,6 +354,13 @@ def fallback_release_manifest() -> dict:
                         }
                     },
                 }
+                if o == Os.windows and arch in (Arch.amd64, Arch.arm64) and kind == EditionKind.generic:
+                    installer = prefix + '.msi'
+                    variant['installer'] = installer
+                    variant['sboms']['installer'] = {
+                        'spdx': installer + '.spdx.json',
+                        'cycloneDx': installer + '.cdx.json',
+                    }
                 if edition.image_supported:
                     image_name = f"bifroest-image-{o.value}-{arch.value}-{kind.value}"
                     tag = kind.value if version is None or version.__len__() == 0 else f"{kind.value}-{version}"
@@ -650,7 +675,7 @@ def define_env(env: MacrosPlugin):
     ) -> str:
         if tag is not None and tag.find("*") >= 0:
             if raw_version is not None:
-                tag = tag.replace("*", f"{"-" if tag.find("*") > 0 else ""}{raw_version}")
+                tag = tag.replace("*", f"{"-" if tag.find("*") > 0 else ""}{raw_version.removeprefix('v')}")
             else:
                 tag = tag.replace("*", "")
 
@@ -691,72 +716,161 @@ def define_env(env: MacrosPlugin):
             return f"{repo_http_url}/releases/latest/download/{quote(asset)}"
         return f"{repo_http_url}/releases/download/{quote(target, safe='')}/{quote(asset)}"
 
-    def distribution_icon(edition: EditionKind, label: str, url: str | None = None, reference: str | None = None) -> str:
-        if not url:
-            label = html.escape(f'{label} is not available', quote=True)
-            return (f'<span role="img" title="{label}" aria-label="{label}" '
-                    f'data-edition="{edition.value}" data-supported="none">:octicons-circle-24:</span>')
-        action = 'Copy' if reference is not None else 'Download'
-        label = html.escape(f'{action} {label}', quote=True)
-        url = html.escape(url, quote=True)
-        attributes = ''
-        icon = ':octicons-download-24:'
-        if reference is not None:
+    @env.macro
+    def helm_chart_download() -> str:
+        chart = load_release_manifest().get('chart')
+        if chart is None:
+            return f'Find packaged charts on [the release page]({release_url()}).'
+        label = f'Download the Bifröst Helm chart for {chart["version"]}'
+        return f'[{label}]({release_asset_url(chart["asset"])})'
+
+    def inline_download_icon(filename: str, width: int = 16) -> str:
+        root = ElementTree.fromstring((download_icons / filename).read_text(encoding='utf-8'))
+        # Inline icons inherit the actual page/link colour, not the OS theme.
+        # Their labelled wrapper owns the tooltip and accessible name. An SVG
+        # title would also trigger a second, native tooltip beside Material's.
+        for tag in ('style', 'title', 'desc'):
+            for child in root.findall(f'{{{svg_namespace}}}{tag}'):
+                root.remove(child)
+        for attribute in ('aria-label', 'aria-labelledby', 'aria-describedby'):
+            root.attrib.pop(attribute, None)
+        root.set('width', str(width))
+        root.set('height', '16')
+        root.set('class', 'distribution-icon')
+        root.set('data-icon', filename)
+        root.set('focusable', 'false')
+        root.set('role', 'presentation')
+        root.set('aria-hidden', 'true')
+        return ElementTree.tostring(root, encoding='unicode')
+
+    def icon_link(filename: str, label: str, url: str) -> str:
+        escaped = html.escape(label, quote=True)
+        return (f'<a href="{html.escape(url, quote=True)}" title="{escaped}" aria-label="{escaped}">'
+                f'{inline_download_icon(filename)}</a>')
+
+    def described_marker(filename: str, label: str) -> str:
+        escaped = html.escape(label, quote=True)
+        return (f'<span class="distribution-unavailable" role="img" title="{escaped}" '
+                f'aria-label="{escaped}" data-supported="none">{inline_download_icon(filename)}</span>')
+
+    def unavailable_icon(target_os: Os, arch: str, edition: str) -> str:
+        label = f'Bifröst is not available as {edition.title()} edition on {target_os.display_name} {arch}'
+        return described_marker('unavailable.svg', label)
+
+    def package_entries(variant: dict) -> list:
+        entries = []
+        for subject in ('installer', 'archive'):
+            name = variant.get(subject)
+            if not name:
+                continue
+            suffix = 'tgz' if name.endswith('.tar.gz') else name.rsplit('.', 1)[-1]
+            if suffix not in ('msi', 'zip', 'tgz', 'deb', 'rpm'):
+                raise ValueError(f'unsupported release package format {name}')
+            format = suffix.upper()
+            kind = 'installer' if format == 'MSI' else 'package'
+            description = f'Bifröst {variant["edition"].title()} {format} {kind} for {Os(variant["os"]).display_name} {variant["architecture"]}'
+            entries.append((subject, name, suffix + '.svg', format + ' ' + kind, description))
+        return entries
+
+    def edition_downloads(target_os: Os, arch: str, edition: str, variant: dict, slots: int) -> str:
+        icons = [
+            icon_link(filename, 'Download ' + description, release_asset_url(name))
+            for _, name, filename, _, description in package_entries(variant)
+        ]
+        if not icons:
+            icons = [unavailable_icon(target_os, arch, edition)]
+        padding = inline_download_icon('empty.svg', width=(slots - len(icons)) * 8) if len(icons) < slots else ''
+        return (f'<span class="distribution-edition" data-edition="{edition}">'
+                f'{padding}{"".join(icons)}{padding}</span>')
+
+    @env.macro
+    def download_matrix(os: Os | str | None = None) -> str:
+        manifest = load_release_manifest()
+        oses = [Os(os)] if os is not None else list(Os)
+        variants = {(v['os'], v['architecture'], v['edition']): v for v in manifest['variants']}
+        slots = {o: max([1] + [len(package_entries(v)) for v in manifest['variants'] if v['os'] == o.value]) for o in oses}
+        result = ('<table data-kind="download_matrix" data-downloads="true">'
+                  '<thead><tr><th scope="col" align="left">Architecture</th>')
+        result += ''.join(f'<th scope="col" align="center">{o.display_name}</th>' for o in oses)
+        result += '</tr></thead><tbody>'
+        for arch in Arch:
+            if not any((o.value, arch.value, e.value) in variants for o in oses for e in EditionKind):
+                continue
+            result += f'<tr><td><code>{arch.value}</code></td>'
+            for target_os in oses:
+                halves = [
+                    edition_downloads(target_os, arch.value, e.value,
+                                      variants.get((target_os.value, arch.value, e.value), {}), slots[target_os])
+                    for e in EditionKind
+                ]
+                result += ('<td align="center"><span class="distribution-editions">'
+                           + inline_download_icon('separator.svg').join(halves) + '</span></td>')
+            result += '</tr>'
+        return result + '</tbody></table>'
+
+    def sbom_links(variant: dict, subject: str, description: str) -> str:
+        sboms = variant.get('sboms', {}).get(subject, {})
+        result = ''
+        for key, filename, format in [('spdx', 'spdx.svg', 'SPDX'), ('cycloneDx', 'cyclonedx.svg', 'CycloneDX')]:
+            name = sboms.get(key)
+            content = (icon_link(filename, f'Download {format} SBOM for {description}', release_asset_url(name))
+                       if name else described_marker('unavailable.svg', f'No {format} SBOM is available for {description}'))
+            result += content
+        return f'<td><span class="distribution-sboms">{result}</span></td>'
+
+    @env.macro
+    def package_downloads(os: Os | str | None = None) -> str:
+        manifest = load_release_manifest()
+        result = ('<table data-kind="package_downloads"><thead><tr>'
+                  + ('<th>Platform</th>' if os is None else '')
+                  + '<th>Architecture</th><th>Edition</th>'
+                  '<th>Download</th><th>SBOM</th></tr></thead><tbody>')
+        variants = {(v['os'], v['architecture'], v['edition']): v for v in manifest['variants']}
+        for target_os in ([Os(os)] if os is not None else Os):
+            for arch in Arch:
+                for edition in EditionKind:
+                    variant = variants.get((target_os.value, arch.value, edition.value), {})
+                    entries = package_entries(variant)
+                    for index, (subject, name, filename, _, description) in enumerate(entries):
+                        result += '<tr>'
+                        if index == 0:
+                            span = f' rowspan="{len(entries)}"' if len(entries) > 1 else ''
+                            if os is None:
+                                result += f'<td{span}>{target_os.display_name}</td>'
+                            result += f'<td{span}><code>{arch.value}</code></td><td{span}>{edition.value.title()}</td>'
+                        result += (f'<td>{icon_link(filename, "Download " + description, release_asset_url(name))}</td>'
+                                   + sbom_links(variant, subject, description) + '</tr>')
+        return result + '</tbody></table>'
+
+    @env.macro
+    def image_downloads() -> str:
+        manifest = load_release_manifest()
+        result = ('<table data-kind="image_downloads"><thead><tr>'
+                  '<th>Platform</th><th>Architecture</th><th>Edition</th>'
+                   '<th>Image reference</th><th>SBOM</th></tr></thead><tbody>')
+        for variant in manifest['variants']:
+            image = variant.get('image')
+            if image is None:
+                continue
+            reference, tag = resolve_container_image_reference(image, manifest.get('registry', repo_container_uri))
+            description = f'Bifröst {variant["edition"].title()} container image for {Os(variant["os"]).display_name} {variant["architecture"]}'
+            label = html.escape('Copy the image reference for ' + description, quote=True)
             attributes = (
                 f' data-reference="{html.escape(reference, quote=True)}" '
                 'onclick="if (!navigator.clipboard || !window.isSecureContext) return true; '
                 'event.preventDefault(); try { navigator.clipboard.writeText(this.dataset.reference)'
                 '.catch(function () { window.location.assign(this.href); }.bind(this)); } '
                 'catch (_) { window.location.assign(this.href); } return false;"')
-            icon = ':octicons-copy-24:'
-        return (f'<a href="{url}" title="{label}" aria-label="{label}" '
-                f'data-edition="{edition.value}"{attributes}>{icon}</a>')
+            result += (f'<tr><td>{Os(variant["os"]).display_name}</td><td><code>{html.escape(variant["architecture"])}</code></td>'
+                       f'<td>{html.escape(variant["edition"].title())}</td>'
+                       f'<td><a href="{html.escape(container_packages_url(tag), quote=True)}" title="{label}" '
+                       f'aria-label="{label}"{attributes}><code>{html.escape(reference)}</code></a></td>'
+                       + sbom_links(variant, 'image', description) + '</tr>')
+        return result + '</tbody></table>'
 
     @env.macro
     def compliance_matrix(packaging: str | Packaging = Packaging.archive) -> str:
-        packaging = Packaging(packaging)
-        manifest = load_release_manifest()
-        variants = {(v['os'], v['architecture'], v['edition']): v for v in manifest['variants']}
-        columns = [('archive', 'Download')] if packaging == Packaging.archive else [('reference', 'Reference')]
-        columns += [('spdx', 'SPDX'), ('cycloneDx', 'CycloneDX')]
-
-        result = (f'<table markdown="1" data-kind="compliance_matrix" data-packaging="{packaging.value}">'
-                  '<thead markdown="1"><tr markdown="1"><th rowspan="2" scope="col">Architecture</th>')
-        for target_os in Os:
-            result += f'<th colspan="3" scope="colgroup" markdown="span">{dist(target_os)}</th>'
-        result += '</tr><tr>'
-        for _ in Os:
-            for _, label in columns:
-                result += f'<th class="vertical" scope="col">{label}</th>'
-        result += '</tr></thead><tbody markdown="1">'
-
-        for arch in Arch:
-            if not any((o.value, arch.value, e.value) in variants for o in Os for e in EditionKind):
-                continue
-            result += f'<tr markdown="1"><td markdown="span">`{arch.value}`</td>'
-            for target_os in Os:
-                for column, label in columns:
-                    editions = []
-                    for edition in EditionKind:
-                        variant = variants.get((target_os.value, arch.value, edition.value), {})
-                        target = f'{target_os.display_name} / {arch.value} / {edition.value.title()}'
-                        description = f'{target} {packaging.value} {label}'
-                        url = None
-                        reference = None
-                        if column == 'reference':
-                            image = variant.get('image')
-                            if image is not None:
-                                reference, tag = resolve_container_image_reference(image, manifest.get('registry', repo_container_uri))
-                                url = container_packages_url(tag)
-                                description += f': {reference}'
-                        else:
-                            name = variant.get('archive') if column == 'archive' else variant.get('sboms', {}).get(packaging.value, {}).get(column)
-                            if name:
-                                url = release_asset_url(name)
-                        editions.append(distribution_icon(edition, description, url, reference))
-                    result += f'<td markdown="span">{' / '.join(editions)}</td>'
-            result += '</tr>'
-        return result + '</tbody></table>'
+        return package_downloads() if Packaging(packaging) == Packaging.archive else image_downloads()
 
     @env.macro
     def rel_file_path(in_path: str, start: str) -> str:
@@ -770,12 +884,12 @@ def define_env(env: MacrosPlugin):
     ) -> str:
         title = None
         if label is not None:
-            title = f"<code>{label}</code>"
+            title = f"Bifröst {label.title()}" if label in ('generic', 'extended') else label
         if os is not None:
             if type(os) is str:
                 os = Os[os]
 
-            title = f"{os.display_name}{f"/{title}" if title is not None else ""}"
+            title = f"{title} on {os.display_name}" if title is not None else f"Bifröst on {os.display_name}"
 
         if supported is None:
             return f":octicons-circle-24:{{. data-supported=none title='{f"{title} is not supported" if title is not None else "Not supported"}'}}"
@@ -791,16 +905,20 @@ def define_env(env: MacrosPlugin):
             os: Os | str | None = None
     ) -> str:
         if os is None:
-            return f"{compatibility(generic, "generic")}/{compatibility(extended, "extended")}"
+            return compatibility(generic, "generic") + inline_download_icon('separator.svg') + compatibility(extended, "extended")
         else:
             if type(os) is str:
                 os = Os[os]
 
             files: Files = env.variables.files
-            file: File = files.get_file_from_path("setup/distribution.md")
+            slug = 'macos' if os == Os.darwin else os.value
+            file: File = files.get_file_from_path(f"setup/{slug}.md")
             dst = PurePath(path.relpath(file.src_path, path.dirname(env.page.file.src_path)))
-            return (f"[{compatibility(generic, "generic", os)}]({dst.as_posix()}#{os.name}-generic)/"
-                    f"[{compatibility(extended, "extended", os)}]({dst.as_posix()}#{os.name}-extended)")
+            def edition_support(value: bool | None, edition: str) -> str:
+                icon = compatibility(value, edition, os)
+                return icon if value is None else f"[{icon}]({dst.as_posix()}#{edition})"
+            return (edition_support(generic, 'generic') + inline_download_icon('separator.svg')
+                    + edition_support(extended, 'extended'))
 
     minimum_version_sequence = 0
 
@@ -929,27 +1047,7 @@ def define_env(env: MacrosPlugin):
         if downloads:
             if packaging != Packaging.archive:
                 raise ValueError("download links require archive packaging")
-            manifest = load_release_manifest()
-            oses = [Os(os)] if os is not None else list(Os)
-            archives = {(v['os'], v['architecture'], v['edition']): v['archive'] for v in manifest['variants']}
-            result = ('<table markdown="1" data-kind="compatibility_matrix" data-downloads="true">'
-                      '<thead markdown="1"><tr markdown="1"><th>Architecture</th>')
-            for target_os in oses:
-                result += f'<th markdown="span">[{target_os.display_name}](#{target_os.value})</th>'
-            result += '</tr></thead><tbody markdown="1">'
-            for arch in Arch:
-                if not any((o.value, arch.value, e.value) in archives for o in oses for e in EditionKind):
-                    continue
-                result += f'<tr markdown="1"><td markdown="span">`{arch.value}`</td>'
-                for target_os in oses:
-                    editions = []
-                    for edition in EditionKind:
-                        archive = archives.get((target_os.value, arch.value, edition.value))
-                        variant = f'{target_os.display_name} / {arch.value} / {edition.value.title()}'
-                        editions.append(distribution_icon(edition, variant, release_asset_url(archive) if archive else None))
-                    result += f'<td markdown="span">{' / '.join(editions)}</td>'
-                result += '</tr>'
-            return result + '</tbody></table>'
+            return download_matrix(os)
 
         result = '<table markdown="1" data-kind="compatibility_matrix"><thead markdown="1">'
         result += f'<tr markdown="1"><th{' rowspan="2"' if packaging is None else ''}>Architecture</th>'
@@ -978,7 +1076,7 @@ def define_env(env: MacrosPlugin):
                 extended = support_matrix.lookup(os, arch, EditionKind.extended)
 
                 if (generic and (generic.binary_supported or generic.image_supported)) or (extended and (extended.binary_supported or extended.image_supported)):
-                    result += f'<tr markdown="1"><td markdown="span">`{arch.name}`</td>'
+                    result += f'<tr markdown="1"><td markdown="span">`{arch.value}`</td>'
 
                     if packaging == Packaging.archive or packaging is None:
                         result += f'<td markdown="span">{compatibility_editions(True if generic and generic.binary_supported else None, True if extended and extended.binary_supported else None, os)}</td>'
@@ -988,7 +1086,7 @@ def define_env(env: MacrosPlugin):
                     result += '</tr>'
 
             else:
-                result += f'<tr markdown="1"><td markdown="span">`{arch.name}`</td>'
+                result += f'<tr markdown="1"><td markdown="span">`{arch.value}`</td>'
 
                 for osv in Os:
                     generic = support_matrix.lookup(osv, arch, EditionKind.generic)
@@ -1013,12 +1111,13 @@ def define_env(env: MacrosPlugin):
             edition = EditionKind[edition]
 
         files: Files = env.variables.files
-        file: File = files.get_file_from_path("setup/distribution.md")
+        slug = 'macos' if os == Os.darwin else os.value
+        file: File = files.get_file_from_path(f"setup/{slug}.md")
         dst = PurePath(path.relpath(file.src_path, path.dirname(env.page.file.src_path)))
         if edition is None:
-            return f"[{os.display_name}]({dst.as_posix()}#{os.name}){{. class=dist-ref}}"
+            return f"[{os.display_name}]({dst.as_posix()}){{. class=dist-ref}}"
         else:
-            return f"[{os.display_name}/{edition.value.title()}]({dst.as_posix()}#{os.name}-{edition.name}){{. class=dist-edition-ref}}"
+            return f"[{os.display_name} {edition.value.title()}]({dst.as_posix()}#{edition.name}){{. class=dist-edition-ref}}"
 
     @env.macro
     def else_ref() -> str:

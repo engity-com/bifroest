@@ -441,8 +441,8 @@ class DocsConfigurationTypesTest(TestCase):
         self.assertIn('tls', configurations[2]['http'])
         self.assertIsNone(configurations[2]['http']['tls'])
         self.assertNotIn('helm upgrade', examples)
-        self.assertIn('setup/in-kubernetes.md#http-ingress', examples)
-        installation = (DOCS / 'setup/in-kubernetes.md').read_text(encoding='utf-8')
+        self.assertIn('setup/kubernetes.md#http-ingress', examples)
+        installation = (DOCS / 'setup/kubernetes.md').read_text(encoding='utf-8')
         ingress = installation.split('## HTTP ingress', 1)[1].split('## Direct ACME', 1)[0]
         self.assertIn('```yaml title="ingress-values.yaml"', ingress)
         self.assertIn('helm upgrade bifroest', ingress)

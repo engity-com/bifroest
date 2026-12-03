@@ -47,7 +47,7 @@ Registers the platform service and, by default, starts it. Errors are logged to 
 
 ### Install on Windows before starting
 
-1. Prepare the Windows [host configuration](../../../setup/on-host.md#windows).
+1. Prepare the Windows [host configuration](../../../setup/windows.md#manual-zip-installation).
 2. In an elevated PowerShell terminal, install without immediate startup:
 
     ```powershell
@@ -62,7 +62,7 @@ Registers the platform service and, by default, starts it. Errors are logged to 
 
 ### Install a macOS LaunchDaemon
 
-1. Prepare the protected configuration described in [macOS host installation](../../../setup/on-host.md#macos).
+1. Prepare the protected configuration described in [macOS host installation](../../../setup/macos.md#installation).
 2. Install and start the daemon:
 
     ```shell
