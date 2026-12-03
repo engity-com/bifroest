@@ -7,12 +7,7 @@ const { join } = require('node:path');
 const script = readFileSync(join(__dirname, '../docs/assets/legacy-redirects.js'), 'utf8');
 const todo = 'TODO! Remove this legacy redirects by 2030-01-01.';
 
-function redirect(
-    path,
-    page = 'distribution',
-    navigation = 'material',
-    markerPresent = true,
-) {
+function redirect(path, page = 'distribution', navigation = 'material', markerPresent = true) {
     const source = readFileSync(join(__dirname, `../docs/setup/${page}.md`), 'utf8');
     const [, kind, target] = source.match(
         /data-legacy-redirect="([^"]+)" data-legacy-target="([^"]+)"/,
