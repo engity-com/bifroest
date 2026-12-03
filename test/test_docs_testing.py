@@ -100,7 +100,10 @@ class TestingDocumentationTest(TestCase):
         for name, expected_checks in [('lint-go-host', 1), ('lint-go-container', 0)]:
             job = workflow['jobs'][name]
             self.assertEqual(job['name'], 'Lint ${{ matrix.os }}')
-            self.assertEqual(job['permissions'], {'contents': 'read'})
+            permissions = {'contents': 'read'}
+            if name == 'lint-go-container':
+                permissions['packages'] = 'read'
+            self.assertEqual(job['permissions'], permissions)
             self.assertEqual(job['strategy']['fail-fast'], 'false')
             lua_steps = [step for step in job['steps'] if step.get('run') == 'mise run lint:lua']
             self.assertEqual(len(lua_steps), expected_checks)
