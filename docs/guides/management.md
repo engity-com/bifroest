@@ -6,7 +6,7 @@ description: Configure separate workload and management flows, connect an admini
 
 This Linux example adds a dedicated management flow alongside a local-account workload flow. Workload and administration events go to different audit logs. The management connection can inspect metadata without downloading signed evidence.
 
-Start with an installed [Bifröst host](../setup/on-host.md), a local account allowed to use the workload flow, and a separate SSH key for administrator login. The paths below assume the host configuration uses `/etc/engity/bifroest` and `/var/lib/engity/bifroest`. Other platforms have [different defaults](../reference/cli/usage.md#configuration).
+Start with an installed [Bifröst host](../setup/index.md), a local account allowed to use the workload flow, and a separate SSH key for administrator login. The paths below assume the host configuration uses `/etc/engity/bifroest` and `/var/lib/engity/bifroest`. Other platforms have [different defaults](../reference/cli/usage.md#configuration).
 
 ## Examples
 

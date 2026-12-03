@@ -17,7 +17,7 @@ Bifröst is a configurable SSH server and gateway for hosts and workspaces. Use 
 
 ## Get started
 
-[Install Bifröst on Linux, Windows or macOS](https://bifroest.engity.org/setup/on-host/) as a host service, or choose [Docker](https://bifroest.engity.org/setup/in-docker/) or [Kubernetes with Helm](https://bifroest.engity.org/setup/in-kubernetes/). Then follow a task guide:
+[Install Bifröst on Linux, Windows or macOS](https://bifroest.engity.org/setup/) as a host service, or choose [Docker](https://bifroest.engity.org/setup/docker/) or [Kubernetes with Helm](https://bifroest.engity.org/setup/kubernetes/). Then follow a task guide:
 
 * [OIDC](https://bifroest.engity.org/guides/oidc/) or [SAML](https://bifroest.engity.org/guides/saml/) login with a standard SSH client
 * [SSH gateway to an OpenSSH server](https://bifroest.engity.org/guides/ssh-gateway/)

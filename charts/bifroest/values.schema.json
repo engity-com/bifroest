@@ -4,6 +4,7 @@
   "additionalProperties": false,
   "required": [
     "replicaCount",
+    "os",
     "image",
     "configuration",
     "persistence",
@@ -16,6 +17,7 @@
   ],
   "properties": {
     "replicaCount": { "type": "integer", "minimum": 1 },
+    "os": { "type": "string", "enum": ["linux", "windows"] },
     "watch": {
       "oneOf": [
         {

@@ -180,7 +180,7 @@ class OidcGuideDocumentationTest(TestCase):
             'https://www.docker.com/products/docker-desktop/',
             'https://podman.io/docs/installation',
             'https://podman-desktop.io/downloads',
-            '../../setup/distribution.md#archive-matrix',
+            '../../setup/index.md#downloads',
         ):
             self.assertIn(f']({link})', guide)
         for obsolete in ('!!! warning', '!!! danger', '```nu', 'Nushell',

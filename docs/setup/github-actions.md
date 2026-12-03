@@ -45,3 +45,9 @@ fails the job; results appear in the run log under your repository's **Actions**
 
 For all settings, outputs, supported runners and security guidance, see the
 [action's documentation on GitHub](https://github.com/engity-com/bifroest-action#readme).
+
+## Next steps
+
+* [Write configuration tests](../guides/testing.md) for your authorization and session flows.
+* [Explore the CLI](../reference/cli/index.md) for other commands to run in a workflow.
+* [Return to installation overview](index.md) to deploy Bifröst as a server.

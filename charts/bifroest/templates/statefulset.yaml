@@ -1,4 +1,5 @@
 {{- include "bifroest.validate" . -}}
+{{- $paths := include "bifroest.paths" . | fromYaml -}}
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -33,15 +34,17 @@ spec:
         {{- toYaml $annotations | nindent 8 }}
     spec:
       automountServiceAccountToken: false
+      os:
+        name: {{ .Values.os }}
       terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
       securityContext:
-        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+        {{- include "bifroest.podSecurityContext" . | nindent 8 }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       nodeSelector:
-        {{- toYaml (merge (dict "kubernetes.io/os" "linux") .Values.nodeSelector) | nindent 8 }}
+        {{- include "bifroest.nodeSelector" . | nindent 8 }}
       {{- with .Values.affinity }}
       affinity:
         {{- toYaml . | nindent 8 }}
@@ -60,12 +63,12 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           args:
             - run
-            - --configuration=/etc/engity/bifroest/configuration.yaml
+            - {{ printf "--configuration=%s%sconfiguration.yaml" $paths.configuration $paths.separator | quote }}
             {{- if ne (include "bifroest.watch" .) "off" }}
             - --watch={{ include "bifroest.watch" . }}
             {{- end }}
           securityContext:
-            {{- toYaml .Values.securityContext | nindent 12 }}
+            {{- include "bifroest.securityContext" . | nindent 12 }}
           ports:
             - name: monitoring
               containerPort: {{ .Values.monitoring.port }}
@@ -97,9 +100,21 @@ spec:
             {{- toYaml .Values.probes.liveness | nindent 12 }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
-          {{- with .Values.env }}
+          {{- if or .Values.env (eq .Values.os "windows") }}
           env:
+            {{- if eq .Values.os "windows" }}
+              {{- $names := dict }}
+              {{- range .Values.env }}{{- $_ := set $names .name true }}{{- end }}
+              {{- range list "TEMP" "TMP" }}
+                {{- if not (hasKey $names .) }}
+            - name: {{ . }}
+              value: {{ $paths.tmp | quote }}
+                {{- end }}
+              {{- end }}
+            {{- end }}
+            {{- with .Values.env }}
             {{- toYaml . | nindent 12 }}
+            {{- end }}
           {{- end }}
           {{- with .Values.envFrom }}
           envFrom:
@@ -107,12 +122,12 @@ spec:
           {{- end }}
           volumeMounts:
             - name: configuration
-              mountPath: /etc/engity/bifroest
+              mountPath: {{ $paths.configuration | quote }}
               readOnly: true
             - name: data
-              mountPath: /var/lib/engity/bifroest
+              mountPath: {{ $paths.data | quote }}
             - name: tmp
-              mountPath: /tmp
+              mountPath: {{ $paths.tmp | quote }}
             {{- with .Values.extraVolumeMounts }}
             {{- toYaml . | nindent 12 }}
             {{- end }}

@@ -43,6 +43,12 @@ func main() {
 		// Deliberately never register the GitHub/release command tree.
 		app.Terminate(gos.Exit)
 		initSingleBinary(ctx, app, b.build)
+	} else if len(gos.Args) > 1 && (gos.Args[1] == "build" || gos.Args[1] == "package") {
+		app.Terminate(gos.Exit)
+		b.build.initLocal(ctx, app)
+	} else if len(gos.Args) > 1 && gos.Args[1] == "inspect-msi" {
+		app.Terminate(gos.Exit)
+		initWindowsInspection(ctx, app)
 	} else if len(gos.Args) > 1 && gos.Args[1] == "browser-licenses" {
 		// Local license collection must not require GitHub API credentials.
 		initBrowserLicenses(ctx, app)

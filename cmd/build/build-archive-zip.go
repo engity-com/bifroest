@@ -53,6 +53,7 @@ func (this *buildArchiveZipWriter) addFile(name, sourceFn string, mode gos.FileM
 
 	header := zip.FileHeader{
 		Name:               name,
+		Method:             zip.Deflate,
 		Modified:           this.time,
 		UncompressedSize64: uint64(sfs.Size()),
 	}

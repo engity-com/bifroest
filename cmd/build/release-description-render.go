@@ -15,6 +15,7 @@ import (
 
 	"github.com/google/go-github/v65/github"
 
+	"github.com/engity-com/bifroest"
 	"github.com/engity-com/bifroest/pkg/sys"
 )
 
@@ -24,24 +25,21 @@ var releaseDescriptionTableTemplate string
 //go:embed release-description-preview.gohtml
 var releaseDescriptionPreviewTemplate string
 
-//go:embed release-description-download.svg
-var releaseDescriptionDownloadIcon []byte
-
-//go:embed release-description-unavailable.svg
-var releaseDescriptionUnavailableIcon []byte
-
-//go:embed release-description-separator.svg
-var releaseDescriptionSeparatorIcon []byte
-
 const (
-	releaseDescriptionDownloadIconFilename    = "release-description-download.svg"
-	releaseDescriptionUnavailableIconFilename = "release-description-unavailable.svg"
-	releaseDescriptionSeparatorIconFilename   = "release-description-separator.svg"
-	releaseDescriptionIconBaseURL             = "https://raw.githubusercontent.com/engity-com/bifroest/main/cmd/build/"
-	releaseDescriptionDownloadIconURL         = releaseDescriptionIconBaseURL + releaseDescriptionDownloadIconFilename
+	releaseDescriptionIconSize                = 16
+	releaseDescriptionUnavailableIconFilename = "unavailable.svg"
+	releaseDescriptionSeparatorIconFilename   = "separator.svg"
+	releaseDescriptionEmptyIconFilename       = "empty.svg"
+	releaseDescriptionIconBaseURL             = "https://raw.githubusercontent.com/engity-com/bifroest/main/docs/assets/downloads/"
 	releaseDescriptionUnavailableIconURL      = releaseDescriptionIconBaseURL + releaseDescriptionUnavailableIconFilename
 	releaseDescriptionSeparatorIconURL        = releaseDescriptionIconBaseURL + releaseDescriptionSeparatorIconFilename
+	releaseDescriptionEmptyIconURL            = releaseDescriptionIconBaseURL + releaseDescriptionEmptyIconFilename
 )
+
+var releaseDescriptionIconFilenames = []string{
+	"tgz.github.svg", "zip.github.svg", "msi.github.svg", "deb.github.svg", "rpm.github.svg",
+	releaseDescriptionUnavailableIconFilename, releaseDescriptionSeparatorIconFilename, releaseDescriptionEmptyIconFilename,
+}
 
 var releaseDescriptionDigestPattern = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 
@@ -51,12 +49,15 @@ type releaseDescriptionSource struct {
 }
 
 type releaseDescriptionLink struct {
-	URL   string
-	Title string
+	URL     string
+	Title   string
+	IconURL string
+	Alt     string
+	Width   int
 }
 
 type releaseDescriptionCell struct {
-	Links []releaseDescriptionLink
+	Editions [][]releaseDescriptionLink
 }
 
 type releaseDescriptionRow struct {
@@ -65,25 +66,22 @@ type releaseDescriptionRow struct {
 }
 
 type releaseDescriptionTable struct {
-	OperatingSystems   []string
-	Columns            []string
-	Rows               []releaseDescriptionRow
-	DownloadIconURL    string
-	UnavailableIconURL string
-	SeparatorIconURL   string
+	OperatingSystems []string
+	Rows             []releaseDescriptionRow
+	SeparatorIconURL string
 }
 
 type releaseDescriptionView struct {
-	Tag          string
-	DocsURL      string
-	ChecksumsURL string
-	ManifestURL  string
-	ArchiveTable template.HTML
-	ImageTable   template.HTML
-	PullCommands []string
-	ChartURL     string
-	ChartCommand string
-	ChartDocsURL string
+	Tag                string
+	DocsURL            string
+	ChecksumsURL       string
+	ManifestURL        string
+	DownloadTable      template.HTML
+	UnavailableIconURL string
+	PullCommands       []string
+	ChartURL           string
+	ChartCommand       string
+	ChartDocsURL       string
 }
 
 func releaseDescriptionAssetName(name string) bool {
@@ -164,7 +162,15 @@ func validateReleaseDescriptionSource(source releaseDescriptionSource, repositor
 		if err := requireAsset(variant.Archive); err != nil {
 			return err
 		}
-		for _, sboms := range []*releaseManifestSbomFiles{variant.Sboms.Archive, variant.Sboms.Image} {
+		if variant.Installer != "" {
+			if variant.Os != "windows" || variant.Edition != "generic" || (variant.Architecture != "amd64" && variant.Architecture != "arm64") {
+				return fmt.Errorf("invalid installer platform %s", key)
+			}
+			if err := requireAsset(variant.Installer); err != nil {
+				return err
+			}
+		}
+		for _, sboms := range []*releaseManifestSbomFiles{variant.Sboms.Archive, variant.Sboms.Installer, variant.Sboms.Image} {
 			if sboms == nil {
 				continue
 			}
@@ -174,7 +180,7 @@ func validateReleaseDescriptionSource(source releaseDescriptionSource, repositor
 				}
 			}
 		}
-		if variant.Sboms.Archive == nil || (variant.Image == nil) != (variant.Sboms.Image == nil) {
+		if variant.Sboms.Archive == nil || (variant.Image == nil) != (variant.Sboms.Image == nil) || (variant.Installer == "") != (variant.Sboms.Installer == nil) {
 			return fmt.Errorf("release variant %s has incomplete SBOMs", key)
 		}
 	}
@@ -202,11 +208,40 @@ func releaseDescriptionOSName(targetOs string) string {
 	}
 }
 
+func releaseDescriptionPackageIcon(name string) (filename, format string, err error) {
+	switch {
+	case strings.HasSuffix(name, ".tar.gz"), strings.HasSuffix(name, ".tgz"):
+		return "tgz.github.svg", "TGZ", nil
+	case strings.HasSuffix(name, ".zip"):
+		return "zip.github.svg", "ZIP", nil
+	case strings.HasSuffix(name, ".msi"):
+		return "msi.github.svg", "MSI", nil
+	case strings.HasSuffix(name, ".deb"):
+		return "deb.github.svg", "DEB", nil
+	case strings.HasSuffix(name, ".rpm"):
+		return "rpm.github.svg", "RPM", nil
+	default:
+		return "", "", fmt.Errorf("unsupported release package format %q", name)
+	}
+}
+
+func releaseDescriptionPackageNames(variant releaseManifestVariant) []string {
+	var names []string
+	// Installers precede portable archives, e.g. MSI then ZIP on Windows.
+	for _, name := range []string{variant.Installer, variant.Archive} {
+		if name != "" {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
 func newReleaseDescriptionView(source releaseDescriptionSource) (releaseDescriptionView, error) {
 	manifest := source.Manifest
 	view := releaseDescriptionView{
-		Tag:     manifest.Version,
-		DocsURL: "https://bifroest.engity.org/" + url.PathEscape(manifest.Version) + "/setup/",
+		Tag:                manifest.Version,
+		DocsURL:            "https://bifroest.engity.org/" + url.PathEscape(manifest.Version) + "/setup/",
+		UnavailableIconURL: releaseDescriptionUnavailableIconURL,
 	}
 	assetURL := func(name string) string {
 		return "https://github.com/" + manifest.Project + "/releases/download/" + url.PathEscape(manifest.Version) + "/" + url.PathEscape(name)
@@ -216,6 +251,7 @@ func newReleaseDescriptionView(source releaseDescriptionSource) (releaseDescript
 	variants := make(map[string]releaseManifestVariant)
 	architectures := make(map[sys.Arch]bool)
 	imageEditions := make(map[string]bool)
+	slots := make(map[string]int)
 	for _, variant := range manifest.Variants {
 		variants[variant.Os+"/"+variant.Architecture+"/"+variant.Edition] = variant
 		var arch sys.Arch
@@ -223,6 +259,7 @@ func newReleaseDescriptionView(source releaseDescriptionSource) (releaseDescript
 			return view, err
 		}
 		architectures[arch] = true
+		slots[variant.Os] = max(slots[variant.Os], len(releaseDescriptionPackageNames(variant)))
 		if variant.Image != nil {
 			imageEditions[variant.Edition] = true
 		}
@@ -236,61 +273,58 @@ func newReleaseDescriptionView(source releaseDescriptionSource) (releaseDescript
 	if err != nil {
 		return view, err
 	}
-	for _, subject := range []string{"archive", "image"} {
-		table := releaseDescriptionTable{
-			OperatingSystems:   []string{"Linux", "macOS", "Windows"},
-			Columns:            []string{"SPDX", "CycloneDX"},
-			DownloadIconURL:    releaseDescriptionDownloadIconURL,
-			UnavailableIconURL: releaseDescriptionUnavailableIconURL,
-			SeparatorIconURL:   releaseDescriptionSeparatorIconURL,
-		}
-		if subject == "archive" {
-			table.Columns = append([]string{"Download"}, table.Columns...)
-		}
-		for _, arch := range arches {
-			row := releaseDescriptionRow{Architecture: arch.String()}
-			for _, targetOs := range []string{"linux", "darwin", "windows"} {
-				for _, column := range table.Columns {
-					cell := releaseDescriptionCell{}
-					for _, edition := range []string{"generic", "extended"} {
-						variant := variants[targetOs+"/"+arch.String()+"/"+edition]
-						name := ""
-						sboms := variant.Sboms.Archive
-						if subject == "image" {
-							sboms = variant.Sboms.Image
-						}
-						switch {
-						case column == "Download":
-							name = variant.Archive
-						case column == "SPDX" && sboms != nil:
-							name = sboms.Spdx
-						case column == "CycloneDX" && sboms != nil:
-							name = sboms.CycloneDx
-						}
-						link := releaseDescriptionLink{Title: releaseDescriptionOSName(targetOs) + " / " + arch.String() + " / " + edition + " / " + subject + " / " + column}
-						if name != "" {
-							link.URL = assetURL(name)
-						} else {
-							link.Title += " is not available"
-						}
-						cell.Links = append(cell.Links, link)
-					}
-					row.Cells = append(row.Cells, cell)
-				}
-			}
-			table.Rows = append(table.Rows, row)
-		}
-		var output bytes.Buffer
-		if err := tableTemplate.Execute(&output, table); err != nil {
-			return view, err
-		}
-		// Only HTML produced by html/template is trusted, never release body text.
-		if subject == "archive" {
-			view.ArchiveTable = template.HTML(output.String())
-		} else if len(imageEditions) > 0 {
-			view.ImageTable = template.HTML(output.String())
-		}
+	table := releaseDescriptionTable{
+		OperatingSystems: []string{"Linux", "macOS", "Windows"},
+		SeparatorIconURL: releaseDescriptionSeparatorIconURL,
 	}
+	for _, arch := range arches {
+		row := releaseDescriptionRow{Architecture: arch.String()}
+		for _, targetOs := range []string{"linux", "darwin", "windows"} {
+			cell := releaseDescriptionCell{}
+			for _, edition := range []string{"generic", "extended"} {
+				var links []releaseDescriptionLink
+				variant := variants[targetOs+"/"+arch.String()+"/"+edition]
+				platform := releaseDescriptionOSName(targetOs) + " " + arch.String()
+				editionName := strings.ToUpper(edition[:1]) + edition[1:]
+				for _, name := range releaseDescriptionPackageNames(variant) {
+					filename, format, err := releaseDescriptionPackageIcon(name)
+					if err != nil {
+						return view, err
+					}
+					kind := "package"
+					if format == "MSI" {
+						kind = "installer"
+					}
+					links = append(links, releaseDescriptionLink{
+						URL: assetURL(name), IconURL: releaseDescriptionIconBaseURL + filename,
+						Alt: format, Title: "Download Bifröst " + editionName + " " + format + " " + kind + " for " + platform, Width: releaseDescriptionIconSize,
+					})
+				}
+				if len(links) == 0 {
+					links = append(links, releaseDescriptionLink{
+						IconURL: releaseDescriptionUnavailableIconURL, Alt: "○", Title: "Bifröst is not available as " + editionName + " edition on " + platform, Width: releaseDescriptionIconSize,
+					})
+				}
+				// Split unused slots equally around the visible icons. Half-slot
+				// spacers keep a single download or unavailable marker centered.
+				paddingWidth := (max(1, slots[targetOs]) - len(links)) * releaseDescriptionIconSize / 2
+				if paddingWidth > 0 {
+					spacer := releaseDescriptionLink{IconURL: releaseDescriptionEmptyIconURL, Width: paddingWidth}
+					links = append([]releaseDescriptionLink{spacer}, links...)
+					links = append(links, spacer)
+				}
+				cell.Editions = append(cell.Editions, links)
+			}
+			row.Cells = append(row.Cells, cell)
+		}
+		table.Rows = append(table.Rows, row)
+	}
+	var output bytes.Buffer
+	if err := tableTemplate.Execute(&output, table); err != nil {
+		return view, err
+	}
+	// Only HTML produced by html/template is trusted, never release body text.
+	view.DownloadTable = template.HTML(output.String())
 	for _, edition := range []string{"generic", "extended"} {
 		if imageEditions[edition] {
 			view.PullCommands = append(view.PullCommands,
@@ -300,22 +334,21 @@ func newReleaseDescriptionView(source releaseDescriptionSource) (releaseDescript
 	if chart := manifest.Chart; chart != nil {
 		view.ChartURL = assetURL(chart.Asset)
 		view.ChartCommand = "helm pull oci://" + manifest.Registry + " --version " + chart.Version
-		view.ChartDocsURL = view.DocsURL + "in-kubernetes/"
+		view.ChartDocsURL = view.DocsURL + "kubernetes/"
 	}
 	return view, nil
 }
 
 func renderReleaseDescription(view releaseDescriptionView) string {
 	var output strings.Builder
-	fmt.Fprintf(&output, "## Downloads\n\n[Installation and platform details](%sdistribution/) · [SHA-256 checksums](%s) · [Release manifest](%s)\n\n", view.DocsURL, view.ChecksumsURL, view.ManifestURL)
-	fmt.Fprintf(&output, "Each entry shows **Generic / Extended**. <img src=\"%s\" width=\"16\" height=\"16\" align=\"middle\" alt=\"○\"> means not available.\n\n", releaseDescriptionUnavailableIconURL)
-	output.WriteString(string(view.ArchiveTable))
+	fmt.Fprintf(&output, "## Downloads\n\n[Installation and platform details](%s) · [SHA-256 checksums](%s) · [Release manifest](%s)\n\n", view.DocsURL, view.ChecksumsURL, view.ManifestURL)
+	fmt.Fprintf(&output, "Each cell shows **Generic | Extended**, with all available package formats on each side. <picture><img src=\"%s\" width=\"16\" height=\"16\" alt=\"○\"></picture> means not available.\n\n", view.UnavailableIconURL)
+	output.WriteString(string(view.DownloadTable))
 	if len(view.PullCommands) > 0 {
-		fmt.Fprintf(&output, "\n\n## Docker/OCI images\n\n[Container installation instructions](%sin-docker/)\n\n", view.DocsURL)
+		fmt.Fprintf(&output, "\n\n## Docker/OCI images\n\n[Container installation instructions](%sdocker/)\n\n", view.DocsURL)
 		for _, command := range view.PullCommands {
 			fmt.Fprintf(&output, "```sh\n%s\n```\n\n", command)
 		}
-		output.WriteString(string(view.ImageTable))
 	}
 	if view.ChartURL != "" {
 		fmt.Fprintf(&output, "\n\n## Helm chart\n\n[Download the chart](%s) · [Installation instructions](%s)\n\n```sh\n%s\n```\n", view.ChartURL, view.ChartDocsURL, view.ChartCommand)
@@ -325,18 +358,17 @@ func renderReleaseDescription(view releaseDescriptionView) string {
 
 func renderReleaseDescriptionPreview(writer io.Writer, view releaseDescriptionView) error {
 	// Only the local HTML uses adjacent files; GitHub Markdown keeps the HTTPS image URLs.
-	icons := strings.NewReplacer(
-		releaseDescriptionDownloadIconURL, releaseDescriptionDownloadIconFilename,
-		releaseDescriptionUnavailableIconURL, releaseDescriptionUnavailableIconFilename,
-		releaseDescriptionSeparatorIconURL, releaseDescriptionSeparatorIconFilename,
-	)
-	view.ArchiveTable = template.HTML(icons.Replace(string(view.ArchiveTable)))
-	view.ImageTable = template.HTML(icons.Replace(string(view.ImageTable)))
+	view.DownloadTable = template.HTML(strings.ReplaceAll(string(view.DownloadTable), releaseDescriptionIconBaseURL, ""))
+	view.UnavailableIconURL = releaseDescriptionUnavailableIconFilename
 	parsed, err := template.New("preview").Parse(releaseDescriptionPreviewTemplate)
 	if err != nil {
 		return err
 	}
 	return parsed.Execute(writer, view)
+}
+
+func readReleaseDescriptionIcon(filename string) ([]byte, error) {
+	return bifroest.DownloadIcon(filename)
 }
 
 func decodeReleaseDescriptionManifest(raw []byte) (releaseManifest, error) {

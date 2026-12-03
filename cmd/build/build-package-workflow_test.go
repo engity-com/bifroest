@@ -15,7 +15,8 @@ func TestPackageAssemblyRunsWithoutWaitingForTestsOrPublicationRights(t *testing
 	require.NoError(t, assembly.Needs.Decode(&needs))
 	require.ElementsMatch(t, []string{"browser", "binary-host", "binary-container"}, needs)
 	require.Equal(t, map[string]string{"contents": "read", "packages": "read"}, assembly.Permissions)
-	require.Empty(t, assembly.If)
+	require.Contains(t, assembly.If, "!cancelled()") //nolint:misspell // GitHub Actions status function.
+	require.Contains(t, assembly.If, "needs.binary-host.result == 'success'", "MSI/signing failures fail the existing binary job")
 	require.False(t, assembly.ContinueOnError)
 	prepare := assembly.Steps[goJobsStepContaining(t, assembly, "mise run build:go:prepare-packages")]
 	require.Equal(t, "mise run build:go:prepare-packages", prepare.Run)
@@ -36,6 +37,9 @@ func TestPackageAssemblyRunsWithoutWaitingForTestsOrPublicationRights(t *testing
 		}
 		if step.Uses == "./.github/actions/cache-go" {
 			require.Empty(t, step.With["build-cache"], "do not add persistent compiler-cache writers")
+		}
+		if strings.HasPrefix(step.Uses, "actions/download-artifact@") {
+			require.Equal(t, "binary-*", step.With["pattern"], "signed EXEs/MSIs arrive through the original binary artifact, not an overlay")
 		}
 	}
 

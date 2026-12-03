@@ -25,3 +25,21 @@ func TestBinaryContainerWorkflowNeedsNoNodeHostBootstrap(t *testing.T) {
 	require.Greater(t, compile, mise)
 	require.Equal(t, `mise run build:go:binary -- --os=${{ matrix.os }} --arch="${{ matrix.arch }}"`, job.Steps[compile].Run)
 }
+
+func TestGHCRJobContainersHaveRequiredPackageAccess(t *testing.T) {
+	for _, file := range []string{"build.yml", "ci.yml"} {
+		for name, job := range readGoJobsWorkflowFile(t, file) {
+			if job.Container.Image == "" {
+				continue
+			}
+			t.Run(file+"/"+name, func(t *testing.T) {
+				expected := "read"
+				if file == "build.yml" && name == "package" {
+					expected = "write" // The gated release job also publishes packages.
+				}
+				require.Equal(t, expected, job.Permissions["packages"],
+					"hosted runners automatically use the job token to authenticate GHCR pulls")
+			})
+		}
+	}
+}

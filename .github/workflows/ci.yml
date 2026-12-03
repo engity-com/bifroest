@@ -11,15 +11,17 @@ on:
       - reopened
       - synchronize
       - ready_for_review
+      - labeled
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.action == 'labeled' && github.event.label.name != 'ci:package-sign' && github.run_id || github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   files-changed:
     name: Detect file changes
     runs-on: ubuntu-latest
+    if: github.event.action != 'labeled' || github.event.label.name == 'ci:package-sign'
     outputs:
       go: ${{ steps.changes.outputs.go }}
       docs: ${{ steps.changes.outputs.docs }}
@@ -37,6 +39,7 @@ jobs:
   evaluate:
     name: Evaluate
     runs-on: ubuntu-latest
+    if: github.event.action != 'labeled' || github.event.label.name == 'ci:package-sign'
     outputs:
       commit: "${{ steps.refs.outputs.commit }}"
       version: "${{ steps.refs.outputs.version }}"
@@ -52,6 +55,7 @@ jobs:
       test-container-matrix: "${{ steps.refs.outputs.test-container-matrix }}"
       binary-host-matrix: "${{ steps.refs.outputs.binary-host-matrix }}"
       binary-container-matrix: "${{ steps.refs.outputs.binary-container-matrix }}"
+      package-sign: "${{ steps.refs.outputs.package-sign }}"
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -81,6 +85,7 @@ jobs:
   biome:
     name: Biome
     runs-on: ubuntu-latest
+    if: github.event.action != 'labeled' || github.event.label.name == 'ci:package-sign'
     permissions:
       contents: read
     steps:
@@ -101,6 +106,7 @@ jobs:
     needs: evaluate
     permissions:
       contents: read
+      packages: read
     strategy:
       matrix: ${{ fromJSON(needs.evaluate.outputs.test-container-matrix) }}
     runs-on: ${{ matrix.runner }}
@@ -126,10 +132,11 @@ jobs:
   build:
     name: Build packages
     needs: [evaluate, files-changed]
-    if: needs.files-changed.outputs.go == 'true'
+    if: needs.files-changed.outputs.go == 'true' || needs.evaluate.outputs.package-sign == 'true'
     permissions:
       contents: write
       packages: write
+      id-token: write
     uses: ./.github/workflows/build.yml
     with:
       test_host_matrix: ${{ needs.evaluate.outputs.test-host-matrix }}
@@ -137,7 +144,8 @@ jobs:
       binary_host_matrix: ${{ needs.evaluate.outputs.binary-host-matrix }}
       binary_container_matrix: ${{ needs.evaluate.outputs.binary-container-matrix }}
       lint_go: true
-      upload_dist: ${{ needs.evaluate.outputs.stage-publish == 'true' }}
+      upload_dist: ${{ needs.evaluate.outputs.stage-publish == 'true' || needs.evaluate.outputs.package-sign == 'true' }}
+      package-sign: ${{ needs.evaluate.outputs.package-sign == 'true' }}
 
   documentation:
     name: Documentation

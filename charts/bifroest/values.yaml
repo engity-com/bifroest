@@ -2,6 +2,10 @@ replicaCount: 1
 nameOverride: ""
 fullnameOverride: ""
 
+# Operating system of the Bifröst Pod, not the Helm workstation.
+# Windows defaults target the published amd64 Nano Server LTSC 2022 image.
+os: linux
+
 # Same modes as --watch: off, preserve, reconnect, reuse. Off aliases: false, no, 0.
 # Supported changes reload without a Pod rollout; unsupported changes need one.
 watch: preserve
@@ -18,14 +22,13 @@ imagePullSecrets: []
 # Alternatively: "secret:name" or "configMap:name"; the referenced object must
 # contain configuration.yaml. No Helm template evaluation is performed.
 # The default flow denies every login. Replace it with your own flow.
+# Object configurations also inherit OS-specific persistent host-key/session
+# paths. Complete YAML strings and external objects are used without changes.
 configuration:
   ssh:
     addresses: [":2222"]
-    keys:
-      hostKeys: ["/var/lib/engity/bifroest/ssh/host"]
   session:
     type: fs
-    storage: /var/lib/engity/bifroest/sessions
   monitoring:
     enabled: true
     addresses: [":9090"]
@@ -114,20 +117,13 @@ podDisruptionBudget:
 
 terminationGracePeriodSeconds: 60
 podAnnotations: {}
-podSecurityContext:
-  runAsNonRoot: true
-  runAsUser: 10001
-  runAsGroup: 10001
-  fsGroup: 10001
-  fsGroupChangePolicy: OnRootMismatch
-  seccompProfile:
-    type: RuntimeDefault
-securityContext:
-  allowPrivilegeEscalation: false
-  readOnlyRootFilesystem: true
-  capabilities:
-    drop: [ALL]
+# Overrides merge with OS-specific defaults. Linux: UID/GID 10001, RuntimeDefault
+# seccomp, read-only root filesystem, no capabilities or privilege escalation.
+# Windows: runAsNonRoot and ContainerUser, without Linux-only security fields.
+podSecurityContext: {}
+securityContext: {}
 resources: {}
+# Merged with os (and Windows image architecture/build defaults); os must match.
 nodeSelector: {}
 tolerations: []
 affinity: {}

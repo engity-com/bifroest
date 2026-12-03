@@ -277,6 +277,11 @@ func TestKillProcessGroupWithoutLeader(t *testing.T) {
 	}, 2*time.Second, 10*time.Millisecond)
 	t.Cleanup(func() { _ = syscall.Kill(childPid, syscall.SIGKILL) })
 
+	// The shell publishes the PID after fork, before the child necessarily
+	// finishes exec. Observe the ownership marker before removing its leader.
+	require.Eventually(t, func() bool {
+		return processHasEnvironment(childPid, expectedEnv)
+	}, 2*time.Second, 10*time.Millisecond)
 	require.NoError(t, syscall.Kill(leaderPid, syscall.SIGKILL))
 	require.Error(t, cmd.Wait())
 	require.Equal(t, leaderPid, mustGetProcessGroup(t, childPid))
@@ -318,6 +323,9 @@ func TestKillProcessGroupWithZombieLeader(t *testing.T) {
 		_ = cmd.Wait()
 	})
 
+	require.Eventually(t, func() bool {
+		return processHasEnvironment(childPid, expectedEnv)
+	}, 2*time.Second, 10*time.Millisecond)
 	require.NoError(t, syscall.Kill(leaderPid, syscall.SIGKILL))
 	require.Eventually(t, func() bool {
 		exited, err := pidfdExited(leaderPidfd)

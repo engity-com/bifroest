@@ -44,9 +44,13 @@ type buildBinary struct {
 	darwinNotaryKeyId     string
 	darwinNotaryIssuer    string
 	darwinReleaseRequired bool
+	sign                  bool
 }
 
 func (this *buildBinary) attach(cmd *kingpin.CmdClause) {
+	cmd.Flag("sign", "Enable signing for supported artifacts; disabled by default.").
+		Envar("BIFROEST_SIGN").
+		BoolVar(&this.sign)
 	cmd.Flag("darwinSigningIdentity", "Developer ID Application identity used to sign native Darwin binaries.").
 		Envar("BIFROEST_DARWIN_SIGNING_IDENTITY").
 		PlaceHolder("<identity>").

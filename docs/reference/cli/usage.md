@@ -28,7 +28,7 @@ Availability is specified on each executable command's page. Server startup, ser
 
 ## Availability tables
 
-Executable command pages show platform support in the same `generic`/`extended` notation as the [binary distributions](../../setup/distribution.md#os). A check means supported, a cross means unsupported, and an empty circle means that the edition is not distributed for that platform.
+Executable command pages show platform support in the same `generic`/`extended` notation as the [binary distributions](../../setup/index.md#downloads). A check means supported, a cross means unsupported, and an empty circle means that the edition is not distributed for that platform.
 
 The invocation table separately shows whether the command supports the local CLI, the integrated `@target` client and direct SSH. Platform support refers to the machine running that command. For example, the local `service` commands are available in the macOS and Windows binaries, with no Linux support or remote invocation.
 

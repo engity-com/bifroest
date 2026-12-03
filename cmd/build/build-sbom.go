@@ -6,11 +6,13 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/url"
 	gos "os"
 	osexec "os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -23,6 +25,7 @@ import (
 
 	"github.com/engity-com/bifroest"
 	bib "github.com/engity-com/bifroest/internal/build"
+	windowspackage "github.com/engity-com/bifroest/internal/build/windows"
 	"github.com/engity-com/bifroest/pkg/common"
 )
 
@@ -50,8 +53,14 @@ type buildArtifactSbom struct {
 func (this *buildSbom) attach(_ *kingpin.CmdClause) {}
 
 func (this *buildSbom) create(ctx context.Context, artifacts buildArtifacts) (buildArtifacts, error) {
+	if this.local {
+		if _, err := verifiedGoTool("syft", "github.com/anchore/syft", "v"+syftVersion); err != nil {
+			log.With("stage", buildStageSbom).WithError(err).Warn("SBOM generation skipped: pinned Syft unavailable")
+			return artifacts, nil
+		}
+	}
 	sources := slices.Collect(artifacts.filter(func(artifact *buildArtifact) bool {
-		return artifact.t == buildArtifactTypeArchive || artifact.t == buildArtifactTypeImage
+		return artifact.t == buildArtifactTypeArchive || artifact.t == buildArtifactTypeImage || artifact.t == buildArtifactTypeMSI
 	}))
 	created, err := createBuildArtifactsInParallel(ctx, sources, this.createForArtifact)
 	if err != nil {
@@ -64,8 +73,12 @@ func (this *buildSbom) createForArtifact(ctx context.Context, source *buildArtif
 	if source.thirdPartyLicenseInventory == nil {
 		return nil, fmt.Errorf("SBOM source %v has no third-party license inventory", source)
 	}
-	sourceReference, sourceName, subjectDigest, cleanup, err := this.sourceFor(source)
+	sourceReference, sourceName, subjectDigest, cleanup, err := this.sourceFor(ctx, source)
 	if err != nil {
+		if this.local && errors.Is(err, windowspackage.ErrUnavailable) {
+			log.With("artifact", source).With("stage", buildStageSbom).WithError(err).Warn("SBOM generation skipped")
+			return nil, nil
+		}
 		return nil, err
 	}
 	defer common.KeepError(&rErr, cleanup)
@@ -146,8 +159,34 @@ func (this *buildSbom) createForArtifact(ctx context.Context, source *buildArtif
 	return result, nil
 }
 
-func (this *buildSbom) sourceFor(artifact *buildArtifact) (reference, name, digest string, cleanup func() error, rErr error) {
+func (this *buildSbom) sourceFor(ctx context.Context, artifact *buildArtifact) (reference, name, digest string, cleanup func() error, rErr error) {
 	cleanup = func() error { return nil }
+	if artifact.t == buildArtifactTypeMSI {
+		digest, err := sha256File(artifact.filepath)
+		if err != nil {
+			return "", "", "", cleanup, err
+		}
+		directory, err := gos.MkdirTemp("", "bifroest-sbom-msi-*")
+		if err != nil {
+			return "", "", "", cleanup, err
+		}
+		cleanup = func() error { return gos.RemoveAll(directory) }
+		payload := filepath.Join(directory, "payload")
+		if err := gos.Mkdir(payload, 0700); err != nil {
+			_ = cleanup()
+			return "", "", "", func() error { return nil }, err
+		}
+		err = windowspackage.Extract(ctx, artifact.filepath, payload)
+		if err != nil {
+			_ = cleanup()
+			return "", "", "", func() error { return nil }, fmt.Errorf("cannot extract MSI payload: %w", err)
+		}
+		if err := validateWindowsPE(&buildArtifact{Platform: artifact.Platform, filepath: filepath.Join(payload, "BifroestExe")}); err != nil {
+			_ = cleanup()
+			return "", "", "", func() error { return nil }, fmt.Errorf("MSI payload has no matching Windows executable: %w", err)
+		}
+		return "dir:" + payload, artifact.name(), digest, cleanup, nil
+	}
 	if artifact.t == buildArtifactTypeArchive {
 		digest, rErr = sha256File(artifact.filepath)
 		return artifact.filepath, artifact.name(), digest, cleanup, rErr
@@ -230,6 +269,12 @@ func normalizeSbom(filename string, platform bib.Platform, artifactType buildArt
 				continue
 			}
 			rootFound = true
+			if artifactType == buildArtifactTypeMSI {
+				pkg["primaryPackagePurpose"] = "FILE"
+				pkg["checksums"] = []map[string]string{{
+					"algorithm": "SHA256", "checksumValue": strings.TrimPrefix(subjectDigest, "sha256:"),
+				}}
+			}
 			references, _ := pkg["externalRefs"].([]any)
 			platformReference := platform.Os.String() + "/" + platform.Arch.Oci()
 			platformReferenceExists := false
@@ -279,6 +324,9 @@ func normalizeSbom(filename string, platform bib.Platform, artifactType buildArt
 		component, ok := metadata["component"].(map[string]any)
 		if !ok {
 			return fmt.Errorf("generated CycloneDX SBOM %q has no metadata component", filename)
+		}
+		if artifactType == buildArtifactTypeMSI {
+			component["type"] = "file"
 		}
 		oldRef, _ := component["bom-ref"].(string)
 		newRef := "urn:bifroest:artifact:" + strings.TrimPrefix(subjectDigest, "sha256:")

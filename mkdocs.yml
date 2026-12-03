@@ -77,6 +77,7 @@ extra_css:
 extra_javascript:
   - assets/versions.js
   - assets/upgrade.js
+  - assets/legacy-redirects.js
 
 theme:
   custom_dir: docs/.theme
@@ -147,13 +148,14 @@ nav:
           - Encrypted evidence: guides/evidence.md
           - Monitoring: guides/monitoring.md
   - Getting started:
-      - setup/index.md
       - Installation:
-          - On Host: setup/on-host.md
-          - In Docker: setup/in-docker.md
-          - In Kubernetes with Helm: setup/in-kubernetes.md
-          - In GitHub Actions: setup/github-actions.md
-      - setup/distribution.md
+          - setup/index.md
+          - Docker/OCI: setup/docker.md
+          - GitHub Actions: setup/github-actions.md
+          - Kubernetes/Helm: setup/kubernetes.md
+          - Linux: setup/linux.md
+          - macOS: setup/macos.md
+          - Windows: setup/windows.md
       - Operations and availability: setup/operations.md
       - Upgrade notes: setup/upgrade.md
       - Security and trust: security.md

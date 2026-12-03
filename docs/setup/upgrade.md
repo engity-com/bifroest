@@ -1,8 +1,8 @@
 ---
-description: Actions and behavior to consider when upgrading Bifröst from v0.7.8.
+description: Actions and behavior to consider when upgrading Bifröst from v0.7.7.
 ---
 
-# Upgrade from v0.7.8 to <<release_name()>> {: #upgrade-notes .upgrade-notes-headline data-release="<<release_name()>>" data-baseline="v0.7.8" }
+# Upgrade from v0.7.7 to <<release_name()>> {: #upgrade-notes .upgrade-notes-headline data-release="<<release_name()>>" data-baseline="v0.7.7" }
 
 These notes apply to an upgrade from any v0.7.x release to <<release_name()>>. They document upgrade actions and behavior changes, not release notes. Patch releases within the new series share these upgrade notes.
 
@@ -18,7 +18,7 @@ The lock file, `.<storage-name>.bifroest.lock`, is created next to the **resolve
 
 ### Existing sessions: no import
 
-**Sessions created by v0.7.8 are not imported or reused.** They lack the persistent runtime ownership required by the upgraded service. All users must authenticate again; old saved SSH access and browser RememberMe bindings cannot bypass this boundary.
+**Sessions created by v0.7.7 are not imported or reused.** They lack the persistent runtime ownership required by the upgraded service. All users must authenticate again; old saved SSH access and browser RememberMe bindings cannot bypass this boundary.
 
 Rejecting an old session does **not** authorize cleanup of its container, Pod, local account, home directory, processes or data using the new configuration. Unassigned session records and backend resources remain preserved for operator review, not automatic migration or disposal.
 
@@ -44,7 +44,7 @@ A leftover `.<storage-name>.bifroest-runtime-pending` file indicates an unfinish
 
 If set, the maximum lifetime now counts from session creation rather than last access. Check active sessions and this setting before upgrading: some sessions may expire earlier or immediately.
 
-This does not make v0.7.8 sessions eligible for import.
+This does not make v0.7.7 sessions eligible for import.
 
 ## Flows
 
@@ -56,7 +56,7 @@ Flow names must be unique, may not be `.` or `..`, and may not exceed 255 bytes.
 
 ### RememberMe
 
-RememberMe now defaults to `forbidden` for `local`, `simple`, `htpasswd` and `oidcDeviceAuth`. To allow registration and reuse for **new sessions**, set `rememberMe: allowedAndEnabledByDefault` on the relevant authorization. This does not import remembered access from v0.7.8 or override restart ownership checks. Ordinary configured SSH keys remain valid. See [RememberMe](../reference/data-type.md#rememberme).
+RememberMe now defaults to `forbidden` for `local`, `simple`, `htpasswd` and `oidcDeviceAuth`. To allow registration and reuse for **new sessions**, set `rememberMe: allowedAndEnabledByDefault` on the relevant authorization. This does not import remembered access from v0.7.7 or override restart ownership checks. Ordinary configured SSH keys remain valid. See [RememberMe](../reference/data-type.md#rememberme).
 
 ### OIDC Device Auth
 
@@ -93,7 +93,7 @@ Previously, SSH-client and `authorized_keys` variables could override authorizat
 
 #### Existing IMP sessions
 
-Containers and Pods belonging to v0.7.8 sessions are not adopted. Neither a new login nor housekeeping may delete them using an unproven provider assignment. Changing lifecycle labels or annotations does not establish ownership or upgrade the IMP binary.
+Containers and Pods belonging to v0.7.7 sessions are not adopted. Neither a new login nor housekeeping may delete them using an unproven provider assignment. Changing lifecycle labels or annotations does not establish ownership or upgrade the IMP binary.
 
 **Before starting the upgraded Bifröst**, back up any needed container-local data, anonymous Docker volumes, and Pod-local ephemeral data. Complete cleanup with the old version or reconcile verified resources manually; do not expect the upgraded service to dispose them automatically. Persistent volumes have their own lifecycle. See the [Docker](../reference/environment/docker.md#execution-lifecycle-and-upgrades) and [Kubernetes](../reference/environment/kubernetes.md#execution-lifecycle-and-upgrades) details.
 
@@ -105,13 +105,13 @@ If you use execution-scoped signals in Linux containers or Pods, check for Linux
 
 #### Existing session cleanup tokens
 
-Persisted `local` sessions from v0.7.8 and their cleanup decisions are **not imported**. The upgraded service does not assign their accounts, home directories or processes to the new environment provider.
+Persisted `local` sessions from v0.7.7 and their cleanup decisions are **not imported**. The upgraded service does not assign their accounts, home directories or processes to the new environment provider.
 
 Before upgrading, identify accounts whose cleanup relied on existing sessions. Complete any needed cleanup before the upgrade, or afterward verify account identity, home ownership, and active sessions before reconciling them manually. Changing the new configuration cannot restore cleanup decisions in old tokens.
 
 #### `environment.dispose.*`
 
-v0.7.8 accepted these Linux `local` settings, which the upgraded version rejects if explicitly set:
+v0.7.7 accepted these Linux `local` settings, which the upgraded version rejects if explicitly set:
 
 - `dispose.deleteManagedUser`: review [`deleteOnDispose`](../reference/environment/local.md#property-deleteOnDispose).
 - `dispose.deleteManagedUserHomeDir`: review [`deleteHomeTogetherWithUser`](../reference/environment/local.md#property-deleteHomeTogetherWithUser).
@@ -143,4 +143,4 @@ For OIDC, map a verified claim to the account name; an email address is not auto
 
 #### Service identity and existing sessions
 
-Run Bifröst as LocalSystem for S4U session process startup, and check the selected account's permissions. S4U does not provide that account's network credentials or EFS access; check workloads that previously relied on the service identity. The no-import boundary also applies to all v0.7.8 Windows `local` sessions.
+Run Bifröst as LocalSystem for S4U session process startup, and check the selected account's permissions. S4U does not provide that account's network credentials or EFS access; check workloads that previously relied on the service identity. The no-import boundary also applies to all v0.7.7 Windows `local` sessions.

@@ -17,6 +17,7 @@ const (
 	buildStageSbom
 	buildStageDigest
 	buildStagePublish
+	buildStageMSI
 )
 
 func (this buildStage) String() string {
@@ -91,6 +92,7 @@ var (
 		buildStageSbom:    "sbom",
 		buildStageDigest:  "digest",
 		buildStagePublish: "publish",
+		buildStageMSI:     "msi",
 	}
 	stringToBuildStage = func(in map[buildStage]string) map[string]buildStage {
 		result := make(map[string]buildStage, len(in))

@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<WixLocalization Culture="en-US" xmlns="http://wixtoolset.org/schemas/v4/wxl">
+  <!-- Visual overrides of the real WiX dialogs: the supplied banner has
+       its logo on the left; Welcome.png needs clear text above/below its artwork.
+       Navigation, conditions and installation actions remain in the library. -->
+  <UI Dialog="WelcomeDlg" Control="Title" X="20" Y="12" Width="330" Height="30" />
+  <UI Dialog="WelcomeDlg" Control="Description" X="20" Y="182" Width="330" Height="42"
+      Text="{\Bifroest_Font_White}The Setup Wizard will install [ProductName] on your computer. Click Next to continue or Cancel to exit." />
+  <UI Dialog="WelcomeDlg" Control="PatchDescription" X="20" Y="182" Width="330" Height="42"
+      Text="{\Bifroest_Font_White}The Setup Wizard will update [ProductName] on your computer. Click Next to continue or Cancel to exit." />
+
+  <UI Dialog="MaintenanceWelcomeDlg" Control="Title" X="20" Y="12" Width="330" Height="30" />
+  <UI Dialog="MaintenanceWelcomeDlg" Control="Description" X="20" Y="182" Width="330" Height="42"
+      Text="{\Bifroest_Font_White}Click Next to repair or remove [ProductName], or Cancel to exit the Setup Wizard." />
+
+  <UI Dialog="PrepareDlg" Control="Title" X="20" Y="12" Width="330" Height="30" />
+  <UI Dialog="PrepareDlg" Control="Description" X="20" Y="180" Width="330" Height="16"
+      Text="{\Bifroest_Font_White}Please wait while the Setup Wizard prepares the installation." />
+  <UI Dialog="PrepareDlg" Control="ActionText" X="20" Y="199" Width="330" Height="10" Text="{\Bifroest_Font_White}" />
+  <UI Dialog="PrepareDlg" Control="ActionData" X="20" Y="210" Width="330" Height="18" Text="{\Bifroest_Font_White}" />
+
+  <UI Dialog="ExitDialog" Control="Title" X="20" Y="12" Width="330" Height="30" />
+  <UI Dialog="ExitDialog" Control="Description" X="20" Y="182" Width="330" Height="18"
+      Text="{\Bifroest_Font_White}Click Finish to exit the Setup Wizard." />
+  <UI Dialog="ExitDialog" Control="OptionalText" X="20" Y="204" Width="330" Height="24"
+      Text="{\Bifroest_Font_White}[WIXUI_EXITDIALOGOPTIONALTEXT]" />
+
+  <UI Dialog="FatalError" Control="Title" X="20" Y="12" Width="330" Height="30" />
+  <UI Dialog="FatalError" Control="Description" X="20" Y="180" Width="330" Height="46"
+      Text="{\Bifroest_Font_White}Setup ended prematurely because of an error. Your system has not been modified. To install [ProductName] later, run Setup again. Click Finish to exit." />
+  <UI Dialog="UserExit" Control="Title" X="20" Y="12" Width="330" Height="30" />
+  <UI Dialog="UserExit" Control="Description" X="20" Y="180" Width="330" Height="46"
+      Text="{\Bifroest_Font_White}Setup was interrupted. Your system has not been modified. To install [ProductName] later, run Setup again. Click Finish to exit." />
+
+  <UI Dialog="MaintenanceTypeDlg" Control="Title" X="110" Width="245" />
+  <UI Dialog="MaintenanceTypeDlg" Control="Description" X="110" Width="245"
+      Text="{\Bifroest_Font_White}Select the operation you wish to perform." />
+  <UI Dialog="VerifyReadyDlg" Control="InstallTitle" X="110" Width="245" />
+  <UI Dialog="VerifyReadyDlg" Control="ChangeTitle" X="110" Width="245" />
+  <UI Dialog="VerifyReadyDlg" Control="RepairTitle" X="110" Width="245" />
+  <UI Dialog="VerifyReadyDlg" Control="RemoveTitle" X="110" Width="245" />
+  <UI Dialog="VerifyReadyDlg" Control="UpdateTitle" X="110" Width="245" />
+  <UI Dialog="ProgressDlg" Control="TitleInstalling" X="110" Width="245" />
+  <UI Dialog="ProgressDlg" Control="TitleChanging" X="110" Width="245" />
+  <UI Dialog="ProgressDlg" Control="TitleRepairing" X="110" Width="245" />
+  <UI Dialog="ProgressDlg" Control="TitleRemoving" X="110" Width="245" />
+  <UI Dialog="ProgressDlg" Control="TitleUpdating" X="110" Width="245" />
+  <UI Dialog="FilesInUse" Control="Title" X="110" Width="245" />
+  <UI Dialog="FilesInUse" Control="Description" X="110" Width="245"
+      Text="{\Bifroest_Font_White}Close the applications listed below to continue." />
+  <UI Dialog="MsiRMFilesInUse" Control="Title" X="110" Width="245" />
+  <UI Dialog="MsiRMFilesInUse" Control="Description" X="110" Width="245"
+      Text="{\Bifroest_Font_White}Choose how to handle applications using these files." />
+  <UI Dialog="OutOfDiskDlg" Control="Title" X="110" Width="245" />
+  <UI Dialog="OutOfDiskDlg" Control="Description" X="110" Width="245"
+      Text="{\Bifroest_Font_White}Not enough disk space for installation." />
+  <UI Dialog="OutOfRbDiskDlg" Control="Title" X="110" Width="245" />
+  <UI Dialog="OutOfRbDiskDlg" Control="Description" X="110" Width="245"
+      Text="{\Bifroest_Font_White}Not enough disk space for installation." />
+</WixLocalization>

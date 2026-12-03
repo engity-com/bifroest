@@ -12,7 +12,7 @@ Using Microsoft Entra ID? Follow [SSH SSO with Microsoft Entra ID and OIDC](entr
 
 ## Prerequisites
 
-* A Linux [Bifröst host service](../../setup/on-host.md) with access to Docker.
+* A Linux [Bifröst host service](../../setup/linux.md#installation) with access to Docker.
 * A domain pointing to Bifröst, with TCP port 443 reachable.
 * An OIDC provider and the `sub` claim of the user you want to allow.
 

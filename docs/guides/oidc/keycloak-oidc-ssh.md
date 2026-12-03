@@ -17,7 +17,7 @@ prints a success message and exits.
   [Docker Desktop](https://www.docker.com/products/docker-desktop/);
   alternatively [Podman](https://podman.io/docs/installation) or
   [Podman Desktop](https://podman-desktop.io/downloads).
-* A [Bifröst executable](../../setup/distribution.md#archive-matrix).
+* A [Bifröst executable](../../setup/index.md#downloads).
 * Free ports `8080`, `8081` and `2222`.
 
 ## 1. Prepare the example {: #example-files }

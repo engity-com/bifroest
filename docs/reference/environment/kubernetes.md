@@ -7,7 +7,7 @@ toc_depth: 5
 
 When using Kubernetes environments, each user session runs in a dedicated [Pod](https://kubernetes.io/docs/concepts/workloads/pods/) inside a defined [Kubernetes cluster](https://kubernetes.io/docs/concepts/architecture/). This is in contrast to the [local environment](local.md), where each user session runs on the same host as Bifröst.
 
-To install **Bifröst itself** in a cluster, use the [Helm installation guide](../../setup/in-kubernetes.md). The chart does not grant the API credentials or RBAC permissions needed for these session Pods; configure them separately.
+To install **Bifröst itself** in a cluster, use the [Helm installation guide](../../setup/kubernetes.md). The chart does not grant the API credentials or RBAC permissions needed for these session Pods; configure them separately.
 
 ## With Bifröst
 
@@ -125,10 +125,10 @@ If this is empty, the configured namespace of the provided [config](#property-co
 If the namespace does not exist, it will be created.
 
 <<property("os", "Os", "../data-type.md#os", template_context="../context/authorization.md", default="linux")>>
-Defines the operating system the resulting container should use. There are only support values supported where also a [distribution of Bifröst](../../setup/distribution.md#compatibility) in combination with the matching value of the [arch](#property-arch) property exists.
+Defines the operating system the resulting container should use. There are only support values supported where also a [distribution of Bifröst](../../setup/index.md#downloads) in combination with the matching value of the [arch](#property-arch) property exists.
 
 <<property("arch", "Arch", "../data-type.md#arch", template_context="../context/authorization.md", default="amd64")>>
-Defines the architecture the resulting container should use. There are only support values supported where also a [distribution of Bifröst](../../setup/distribution.md#compatibility) in combination with the matching value of the [os](#property-os) property exists.
+Defines the architecture the resulting container should use. There are only support values supported where also a [distribution of Bifröst](../../setup/index.md#downloads) in combination with the matching value of the [os](#property-os) property exists.
 
 <<property("serviceAccountName", "string", template_context="../context/authorization.md", default="")>>
 Is the name of the [Kubernetes Service Account](https://kubernetes.io/docs/concepts/security/service-accounts/) which should be used by the Pod will be created.
@@ -268,7 +268,7 @@ On Windows, the command is resumed only after it has been assigned to Bifröst's
 
 On Linux, execution-scoped signaling requires Linux kernel 5.3 or later for `pidfd_open` and `pidfd_send_signal` support. The container's seccomp policy must allow both system calls; Bifröst rejects the signal request rather than falling back to an unsafe numeric PID when they are unavailable.
 
-Pods without matching declared lifecycle and IMP protocol revisions cannot be reused. A missing IMP protocol revision is treated as revision 1. A normal login rejects reuse without deleting the Pod, even when automatic cleanup is allowed. For sessions with a known, retained runtime owner, housekeeping proactively disposes known incompatible sessions as a whole, even if still active and not expired, including their environments. Unassigned or unproven sessions are not cleaned through a newly configured provider; this includes all v0.7.8 sessions and Kubernetes sessions after a process restart without a supported ownership proof. Preserve them for operator review and follow the [upgrade contract](../../setup/upgrade.md#existing-sessions-no-import). Invalid metadata or failed inspections also require operator review. Session storage is deleted only after the required cleanup succeeds and its retention period has elapsed.
+Pods without matching declared lifecycle and IMP protocol revisions cannot be reused. A missing IMP protocol revision is treated as revision 1. A normal login rejects reuse without deleting the Pod, even when automatic cleanup is allowed. For sessions with a known, retained runtime owner, housekeeping proactively disposes known incompatible sessions as a whole, even if still active and not expired, including their environments. Unassigned or unproven sessions are not cleaned through a newly configured provider. This includes Kubernetes sessions after a process restart without a supported ownership proof. Preserve them for operator review and follow the [upgrade contract](../../setup/upgrade.md#existing-sessions-no-import). Invalid metadata or failed inspections also require operator review. Session storage is deleted only after the required cleanup succeeds and its retention period has elapsed.
 
 !!! warning
     Removing the Pod can destroy Pod-local ephemeral data. Back up anything you need before upgrading or allowing disposal; persistent volumes retain their own lifecycle rules. Metadata alone is not a guarantee that the Pod or its data will be preserved.

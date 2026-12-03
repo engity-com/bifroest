@@ -1,4 +1,5 @@
 from html.parser import HTMLParser
+import json
 from pathlib import Path
 import re
 import subprocess
@@ -62,6 +63,13 @@ def build_documentation(config_file, site_dir):
 
 
 class DocumentationMetadataTest(TestCase):
+    def test_historical_v07_versions_are_confined_to_upgrade_notes(self):
+        upgrade = DOCS / 'setup/upgrade.md'
+        for page in DOCS.rglob('*.md'):
+            if page != upgrade:
+                with self.subTest(page=page.relative_to(DOCS)):
+                    self.assertNotRegex(page.read_text(encoding='utf-8'), r'\bv?0\.7\.(?:\d+|x)\b')
+
     @classmethod
     def setUpClass(cls):
         temporary = TemporaryDirectory()
@@ -116,6 +124,28 @@ class DocumentationMetadataTest(TestCase):
                      'OIDC', 'Docker', 'Podman', 'group-based access'):
             self.assertIn(term, metadata['description'])
         self.assertNotIn('dummy', metadata['description'])
+
+    def test_legacy_installation_pages_are_noindex_and_excluded_from_search(self):
+        self.assertTrue((DOCS / 'setup/distribution.md').is_file())
+        self.assertFalse(any((DOCS / 'setup/distribution').glob('*.md')))
+        search_index = json.loads((self.site / 'search/search_index.json').read_text(encoding='utf-8'))
+        locations = [entry['location'] for entry in search_index['docs']]
+        for page in ['distribution', 'on-host', 'in-docker', 'in-kubernetes']:
+            with self.subTest(page=page):
+                head = HeadMetadata(self.site / f'setup/{page}/index.html')
+                self.assertEqual(['noindex, follow'], head.meta.get(('name', 'robots')))
+                self.assertFalse(any(location.startswith(f'setup/{page}/') for location in locations))
+
+    def test_legacy_routes_resolve_to_real_pages_and_section_anchors(self):
+        script = (DOCS / 'assets/legacy-redirects.js').read_text(encoding='utf-8')
+        targets = set(re.findall(r"\['[^']*', '([^']+)'\]", script))
+        self.assertTrue(targets)
+        for target in targets:
+            with self.subTest(target=target):
+                path, _, fragment = target.partition('#')
+                page = (self.site / 'setup' / path / 'index.html').read_text(encoding='utf-8')
+                if fragment:
+                    self.assertIn(f'id="{fragment}"', page)
 
     def test_sso_pages_have_individual_search_and_social_metadata(self):
         for page in ('reference/authorization/saml',

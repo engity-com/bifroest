@@ -355,3 +355,59 @@ footer .md-footer-meta.md-typeset ul.md-footer-links > li:last-child::after {
 .md-typeset table[data-kind=compliance_matrix] thead tr:last-child th {
     padding-top: 0.5em;
 }
+
+.md-typeset table[data-kind=download_matrix] th,
+.md-typeset table[data-kind=download_matrix] td,
+.md-typeset table[data-kind=package_downloads] th,
+.md-typeset table[data-kind=package_downloads] td,
+.md-typeset table[data-kind=image_downloads] th,
+.md-typeset table[data-kind=image_downloads] td {
+    padding: .75em 1em;
+}
+
+.md-typeset table[data-kind=download_matrix] th:not(:first-child),
+.md-typeset table[data-kind=download_matrix] td:not(:first-child),
+.md-typeset table[data-kind=package_downloads] th:nth-last-child(-n+2),
+.md-typeset table[data-kind=package_downloads] td:nth-last-child(-n+2),
+.md-typeset table[data-kind=image_downloads] th:last-child,
+.md-typeset table[data-kind=image_downloads] td:last-child {
+    text-align: center;
+}
+
+.md-typeset table[data-kind=package_downloads] td[rowspan] {
+    vertical-align: middle;
+}
+
+.md-typeset .distribution-sboms {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+.md-typeset .distribution-editions,
+.md-typeset .distribution-edition {
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+    vertical-align: middle;
+}
+
+.md-typeset .distribution-edition > a,
+.md-typeset .distribution-sboms > a,
+.md-typeset .distribution-unavailable {
+    display: inline-flex;
+}
+
+.md-typeset .distribution-icon {
+    display: inline-block;
+    flex-shrink: 0;
+    height: 16px;
+    vertical-align: middle;
+}
+
+.md-typeset table[data-kind=image_downloads] td code {
+    overflow-wrap: anywhere;
+    white-space: normal;
+}

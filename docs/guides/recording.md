@@ -4,7 +4,7 @@ description: Configure session recording, generate actual SSH output, find the s
 
 # Record, find and replay a session
 
-This Linux example adds audit logging and session recording to a local-account host. It generates real SSH command output, finds the sealed Recording through the CLI and replays it. Start with an installed [Bifröst host](../setup/on-host.md) and an allowed local account.
+This Linux example adds audit logging and session recording to a local-account host. It generates real SSH command output, finds the sealed Recording through the CLI and replays it. Start with an installed [Bifröst host](../setup/linux.md#installation) and an allowed local account.
 
 ## Examples
 

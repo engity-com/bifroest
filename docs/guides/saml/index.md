@@ -13,7 +13,7 @@ Using Microsoft Entra ID? Follow [SSH SSO with Microsoft Entra ID and SAML](entr
 
 ## Prerequisites
 
-* A Linux [Bifröst host service](../../setup/on-host.md) with access to Docker.
+* A Linux [Bifröst host service](../../setup/linux.md#installation) with access to Docker.
 * A domain pointing to Bifröst, with TCP port 443 reachable for ACME.
 * A SAML 2.0 provider with a group you want to allow.
 

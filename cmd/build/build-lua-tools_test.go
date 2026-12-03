@@ -55,7 +55,11 @@ func TestLuaWorkflowSharesExistingLintJobsAndMiseSetup(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			job := jobs[name]
 			require.Equal(t, "Lint ${{ matrix.os }}", job.Name)
-			require.Equal(t, map[string]string{"contents": "read"}, job.Permissions)
+			permissions := map[string]string{"contents": "read"}
+			if job.Container.Image != "" {
+				permissions["packages"] = "read"
+			}
+			require.Equal(t, permissions, job.Permissions)
 			require.False(t, job.ContinueOnError)
 			checks, setups := 0, 0
 			for _, step := range job.Steps {

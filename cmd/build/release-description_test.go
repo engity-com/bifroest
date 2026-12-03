@@ -35,6 +35,11 @@ func testReleaseDescriptionSource() releaseDescriptionSource {
 			Sboms: releaseManifestVariantSboms{Archive: &releaseManifestSbomFiles{Spdx: archive + ".spdx.json", CycloneDx: archive + ".cdx.json"}},
 		}
 		names := []string{archive, variant.Sboms.Archive.Spdx, variant.Sboms.Archive.CycloneDx}
+		if parts[0] == "windows" {
+			variant.Installer = name + ".msi"
+			variant.Sboms.Installer = &releaseManifestSbomFiles{Spdx: variant.Installer + ".spdx.json", CycloneDx: variant.Installer + ".cdx.json"}
+			names = append(names, variant.Installer, variant.Sboms.Installer.Spdx, variant.Sboms.Installer.CycloneDx)
+		}
 		if parts[0] != "darwin" {
 			variant.Image = &releaseManifestVariantImage{Tag: manifest.Registry + ":" + parts[2] + "-1.2.3-beta1"}
 			variant.Sboms.Image = &releaseManifestSbomFiles{Spdx: name + "-image.spdx.json", CycloneDx: name + "-image.cdx.json"}
@@ -58,7 +63,7 @@ func testReleaseDescriptionSource() releaseDescriptionSource {
 	return source
 }
 
-func TestReleaseDescriptionRendersEveryAssetAndOnlyRequestedImageColumns(t *testing.T) {
+func TestReleaseDescriptionRendersOnePackageMatrixWithoutSBOMLinks(t *testing.T) {
 	source := testReleaseDescriptionSource()
 	require.NoError(t, validateReleaseDescriptionSource(source, "owner/repository", "v1.2.3-beta1"))
 	view, err := newReleaseDescriptionView(source)
@@ -66,36 +71,40 @@ func TestReleaseDescriptionRendersEveryAssetAndOnlyRequestedImageColumns(t *test
 	fragment := renderReleaseDescription(view)
 	require.Contains(t, fragment, "## Downloads")
 	require.Contains(t, fragment, "## Docker/OCI images")
+	require.NotContains(t, fragment, "## Windows MSI installers")
 	require.NotContains(t, fragment, "## Helm chart")
 	require.NotContains(t, fragment, "Reference</th>")
 	require.NotContains(t, fragment, "onclick")
 	require.NotContains(t, fragment, "<svg")
 	require.NotContains(t, fragment, "style=")
-	require.Contains(t, fragment, "<th colspan=\"3\" align=\"center\">macOS</th>")
-	require.Contains(t, fragment, "<th colspan=\"2\" align=\"center\">macOS</th>")
-	require.Contains(t, fragment, "Generic / Extended")
+	require.Contains(t, fragment, "<th align=\"center\">Linux</th><th align=\"center\">macOS</th><th align=\"center\">Windows</th>")
+	require.Equal(t, 1, strings.Count(fragment, "<table>"))
+	require.NotContains(t, fragment, "colspan")
+	require.Contains(t, fragment, "Generic | Extended")
+	require.Contains(t, fragment, `title="Download Bifröst Generic MSI installer for Windows amd64"`)
+	require.Contains(t, fragment, `title="Download Bifröst Generic ZIP package for Windows amd64"`)
+	require.Contains(t, fragment, `title="Download Bifröst Extended TGZ package for Linux amd64"`)
+	require.Contains(t, fragment, `title="Bifröst is not available as Extended edition on Windows amd64"`)
 	require.NotContains(t, fragment, "Unversioned tags")
 	require.NotContains(t, fragment, "current stable release")
 	require.Equal(t, []string{"docker pull ghcr.io/owner/repository:generic-1.2.3-beta1", "docker pull ghcr.io/owner/repository:extended-1.2.3-beta1"}, view.PullCommands)
 	require.Equal(t, 2, strings.Count(fragment, "docker pull "))
-	for _, asset := range source.Manifest.Assets {
-		require.Contains(t, fragment, "/releases/download/v1.2.3-beta1/"+asset.Name)
+	for _, variant := range source.Manifest.Variants {
+		for _, name := range releaseDescriptionPackageNames(variant) {
+			require.Contains(t, fragment, "/releases/download/v1.2.3-beta1/"+name)
+		}
 	}
-	require.Contains(t, fragment, "https://bifroest.engity.org/v1.2.3-beta1/setup/in-docker/")
+	require.NotContains(t, fragment, ".spdx.json")
+	require.NotContains(t, fragment, ".cdx.json")
+	require.NotContains(t, fragment, "SPDX")
+	require.NotContains(t, fragment, "CycloneDX")
+	require.Contains(t, fragment, "https://bifroest.engity.org/v1.2.3-beta1/setup/docker/")
 	var preview bytes.Buffer
 	require.NoError(t, renderReleaseDescriptionPreview(&preview, view))
 	require.Contains(t, preview.String(), "No GitHub release was changed")
-	icons := strings.NewReplacer(
-		releaseDescriptionDownloadIconURL, releaseDescriptionDownloadIconFilename,
-		releaseDescriptionUnavailableIconURL, releaseDescriptionUnavailableIconFilename,
-		releaseDescriptionSeparatorIconURL, releaseDescriptionSeparatorIconFilename,
-	)
-	require.Contains(t, preview.String(), icons.Replace(string(view.ArchiveTable)))
-	require.Contains(t, preview.String(), icons.Replace(string(view.ImageTable)))
+	require.Contains(t, preview.String(), strings.ReplaceAll(string(view.DownloadTable), releaseDescriptionIconBaseURL, ""))
 	require.Contains(t, preview.String(), "img-src 'self'")
-	require.NotContains(t, preview.String(), releaseDescriptionDownloadIconURL)
-	require.NotContains(t, preview.String(), releaseDescriptionUnavailableIconURL)
-	require.NotContains(t, preview.String(), releaseDescriptionSeparatorIconURL)
+	require.NotContains(t, preview.String(), releaseDescriptionIconBaseURL)
 	require.NotContains(t, preview.String(), "data:")
 	require.NotContains(t, preview.String(), "Unversioned tags")
 	require.Equal(t, 2, strings.Count(preview.String(), "docker pull "))
@@ -107,75 +116,196 @@ func TestReleaseDescriptionRendersEveryAssetAndOnlyRequestedImageColumns(t *test
 func TestReleaseDescriptionTablesUseGitHubCompatibleIconsAndAlignment(t *testing.T) {
 	view, err := newReleaseDescriptionView(testReleaseDescriptionSource())
 	require.NoError(t, err)
-	for _, table := range []string{string(view.ArchiveTable), string(view.ImageTable)} {
-		document, err := html.Parse(strings.NewReader(table))
-		require.NoError(t, err)
-		images := 0
-		downloads := 0
-		unavailable := 0
-		separators := 0
-		artifactCells := 0
-		cells := 0
-		for node := range document.Descendants() {
-			if node.Type != html.ElementNode {
+	document, err := html.Parse(strings.NewReader(string(view.DownloadTable)))
+	require.NoError(t, err)
+	var actual [][][]string
+	for node := range document.Descendants() {
+		if node.Type != html.ElementNode || node.Data != "tr" || node.Parent.Data != "tbody" {
+			continue
+		}
+		var row [][]string
+		for cell := range node.ChildNodes() {
+			if cell.Type != html.ElementNode {
 				continue
 			}
-			attributes := make(map[string]string)
-			for _, attribute := range node.Attr {
-				attributes[attribute.Key] = attribute.Val
+			attributes := releaseDescriptionTestAttributes(cell)
+			if cell == node.FirstChild {
+				require.Equal(t, "left", attributes["align"])
+				continue
 			}
-			switch node.Data {
-			case "td", "th":
-				cells++
-				if node.Parent.FirstChild == node {
-					// The first header of the second row is a data column, not Architecture.
-					if node.Data == "td" || attributes["rowspan"] == "2" {
-						require.Equal(t, "left", attributes["align"])
+			require.Equal(t, "center", attributes["align"])
+			var icons []string
+			var halves [2][]*html.Node
+			side := 0
+			for child := range cell.ChildNodes() {
+				if child.Type == html.TextNode {
+					require.Empty(t, strings.TrimSpace(child.Data), "spacing must use fixed-size images, not text glyphs")
+				}
+			}
+			for image := range cell.Descendants() {
+				if image.Type == html.ElementNode && image.Data == "img" {
+					filename := strings.TrimPrefix(releaseDescriptionTestAttributes(image)["src"], releaseDescriptionIconBaseURL)
+					icons = append(icons, filename)
+					if filename == releaseDescriptionSeparatorIconFilename {
+						side++
 						continue
 					}
+					require.Less(t, side, len(halves))
+					halves[side] = append(halves[side], image)
 				}
-				require.Equal(t, "center", attributes["align"])
-				if node.Data == "td" {
-					artifactCells++
-					for child := range node.ChildNodes() {
-						if child.Type == html.TextNode {
-							require.Empty(t, strings.TrimSpace(child.Data), "icons and separator must not mix SVGs with text glyphs")
-						}
-					}
-				}
-			case "img":
-				images++
-				width := "16"
-				switch attributes["src"] {
-				case releaseDescriptionDownloadIconURL:
-					downloads++
-					require.Equal(t, "a", node.Parent.Data)
-				case releaseDescriptionUnavailableIconURL:
-					unavailable++
-					require.Equal(t, "td", node.Parent.Data)
-					require.Contains(t, attributes["title"], "is not available")
-					require.Equal(t, attributes["title"], attributes["aria-label"])
-				case releaseDescriptionSeparatorIconURL:
-					separators++
-					width = "8"
-					require.Equal(t, "td", node.Parent.Data)
-					require.Equal(t, "true", attributes["aria-hidden"])
-				default:
-					t.Fatalf("unexpected release icon URL %q", attributes["src"])
-				}
-				require.Equal(t, width, attributes["width"])
-				require.Equal(t, "16", attributes["height"])
-				require.Equal(t, "middle", attributes["align"])
-				require.NotEmpty(t, attributes["alt"])
+			}
+			require.Equal(t, 1, side)
+			require.Equal(t, releaseDescriptionTestCenteredHalfWidth(t, halves[0]), releaseDescriptionTestCenteredHalfWidth(t, halves[1]))
+			row = append(row, icons)
+		}
+		actual = append(actual, row)
+	}
+	require.Equal(t, [][][]string{
+		{
+			{"tgz.github.svg", "separator.svg", "tgz.github.svg"},
+			{"unavailable.svg", "separator.svg", "unavailable.svg"},
+			{"msi.github.svg", "zip.github.svg", "separator.svg", "empty.svg", "unavailable.svg", "empty.svg"},
+		},
+		{
+			{"tgz.github.svg", "separator.svg", "unavailable.svg"},
+			{"tgz.github.svg", "separator.svg", "unavailable.svg"},
+			{"empty.svg", "unavailable.svg", "empty.svg", "separator.svg", "empty.svg", "unavailable.svg", "empty.svg"},
+		},
+	}, actual)
+
+	// This includes the legend, not just the table: every unlinked image needs
+	// a picture wrapper to stop GitHub from linking to the image itself.
+	document, err = html.Parse(strings.NewReader(renderReleaseDescription(view)))
+	require.NoError(t, err)
+	for node := range document.Descendants() {
+		if node.Type != html.ElementNode || node.Data != "img" {
+			continue
+		}
+		attributes := releaseDescriptionTestAttributes(node)
+		if attributes["src"] == releaseDescriptionEmptyIconURL {
+			require.Equal(t, "8", attributes["width"], "a spare 16 px slot is split into two 8 px spacers")
+		} else {
+			require.Equal(t, "16", attributes["width"])
+		}
+		require.Equal(t, "16", attributes["height"])
+		require.NotContains(t, attributes, "align")
+		require.Contains(t, attributes, "alt")
+		filename := strings.TrimPrefix(attributes["src"], releaseDescriptionIconBaseURL)
+		switch filename {
+		case releaseDescriptionUnavailableIconFilename:
+			require.Equal(t, "picture", node.Parent.Data)
+			if attributes["title"] != "" {
+				require.Regexp(t, `^Bifröst is not available as (Generic|Extended) edition on (Linux|macOS|Windows) (amd64|arm64)$`, attributes["title"])
+				require.Equal(t, attributes["title"], attributes["aria-label"])
+			}
+		case releaseDescriptionEmptyIconFilename, releaseDescriptionSeparatorIconFilename:
+			require.Equal(t, "picture", node.Parent.Data)
+			require.Equal(t, "true", attributes["aria-hidden"])
+		default:
+			require.Contains(t, []string{"msi.github.svg", "zip.github.svg", "tgz.github.svg"}, filename)
+			require.Equal(t, "a", node.Parent.Data)
+			link := releaseDescriptionTestAttributes(node.Parent)
+			require.Regexp(t, `^Download Bifröst (Generic|Extended) (MSI installer|ZIP package|TGZ package) for (Linux|macOS|Windows) (amd64|arm64)$`, link["title"])
+			require.Equal(t, link["title"], link["aria-label"])
+			require.Equal(t, link["title"], attributes["title"])
+			require.NotEmpty(t, attributes["alt"])
+		}
+	}
+}
+
+func releaseDescriptionTestCenteredHalfWidth(t *testing.T, images []*html.Node) int {
+	t.Helper()
+	require.NotEmpty(t, images)
+	totalWidth := 0
+	for _, image := range images {
+		width, err := strconv.Atoi(releaseDescriptionTestAttributes(image)["width"])
+		require.NoError(t, err)
+		totalWidth += width
+	}
+	paddingWidth := func(image *html.Node) int {
+		attributes := releaseDescriptionTestAttributes(image)
+		if attributes["src"] != releaseDescriptionEmptyIconURL {
+			return 0
+		}
+		width, err := strconv.Atoi(attributes["width"])
+		require.NoError(t, err)
+		return width
+	}
+	require.Equal(t, paddingWidth(images[0]), paddingWidth(images[len(images)-1]), "visible icons must have equal padding on both sides")
+	return totalWidth
+}
+
+func releaseDescriptionTestAttributes(node *html.Node) map[string]string {
+	attributes := make(map[string]string)
+	for _, attribute := range node.Attr {
+		attributes[attribute.Key] = attribute.Val
+	}
+	return attributes
+}
+
+func TestReleaseDescriptionPackageFormats(t *testing.T) {
+	for _, name := range []string{"a.tgz", "a.tar.gz", "a.zip", "a.msi", "a.deb", "a.rpm"} {
+		t.Run(name, func(t *testing.T) {
+			filename, format, err := releaseDescriptionPackageIcon(name)
+			require.NoError(t, err)
+			require.Equal(t, strings.ToLower(format)+".github.svg", filename)
+			raw, err := readReleaseDescriptionIcon(filename)
+			require.NoError(t, err)
+			require.Contains(t, string(raw), `width="16" height="16"`)
+		})
+	}
+	_, _, err := releaseDescriptionPackageIcon("a.unknown")
+	require.ErrorContains(t, err, "unsupported release package format")
+}
+
+func TestReleaseDescriptionUsesOnlyTheRequiredSlotsAndIsOrderIndependent(t *testing.T) {
+	source := testReleaseDescriptionSource()
+	source.Manifest.Variants[4].Installer = ""
+	source.Manifest.Variants[4].Sboms.Installer = nil
+	first, err := newReleaseDescriptionView(source)
+	require.NoError(t, err)
+	require.NotContains(t, string(first.DownloadTable), "empty.svg")
+	require.NotContains(t, string(first.DownloadTable), "msi.github.svg")
+
+	for left, right := 0, len(source.Manifest.Variants)-1; left < right; left, right = left+1, right-1 {
+		source.Manifest.Variants[left], source.Manifest.Variants[right] = source.Manifest.Variants[right], source.Manifest.Variants[left]
+	}
+	second, err := newReleaseDescriptionView(source)
+	require.NoError(t, err)
+	require.Equal(t, first, second)
+}
+
+func TestReleaseDescriptionDoesNotInventDownloadsForMissingArchitectures(t *testing.T) {
+	source := testReleaseDescriptionSource()
+	variant := source.Manifest.Variants[0]
+	variant.Architecture = "386"
+	variant.Archive = "bifroest-linux-386-generic.tgz"
+	source.Manifest.Variants = append(source.Manifest.Variants, variant)
+	view, err := newReleaseDescriptionView(source)
+	require.NoError(t, err)
+	document, err := html.Parse(strings.NewReader(string(view.DownloadTable)))
+	require.NoError(t, err)
+	for node := range document.Descendants() {
+		if node.Type != html.ElementNode || node.Data != "tr" || node.Parent.Data != "tbody" {
+			continue
+		}
+		code := node.FirstChild.FirstChild
+		require.Equal(t, "386", code.FirstChild.Data)
+		require.Equal(t, 1, strings.Count(string(view.DownloadTable), "/"+variant.Archive+`"`))
+		lastCell := node.LastChild
+		var icons []string
+		for child := range lastCell.Descendants() {
+			if child.Type == html.ElementNode && child.Data == "a" {
+				t.Fatal("missing Windows 386 variants must not contain download links")
+			}
+			if child.Type == html.ElementNode && child.Data == "img" {
+				icons = append(icons, strings.TrimPrefix(releaseDescriptionTestAttributes(child)["src"], releaseDescriptionIconBaseURL))
 			}
 		}
-		require.Positive(t, cells)
-		require.Positive(t, images)
-		require.Positive(t, downloads)
-		require.Positive(t, unavailable)
-		require.Equal(t, artifactCells, separators)
-		require.Equal(t, 3*artifactCells, images, "each cell must contain two icons and one SVG separator")
+		require.Equal(t, []string{"empty.svg", "unavailable.svg", "empty.svg", "separator.svg", "empty.svg", "unavailable.svg", "empty.svg"}, icons)
+		return
 	}
+	t.Fatal("no architecture rows rendered")
 }
 
 func TestReleaseDescriptionIncludesHelmOnlyForPublishedMatchingChart(t *testing.T) {
@@ -215,6 +345,10 @@ func TestReleaseDescriptionManifestValidation(t *testing.T) {
 		{"missing SBOM", func(s *releaseDescriptionSource) { s.Manifest.Variants[0].Sboms.Archive = nil }},
 		{"image without SBOM", func(s *releaseDescriptionSource) { s.Manifest.Variants[0].Sboms.Image = nil }},
 		{"SBOM without image", func(s *releaseDescriptionSource) { s.Manifest.Variants[0].Image = nil }},
+		{"installer without SBOM", func(s *releaseDescriptionSource) { s.Manifest.Variants[4].Sboms.Installer = nil }},
+		{"SBOM without installer", func(s *releaseDescriptionSource) { s.Manifest.Variants[4].Installer = "" }},
+		{"unknown installer", func(s *releaseDescriptionSource) { s.Manifest.Variants[4].Installer = "missing.msi" }},
+		{"invalid installer platform", func(s *releaseDescriptionSource) { s.Manifest.Variants[4].Os = "darwin" }},
 		{"duplicate variant", func(s *releaseDescriptionSource) {
 			s.Manifest.Variants = append(s.Manifest.Variants, s.Manifest.Variants[0])
 		}},
@@ -310,14 +444,12 @@ func TestReleaseDescriptionPreviewIsReadOnlyAndPaginatesAssets(t *testing.T) {
 	for _, request := range api.requests {
 		require.True(t, strings.HasPrefix(request, "GET "), request)
 	}
-	for _, name := range []string{"preview.html", releaseDescriptionDownloadIconFilename, releaseDescriptionUnavailableIconFilename, releaseDescriptionSeparatorIconFilename, "artifacts.md", "release-notes.md", "release.json", releaseManifestFilename} {
+	for _, name := range append([]string{"preview.html", "artifacts.md", "release-notes.md", "release.json", releaseManifestFilename}, releaseDescriptionIconFilenames...) {
 		require.FileExists(t, filepath.Join(options.output, name))
 	}
-	for filename, expected := range map[string][]byte{
-		releaseDescriptionDownloadIconFilename:    releaseDescriptionDownloadIcon,
-		releaseDescriptionUnavailableIconFilename: releaseDescriptionUnavailableIcon,
-		releaseDescriptionSeparatorIconFilename:   releaseDescriptionSeparatorIcon,
-	} {
+	for _, filename := range releaseDescriptionIconFilenames {
+		expected, err := os.ReadFile(filepath.Join("../../docs/assets/downloads", filename))
+		require.NoError(t, err)
 		actual, err := os.ReadFile(filepath.Join(options.output, filename))
 		require.NoError(t, err)
 		require.Equal(t, expected, actual)
@@ -349,6 +481,20 @@ func TestReleaseDescriptionUpdateReReadsManualNotesAndOnlyPatchesBody(t *testing
 	require.Len(t, api.patches, 1, "unchanged descriptions must not cause another PATCH")
 }
 
+func TestReleaseDescriptionUpdatePrependsWhenCurrentBodyHasNoMarker(t *testing.T) {
+	manualNotes := "Latest manual notes\n\nPreserve this footer\n"
+	api := &releaseDescriptionTestAPI{source: testReleaseDescriptionSource(), currentBody: manualNotes}
+	repository := newDependencyTestRepo(newDependencyTestGitHubClient(t, api.serve))
+	repository.githubToken = "test-token"
+	options := &releaseDescriptionOptions{repository: repository, tag: "v1.2.3-beta1"}
+	require.NoError(t, options.run(t.Context(), true))
+	api.Lock()
+	defer api.Unlock()
+	require.Len(t, api.patches, 1)
+	require.True(t, strings.HasPrefix(api.source.Release.GetBody(), releaseArtifactsBegin+"\n\n## Downloads"))
+	require.True(t, strings.HasSuffix(api.source.Release.GetBody(), "\n\n"+manualNotes))
+}
+
 func TestReleaseDescriptionUpdateFailsWithoutWritingForInvalidCurrentBodyOrStatus(t *testing.T) {
 	for _, statusChanged := range []bool{false, true} {
 		t.Run(strconv.FormatBool(statusChanged), func(t *testing.T) {
@@ -375,6 +521,7 @@ func TestReleaseDescriptionSnapshotAndCLIWorkWithoutCredentialsOrNetwork(t *test
 	bodyFile := filepath.Join(t.TempDir(), "description.md")
 	require.NoError(t, os.WriteFile(bodyFile, []byte("My own notes\n"+releaseArtifactsPlaceholder), 0644))
 	output := t.TempDir()
+	t.Chdir(t.TempDir()) // Embedded canonical icons must not depend on the checkout.
 	app := kingpin.New("build", "test")
 	repository := newRepo(&base{})
 	initReleaseDescription(context.Background(), app, repository)

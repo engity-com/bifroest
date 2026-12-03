@@ -1,31 +1,44 @@
 ---
-description: How to get started with Bifröst? How to install, configure and run it.
+description: Download and install Bifröst on Windows, Linux or macOS, in Docker, in Kubernetes with Helm, or in GitHub Actions.
 toc_depth: 2
 ---
 
-# Getting started
+# Installing Bifröst
 
-Bifröst is available as a host binary, an OCI/Docker image, or a Helm chart for Kubernetes.
+Bifröst runs as a host service ([Linux](linux.md), [macOS](macos.md) or [Windows](windows.md)), an [OCI/Docker image](docker.md), or a [Helm](kubernetes.md) deployment. Choose your platform below: its page includes downloads, requirements, package-specific SBOMs and installation instructions.
 
-For OIDC login, an SSH gateway or session recording, see the [task guides](../guides/index.md).
+Updating an existing installation? Read the [upgrade notes](upgrade.md) first. For production and HA deployments, see [operations and availability](operations.md).
 
-For production and HA deployments, see the [operations and availability guide](operations.md): TCP load balancing, instance-local state and recovery.
 
-## Installation
+## Choose your installation {: #installation}
 
-Choose a host, Docker or Kubernetes installation to run a Bifröst server. Use GitHub Actions to make the command line available in a workflow.
+| Platform | Use it when |
+| --- | --- |
+| [Docker/OCI](docker.md) | Run Bifröst with your container runtime, mounted configuration and durable storage. |
+| [GitHub Actions](github-actions.md) | Download verified archives and add the executable to `PATH` in a workflow job. |
+| [Kubernetes/Helm](kubernetes.md) | Operate Bifröst in an existing cluster with persistent volumes and enforced NetworkPolicy. |
+| [Linux](linux.md) | Run a host service; choose Extended for PAM password authentication with local accounts. |
+| [macOS](macos.md) | Run a host service on Apple Silicon or Intel. |
+| [Windows](windows.md) | Install with an MSI wizard, or extract a ZIP package and manage the service yourself. |
 
-| Installation | Use it when | Prerequisites |
-| --- | --- | --- |
-| [On host](on-host.md) | Bifröst should run as a system service, including access to local accounts. | A supported host and the service privileges required by your flows. |
-| [In Docker](in-docker.md) | You already operate container services. | Docker, mounted configuration and durable storage; runtime access only if your flows need it. |
-| [In Kubernetes with Helm](in-kubernetes.md) | You want to operate Bifröst in an existing cluster. | Persistent volumes, enforced NetworkPolicy and a configured access flow. |
-| [In GitHub Actions](github-actions.md) | You want to automate Bifröst commands, such as offline configuration tests. | A repository with GitHub Actions enabled. |
+Installing Bifröst in a container or Pod does not automatically grant access to host accounts or permission to create session containers or Pods.
 
-See the [distribution matrices](distribution.md#compatibility) for platform and edition support. Installing Bifröst in a container or Pod does not automatically grant access to host accounts or permission to create session containers or Pods.
+## Quick Downloads {: #downloads}
 
-If you're still not sure which to pick, see the [use cases](../usecases.md).
+Packages for **<<release_name()>>**.
+
+<<download_matrix()>>
+
+Each cell shows **Generic | Extended**, with all available package formats on each side. An empty circle means that edition is not available. Hover or focus an icon for its description.
+
+Verify your package with [the SHA-256 checksum file](<<release_asset_url("bifroest-checksums.txt")>>). The [release manifest](<<release_asset_url("bifroest-release-manifest.json")>>) identifies its packages, images and SBOMs.
+
+## Checksums, licenses and SBOMs
+
+Every package and container image includes the project license, applicable license texts and its own `THIRD_PARTY_NOTICES.txt`, including notices for the [browser components](../legal/license.md#embedded-browser-components). Archives place these files at the top level; MSI installers put them beside the executable.
+
+SPDX and CycloneDX SBOMs are inventories, not signatures. Download the matching inventory on the [Windows](windows.md#packages), [Linux](linux.md#packages), [macOS](macos.md#packages), or [Docker/OCI](docker.md#image-sboms) page. Each describes one particular package or platform image, so MSI, ZIP and image inventories remain separate.
 
 ## What's next?
 
-Read [Use-Cases](../usecases.md) and [the configuration documentation](../reference/configuration.md) to see what you can do more with Bifröst.
+For OIDC login, an SSH gateway or session recording, follow the [task guides](../guides/index.md). See the [use cases](../usecases.md) and [configuration reference](../reference/configuration.md) to choose your access policy.

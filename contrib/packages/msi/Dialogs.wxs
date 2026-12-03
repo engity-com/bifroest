@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Fragment>
+    <!-- Windows 10/Server support PNGs directly in MSI bitmap controls. Keep the
+         supplied 4x artwork intact; the controls scale it to their display DPI. -->
+    <WixVariable Id="WixUIBannerBmp" Value="Banner.png" />
+    <WixVariable Id="WixUIDialogBmp" Value="Welcome.png" />
+    <UI Id="BifroestUI">
+      <TextStyle Id="WixUI_Font_Normal" FaceName="Tahoma" Size="8" />
+      <TextStyle Id="WixUI_Font_Bigger" FaceName="Tahoma" Size="12" Red="255" Green="255" Blue="255" />
+      <TextStyle Id="WixUI_Font_Title" FaceName="Tahoma" Size="9" Bold="yes" Red="255" Green="255" Blue="255" />
+      <TextStyle Id="Bifroest_Font_White" FaceName="Tahoma" Size="8" Red="255" Green="255" Blue="255" />
+      <Property Id="DefaultUIFont" Value="WixUI_Font_Normal" />
+      <Property Id="BIFROEST_SCOPE" Value="machine" />
+      <Property Id="BIFROEST_UI_SERVICE_MODE" Value="enabled" />
+
+      <!-- Reuse the actual standard WiX dialogs and UI resources with our logo.
+           Only our installation options and optional license viewer are custom. -->
+      <DialogRef Id="WelcomeDlg" />
+      <DialogRef Id="VerifyReadyDlg" />
+      <DialogRef Id="MaintenanceWelcomeDlg" />
+      <DialogRef Id="MaintenanceTypeDlg" />
+      <DialogRef Id="PrepareDlg" />
+      <DialogRef Id="ProgressDlg" />
+      <DialogRef Id="ExitDialog" />
+      <DialogRef Id="FatalError" />
+      <DialogRef Id="UserExit" />
+      <DialogRef Id="ErrorDlg" />
+      <DialogRef Id="FilesInUse" />
+      <DialogRef Id="MsiRMFilesInUse" />
+
+      <Dialog Id="OptionsDlg" Width="370" Height="270" Title="[ProductName] Setup">
+        <Control Id="BannerBitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="44"
+                 TabSkip="no" Text="WixUI_Bmp_Banner" />
+        <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
+        <Control Id="Title" Type="Text" X="110" Y="6" Width="245" Height="15" Transparent="yes"
+                 NoPrefix="yes" Text="{\WixUI_Font_Title}Installation options" />
+        <Control Id="Description" Type="Text" X="110" Y="23" Width="245" Height="15" Transparent="yes"
+                 NoPrefix="yes" Text="{\Bifroest_Font_White}Choose installation scope and service mode." />
+        <Control Id="Scope" Type="RadioButtonGroup" X="20" Y="57" Width="330" Height="48" Property="BIFROEST_SCOPE">
+          <RadioButtonGroup Property="BIFROEST_SCOPE">
+            <RadioButton Value="machine" X="0" Y="0" Width="325" Height="18" Text="For all users (requires administrator permission)" />
+            <RadioButton Value="user" X="0" Y="23" Width="325" Height="18" Text="Only for me (in my user profile)" />
+          </RadioButtonGroup>
+        </Control>
+        <Control Id="ServiceHeading" Type="Text" X="20" Y="111" Width="330" Height="12" Text="Installation mode" />
+        <Control Id="ServiceMode" Type="RadioButtonGroup" X="20" Y="127" Width="330" Height="64"
+                 Property="BIFROEST_UI_SERVICE_MODE"
+                 HideCondition="BIFROEST_SCOPE = &quot;user&quot;" ShowCondition="BIFROEST_SCOPE = &quot;machine&quot;">
+          <RadioButtonGroup Property="BIFROEST_UI_SERVICE_MODE">
+            <RadioButton Value="enabled" X="0" Y="0" Width="325" Height="18" Text="Install service, start now and automatically" />
+            <RadioButton Value="disabled" X="0" Y="22" Width="325" Height="18" Text="Install service, but leave it disabled" />
+            <RadioButton Value="binaries" X="0" Y="44" Width="325" Height="18" Text="Install program files only (no service)" />
+          </RadioButtonGroup>
+        </Control>
+        <Control Id="UserMode" Type="Text" X="20" Y="127" Width="330" Height="18"
+                 Text="Install program files only (no service)" Hidden="yes"
+                 HideCondition="BIFROEST_SCOPE = &quot;machine&quot;" ShowCondition="BIFROEST_SCOPE = &quot;user&quot;" />
+        <Control Id="Notice" Type="Text" X="20" Y="198" Width="330" Height="29"
+                 Text="A disabled service cannot start until enabled. A user-only installation never installs a system service. The program directory is added to PATH." />
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="License" Type="PushButton" X="20" Y="243" Width="100" Height="17" Text="View license">
+          <Publish Event="SpawnDialog" Value="LicenseDlg" />
+        </Control>
+        <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)">
+          <Publish Event="NewDialog" Value="WelcomeDlg" />
+        </Control>
+        <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="!(loc.WixUINext)">
+          <Publish Property="ALLUSERS" Value="1" Order="1" Condition="BIFROEST_SCOPE = &quot;machine&quot;" />
+          <Publish Property="ALLUSERS" Value="{}" Order="2" Condition="BIFROEST_SCOPE = &quot;user&quot;" />
+          <Publish Property="MSIINSTALLPERUSER" Value="1" Order="3" Condition="BIFROEST_SCOPE = &quot;user&quot;" />
+          <Publish Property="MSIINSTALLPERUSER" Value="{}" Order="4" Condition="BIFROEST_SCOPE = &quot;machine&quot;" />
+          <Publish Property="BIFROEST_INSTALLSERVICE" Value="0" Order="5" />
+          <Publish Property="BIFROEST_INSTALLSERVICE" Value="1" Order="6"
+                   Condition="BIFROEST_SCOPE = &quot;machine&quot; AND (BIFROEST_UI_SERVICE_MODE = &quot;enabled&quot; OR BIFROEST_UI_SERVICE_MODE = &quot;disabled&quot;)" />
+          <Publish Property="BIFROEST_STARTSERVICE" Value="0" Order="7" />
+          <Publish Property="BIFROEST_STARTSERVICE" Value="1" Order="8"
+                   Condition="BIFROEST_SCOPE = &quot;machine&quot; AND BIFROEST_UI_SERVICE_MODE = &quot;enabled&quot;" />
+          <!-- Costing has already happened, as in the standard wizard. Update
+               the complete vendor subtree through MSI's directory API, not
+               just a property that would leave cached child paths unchanged. -->
+          <Publish Property="EngityFolder" Value="[LocalAppDataFolder]Programs\Engity" Order="9"
+                   Condition="BIFROEST_SCOPE &lt;&gt; BIFROEST_UI_APPLIED_SCOPE AND BIFROEST_SCOPE = &quot;user&quot;" />
+          <Publish Property="EngityFolder" Value="[BIFROEST_MACHINE_PROGRAMS]\Engity" Order="10"
+                   Condition="BIFROEST_SCOPE &lt;&gt; BIFROEST_UI_APPLIED_SCOPE AND BIFROEST_SCOPE = &quot;machine&quot;" />
+          <Publish Event="SetTargetPath" Value="EngityFolder" Order="11" Condition="BIFROEST_SCOPE &lt;&gt; BIFROEST_UI_APPLIED_SCOPE" />
+          <Publish Property="INSTALLFOLDER" Value="[BIFROEST_EXPLICIT_INSTALLFOLDER]" Order="12" Condition="BIFROEST_EXPLICIT_INSTALLFOLDER" />
+          <Publish Event="SetTargetPath" Value="INSTALLFOLDER" Order="13" Condition="BIFROEST_EXPLICIT_INSTALLFOLDER" />
+          <Publish Property="BIFROEST_UI_APPLIED_SCOPE" Value="[BIFROEST_SCOPE]" Order="14" />
+          <Publish Event="NewDialog" Value="VerifyReadyDlg" Order="15" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="!(loc.WixUICancel)">
+          <Publish Event="SpawnDialog" Value="CancelDlg" />
+        </Control>
+      </Dialog>
+
+      <!-- SpawnDialog is modal; Return closes only this viewer and keeps all
+           choices on OptionsDlg. There is deliberately no acceptance property. -->
+      <Dialog Id="LicenseDlg" Width="370" Height="300" Title="[ProductName] - Apache License 2.0">
+        <Control Id="BannerBitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="44"
+                 TabSkip="no" Text="WixUI_Bmp_Banner" />
+        <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
+        <Control Id="Title" Type="Text" X="110" Y="15" Width="245" Height="18" Transparent="yes"
+                 Text="{\WixUI_Font_Title}Apache License, Version 2.0" />
+        <Control Id="LicenseText" Type="ScrollableText" X="20" Y="55" Width="330" Height="203" Sunken="yes" TabSkip="no">
+          <Text SourceFile="payload\LICENSE.rtf" />
+        </Control>
+        <Control Id="Close" Type="PushButton" X="294" Y="273" Width="56" Height="17"
+                 Default="yes" Cancel="yes" Text="Close">
+          <Publish Event="EndDialog" Value="Return" />
+        </Control>
+      </Dialog>
+
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="OptionsDlg" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="OptionsDlg" Order="1" Condition="NOT Installed" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="MaintenanceTypeDlg" Order="2" Condition="Installed" />
+      <Publish Dialog="MaintenanceWelcomeDlg" Control="Next" Event="NewDialog" Value="MaintenanceTypeDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="Back" Event="NewDialog" Value="MaintenanceWelcomeDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="RepairButton" Event="NewDialog" Value="VerifyReadyDlg" Order="2" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="RemoveButton" Event="NewDialog" Value="VerifyReadyDlg" Order="2" />
+      <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return" Order="999" />
+
+      <InstallUISequence>
+        <Show Dialog="override WelcomeDlg" After="CostFinalize" Condition="NOT Installed AND NOT REMOVE" />
+        <Show Dialog="override MaintenanceWelcomeDlg" After="CostFinalize" Condition="Installed AND NOT REMOVE AND NOT REINSTALL" />
+      </InstallUISequence>
+    </UI>
+    <UIRef Id="WixUI_Common" />
+  </Fragment>
+</Wix>

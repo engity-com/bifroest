@@ -95,3 +95,24 @@ path = ["web/src/ui/LeftPanelCloseIcon.tsx","web/src/ui/LicenseIcon.tsx","web/sr
 precedence = "override"
 SPDX-FileCopyrightText = ["Google LLC", "2026 Engity GmbH"]
 SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = [
+  "docs/assets/downloads/tgz.svg",
+  "docs/assets/downloads/zip.svg",
+  "docs/assets/downloads/msi.svg",
+  "docs/assets/downloads/deb.svg",
+  "docs/assets/downloads/rpm.svg",
+  "docs/assets/downloads/spdx.svg",
+  "docs/assets/downloads/cyclonedx.svg",
+  "docs/assets/downloads/tgz.github.svg",
+  "docs/assets/downloads/zip.github.svg",
+  "docs/assets/downloads/msi.github.svg",
+  "docs/assets/downloads/deb.github.svg",
+  "docs/assets/downloads/rpm.github.svg",
+  "docs/assets/downloads/spdx.github.svg",
+  "docs/assets/downloads/cyclonedx.github.svg",
+]
+precedence = "override"
+SPDX-FileCopyrightText = ["Google LLC", "2026 Engity GmbH"]
+SPDX-License-Identifier = "Apache-2.0"

@@ -233,7 +233,7 @@ http:
 
 The backend connection is unencrypted. Restrict that port to the ingress and apply the [header and rewrite contract](#upstream-forwarded-headers). Set `defaultPort` as well if the public HTTPS port is not `443`.
 
-For Kubernetes, see [HTTP ingress with Helm](../../../setup/in-kubernetes.md#http-ingress).
+For Kubernetes, see [HTTP ingress with Helm](../../../setup/kubernetes.md#http-ingress).
 
 ## Compatibility
 

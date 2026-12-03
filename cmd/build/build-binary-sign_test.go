@@ -111,10 +111,18 @@ func TestPrepareDarwinReleaseOwnsCredentialLifecycle(t *testing.T) {
 	build.binary.darwinNotaryKey = "notary-key"
 	build.binary.darwinNotaryKeyId = "KEYID"
 	build.binary.darwinNotaryIssuer = "ISSUER"
-	build.binary.darwinReleaseRequired = true
 	artifact := testReleaseManifestFile(t, buildContext, &bib.Platform{Os: sys.OsDarwin, Arch: sys.ArchArm64, Edition: sys.EditionGeneric}, buildArtifactTypeBinary, "bifroest", "#!/bin/sh\necho version\n", nil)
 	require.NoError(t, gos.Chmod(artifact.filepath, 0755))
 
+	require.NoError(t, build.binary.prepareDarwinBinary(t.Context(), artifact))
+	unsigned, err := gos.ReadFile(logFilename)
+	require.NoError(t, err)
+	for _, forbidden := range []string{"security ", "codesign ", "xcrun ", "spctl "} {
+		require.NotContains(t, string(unsigned), forbidden, "configured credentials must never enable signing")
+	}
+	build.binary.darwinReleaseRequired = true
+	require.ErrorContains(t, build.binary.prepareDarwinBinary(t.Context(), artifact), "signing is disabled")
+	build.binary.sign = true
 	require.NoError(t, build.binary.prepareDarwinBinary(t.Context(), artifact))
 	raw, err := gos.ReadFile(logFilename)
 	require.NoError(t, err)
@@ -216,6 +224,7 @@ func TestParseDarwinKeychainSearchList(t *testing.T) {
 
 func TestPrepareDarwinReleaseRejectsIncompleteCredentials(t *testing.T) {
 	build, buildContext := testReleaseManifestBuild(t)
+	build.binary.sign = true
 	artifact := testReleaseManifestFile(t, buildContext, &bib.Platform{Os: sys.OsDarwin}, buildArtifactTypeBinary, "bifroest", "binary", nil)
 	build.binary.darwinCertificate = "certificate"
 	require.ErrorContains(t, build.binary.prepareDarwinBinary(t.Context(), artifact), "must be configured together")

@@ -256,15 +256,21 @@ func writeReleaseDescriptionPreview(directory string, source releaseDescriptionS
 		raw  []byte
 	}{
 		{"preview.html", preview.Bytes()},
-		{releaseDescriptionDownloadIconFilename, releaseDescriptionDownloadIcon},
-		{releaseDescriptionUnavailableIconFilename, releaseDescriptionUnavailableIcon},
-		{releaseDescriptionSeparatorIconFilename, releaseDescriptionSeparatorIcon},
 		{"artifacts.md", []byte(fragment)},
 		{"release-notes.md", []byte(body)},
 		{"release.json", release},
 		{releaseManifestFilename, manifest},
 	} {
 		if err := os.WriteFile(filepath.Join(directory, file.name), file.raw, 0644); err != nil {
+			return err
+		}
+	}
+	for _, filename := range releaseDescriptionIconFilenames {
+		raw, err := readReleaseDescriptionIcon(filename)
+		if err != nil {
+			return fmt.Errorf("cannot read preview icon %s: %w", filename, err)
+		}
+		if err := os.WriteFile(filepath.Join(directory, filename), raw, 0644); err != nil {
 			return err
 		}
 	}

@@ -108,7 +108,7 @@ This guide queries metrics from an installed, configured Bifröst instance throu
 
 ### Configure Kubernetes probes
 
-The [Helm chart](../setup/in-kubernetes.md) already configures these probes on a private Pod port. Use the next example to add Prometheus scraping; do not add a public monitoring Service.
+The [Helm chart](../setup/kubernetes.md) already configures these probes on a private Pod port. Use the next example to add Prometheus scraping; do not add a public monitoring Service.
 
 1. In the Bifröst Pod's existing configuration, bind monitoring to the Pod network:
 
@@ -154,7 +154,7 @@ The [Helm chart](../setup/in-kubernetes.md) already configures these probes on a
 
 ### Scrape the Helm deployment
 
-1. Use an existing Prometheus installation with permission to discover Pods in the `bifroest` namespace. Add this file to your [Helm installation](../setup/in-kubernetes.md), replacing both selectors with those of your Prometheus Pods:
+1. Use an existing Prometheus installation with permission to discover Pods in the `bifroest` namespace. Add this file to your [Helm installation](../setup/kubernetes.md), replacing both selectors with those of your Prometheus Pods:
 
     ```yaml title="monitoring-values.yaml"
     monitoring:

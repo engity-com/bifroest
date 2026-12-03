@@ -47,6 +47,8 @@ func (this *buildArtifact) mediaType() string {
 		return "text/plain; charset=utf-8"
 	case buildArtifactTypeManifest:
 		return "application/json"
+	case buildArtifactTypeMSI:
+		return "application/x-msi"
 	case buildArtifactTypeArchive, buildArtifactTypeChart:
 		switch strings.ToLower(path.Ext(this.name())) {
 		case ".tgz":
@@ -104,6 +106,7 @@ const (
 	buildArtifactTypeManifest
 	buildArtifactTypeDigest
 	buildArtifactTypeChart
+	buildArtifactTypeMSI
 )
 
 func (this buildArtifactType) String() string {
@@ -116,7 +119,7 @@ func (this buildArtifactType) String() string {
 
 func (this buildArtifactType) canBePublished() bool {
 	switch this {
-	case buildArtifactTypeArchive, buildArtifactTypeSbom, buildArtifactTypeManifest, buildArtifactTypeDigest, buildArtifactTypeChart:
+	case buildArtifactTypeArchive, buildArtifactTypeSbom, buildArtifactTypeManifest, buildArtifactTypeDigest, buildArtifactTypeChart, buildArtifactTypeMSI:
 		return true
 	default:
 		return false
@@ -134,6 +137,7 @@ var (
 		buildArtifactTypeManifest:      "manifest",
 		buildArtifactTypeDigest:        "digest",
 		buildArtifactTypeChart:         "chart",
+		buildArtifactTypeMSI:           "msi",
 	}
 )
 

@@ -325,7 +325,8 @@ func TestBinaryTargetJobsPrepareOnceAndUploadAllVariantsWithoutBypassingFailures
 		require.Equal(t, `mise run build:go:binary -- --os=${{ matrix.os }} --arch="${{ matrix.arch }}"`, job.Steps[build].Run)
 		counts := map[string]int{}
 		for i, step := range job.Steps {
-			if step.Name == "Ensure Intel execution under Rosetta" {
+			switch step.Name {
+			case "Ensure Intel execution under Rosetta":
 				require.Equal(t, "binary-host", name)
 				require.Equal(t, "matrix.os == 'darwin' && contains(matrix.arch, 'amd64') && runner.arch == 'ARM64'", step.If)
 				require.Equal(t, "bash", step.Shell)
@@ -333,7 +334,7 @@ func TestBinaryTargetJobsPrepareOnceAndUploadAllVariantsWithoutBypassingFailures
 				require.True(t, strings.HasSuffix(strings.TrimSpace(step.Run), "/usr/bin/arch -x86_64 /usr/bin/true"))
 				require.Less(t, i, build)
 				counts["rosetta"]++
-			} else {
+			default:
 				require.Empty(t, step.If)
 			}
 			require.False(t, step.ContinueOnError)
@@ -371,7 +372,7 @@ func TestBinaryTargetJobsPrepareOnceAndUploadAllVariantsWithoutBypassingFailures
 	packageJob := jobs["assemble"]
 	var download goJobsWorkflowStep
 	for _, step := range packageJob.Steps {
-		if strings.HasPrefix(step.Uses, "actions/download-artifact@") {
+		if strings.HasPrefix(step.Uses, "actions/download-artifact@") && step.With["pattern"] == "binary-*" {
 			download = step
 		}
 	}

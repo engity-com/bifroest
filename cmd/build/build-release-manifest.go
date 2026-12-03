@@ -62,14 +62,16 @@ type releaseManifestVariant struct {
 	Architecture       string                       `json:"architecture"`
 	Edition            string                       `json:"edition"`
 	Archive            string                       `json:"archive,omitempty"`
+	Installer          string                       `json:"installer,omitempty"`
 	BrowserBuildDigest string                       `json:"browserBuildDigest,omitempty"`
 	Sboms              releaseManifestVariantSboms  `json:"sboms"`
 	Image              *releaseManifestVariantImage `json:"image,omitempty"`
 }
 
 type releaseManifestVariantSboms struct {
-	Archive *releaseManifestSbomFiles `json:"archive,omitempty"`
-	Image   *releaseManifestSbomFiles `json:"image,omitempty"`
+	Archive   *releaseManifestSbomFiles `json:"archive,omitempty"`
+	Installer *releaseManifestSbomFiles `json:"installer,omitempty"`
+	Image     *releaseManifestSbomFiles `json:"image,omitempty"`
 }
 
 type releaseManifestSbomFiles struct {
@@ -89,19 +91,25 @@ type releaseManifestVariantImage struct {
 }
 
 type releaseManifestVariantBuilder struct {
-	platform             *bib.Platform
-	archive              string
-	archiveDigest        string
-	archiveSubjectName   string
-	archiveMediaType     string
-	archiveSubjectDigest string
-	notice               string
-	browserBuildDigest   string
-	archiveSboms         releaseManifestSbomFiles
-	imageSboms           releaseManifestSbomFiles
-	imageMediaType       string
-	imagePlatform        string
-	imageDigest          string
+	platform               *bib.Platform
+	archive                string
+	installer              string
+	installerDigest        string
+	installerSubjectName   string
+	installerMediaType     string
+	installerSubjectDigest string
+	installerSboms         releaseManifestSbomFiles
+	archiveDigest          string
+	archiveSubjectName     string
+	archiveMediaType       string
+	archiveSubjectDigest   string
+	notice                 string
+	browserBuildDigest     string
+	archiveSboms           releaseManifestSbomFiles
+	imageSboms             releaseManifestSbomFiles
+	imageMediaType         string
+	imagePlatform          string
+	imageDigest            string
 }
 
 type releaseManifestImageIndex struct {
@@ -133,7 +141,7 @@ func (this *buildReleaseManifest) create(_ context.Context, artifacts buildArtif
 				return nil, fmt.Errorf("duplicate third-party notice for %s", artifact.Platform)
 			}
 			builder.notice = artifact.name()
-		case buildArtifactTypeArchive, buildArtifactTypeSbom, buildArtifactTypeChart:
+		case buildArtifactTypeArchive, buildArtifactTypeSbom, buildArtifactTypeChart, buildArtifactTypeMSI:
 			digest, err := sha256File(artifact.filepath)
 			if err != nil {
 				return nil, fmt.Errorf("cannot hash release asset %s: %w", artifact.name(), err)
@@ -188,6 +196,12 @@ func (this *buildReleaseManifest) create(_ context.Context, artifacts buildArtif
 
 			builder := releaseManifestBuilderFor(builders, artifact.Platform)
 			switch artifact.t {
+			case buildArtifactTypeMSI:
+				if builder.installer != "" || !supportsMSI(artifact.Platform) {
+					return nil, fmt.Errorf("invalid or duplicate MSI for %s", artifact.Platform)
+				}
+				builder.installer = artifact.name()
+				builder.installerDigest = digest
 			case buildArtifactTypeArchive:
 				if builder.archive != "" {
 					return nil, fmt.Errorf("duplicate archive for %s", artifact.Platform)
@@ -206,6 +220,20 @@ func (this *buildReleaseManifest) create(_ context.Context, artifacts buildArtif
 				}
 				var target *releaseManifestSbomFiles
 				switch artifact.sbom.subjectType {
+				case buildArtifactTypeMSI:
+					target = &builder.installerSboms
+					if builder.installerSubjectName != "" && builder.installerSubjectName != artifact.sbom.subjectName {
+						return nil, fmt.Errorf("installer SBOMs for %s have different subject names", artifact.Platform)
+					}
+					if builder.installerMediaType != "" && builder.installerMediaType != artifact.sbom.subjectMediaType {
+						return nil, fmt.Errorf("installer SBOMs for %s have different subject media types", artifact.Platform)
+					}
+					if builder.installerSubjectDigest != "" && builder.installerSubjectDigest != artifact.sbom.subjectDigest {
+						return nil, fmt.Errorf("installer SBOMs for %s have different subject digests", artifact.Platform)
+					}
+					builder.installerSubjectName = artifact.sbom.subjectName
+					builder.installerMediaType = artifact.sbom.subjectMediaType
+					builder.installerSubjectDigest = artifact.sbom.subjectDigest
 				case buildArtifactTypeArchive:
 					target = &builder.archiveSboms
 					if builder.archiveSubjectName != "" && builder.archiveSubjectName != artifact.sbom.subjectName {
@@ -316,6 +344,19 @@ func (this *buildReleaseManifest) create(_ context.Context, artifacts buildArtif
 			return nil, fmt.Errorf("archive digest and SBOM subject digest differ for %s", builder.platform)
 		}
 		imageSbomsPresent := builder.imageSboms.Spdx != "" || builder.imageSboms.CycloneDx != ""
+		installerSbomsPresent := builder.installerSboms.Spdx != "" || builder.installerSboms.CycloneDx != ""
+		if (requireComplete && builder.installer != "" || installerSbomsPresent) && (builder.installerSboms.Spdx == "" || builder.installerSboms.CycloneDx == "") {
+			return nil, fmt.Errorf("installer for %s has incomplete SBOM formats", builder.platform)
+		}
+		if installerSbomsPresent && builder.installer != builder.installerSubjectName {
+			return nil, fmt.Errorf("installer and SBOM subject name differ for %s", builder.platform)
+		}
+		if installerSbomsPresent && builder.installerMediaType != (&buildArtifact{t: buildArtifactTypeMSI}).mediaType() {
+			return nil, fmt.Errorf("installer and SBOM subject media type differ for %s", builder.platform)
+		}
+		if installerSbomsPresent && builder.installerDigest != builder.installerSubjectDigest {
+			return nil, fmt.Errorf("installer digest and SBOM subject digest differ for %s", builder.platform)
+		}
 		if (requireComplete && builder.platform.IsImageSupported() || imageSbomsPresent) && (builder.imageSboms.Spdx == "" || builder.imageSboms.CycloneDx == "") {
 			return nil, fmt.Errorf("image for %s has incomplete SBOM formats", builder.platform)
 		}
@@ -324,10 +365,14 @@ func (this *buildReleaseManifest) create(_ context.Context, artifacts buildArtif
 			Architecture:       builder.platform.Arch.String(),
 			Edition:            builder.platform.Edition.String(),
 			Archive:            builder.archive,
+			Installer:          builder.installer,
 			BrowserBuildDigest: builder.browserBuildDigest,
 		}
 		if builder.archiveSboms.Spdx != "" || builder.archiveSboms.CycloneDx != "" {
 			variant.Sboms.Archive = &builder.archiveSboms
+		}
+		if installerSbomsPresent {
+			variant.Sboms.Installer = &builder.installerSboms
 		}
 		if builder.imageSboms.Spdx != "" || builder.imageSboms.CycloneDx != "" {
 			variant.Sboms.Image = &builder.imageSboms

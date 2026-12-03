@@ -46,7 +46,7 @@ func TestProjectChartPackagesAndUsesValidDenyByDefaultConfiguration(t *testing.T
 	require.NoError(t, values.Configuration.Decode(&config))
 	require.NoError(t, config.Validate())
 	require.True(t, config.Monitoring.IsEnabled())
-	require.Equal(t, "/var/lib/engity/bifroest/sessions", config.Session.V.(*configuration.SessionFs).Storage)
+	require.Equal(t, configuration.DefaultSessionFsStorage, config.Session.V.(*configuration.SessionFs).Storage)
 	auth := config.Flows[0].Authorization.V.(*configuration.AuthorizationSimple)
 	require.Empty(t, auth.Entries, "the default must not provision working login credentials")
 }
@@ -345,7 +345,7 @@ func TestProjectChartRejectsUnsafeValuesWithRealHelm(t *testing.T) {
 		"ingress-without-controller-peers": "ingress:\n  enabled: true\n  host: access.example.org\nconfiguration: secret:external\nservice:\n  http:\n    enabled: true\n",
 		"ingress-with-public-backend":      "ingress:\n  enabled: true\n  host: access.example.org\nconfiguration: secret:external\nservice:\n  http:\n    enabled: true\n    type: LoadBalancer\n",
 		"blocking-pdb":                     "podDisruptionBudget:\n  enabled: true\n",
-		"windows-pods":                     "nodeSelector:\n  kubernetes.io/os: windows\n",
+		"mismatched-pod-os":                "nodeSelector:\n  kubernetes.io/os: windows\n",
 		"empty-policy-peer":                "networkPolicy:\n  httpPeers: [{}]\n",
 		"exposed-monitoring":               "service:\n  ssh:\n    targetPort: 9090\n",
 		"wrong-ssh-target":                 "service:\n  ssh:\n    targetPort: 22\n",

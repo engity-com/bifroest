@@ -115,6 +115,27 @@ func TestBrowserReleaseWorkflowBuildsOnceBeforeAllBinaryJobs(t *testing.T) {
 	}
 }
 
+func TestBrowserSourceFailuresPreserveScreenshotsWithoutMaskingErrors(t *testing.T) {
+	job := readGoJobsWorkflow(t)["test-web"]
+	tests := goJobsStepContaining(t, job, "mise -C web run test:web")
+	require.False(t, job.Steps[tests].ContinueOnError)
+	uploads := 0
+	for index, step := range job.Steps {
+		if !strings.HasPrefix(step.Uses, "actions/upload-artifact@") {
+			continue
+		}
+		uploads++
+		require.Greater(t, index, tests)
+		require.Equal(t, "failure()", step.If)
+		require.False(t, step.ContinueOnError)
+		require.Equal(t, map[string]string{
+			"name": "browser-source-failures", "path": "web/.vitest/attachments/failure-screenshots/",
+			"include-hidden-files": "true", "retention-days": "7", "if-no-files-found": "ignore",
+		}, step.With)
+	}
+	require.Equal(t, 1, uploads)
+}
+
 func TestBrowserIntegrationHasSeparateBudgetWithoutExtendingCoreTests(t *testing.T) {
 	raw, err := gos.ReadFile("../../.github/workflows/build.yml")
 	require.NoError(t, err)

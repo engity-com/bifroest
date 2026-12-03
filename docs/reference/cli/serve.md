@@ -49,7 +49,7 @@ Logs are written to stderr. Startup failure returns a nonzero exit status. An in
 
 ### Start a configured server
 
-1. Prepare a valid [host configuration](../../setup/on-host.md), or the two-flow configuration from [the management guide](../../guides/management.md).
+1. Prepare a valid [host configuration](../../setup/index.md), or the two-flow configuration from [the management guide](../../guides/management.md).
 2. Run Bifröst as the intended service user with the required host permissions:
 
     ```shell
