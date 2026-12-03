@@ -111,7 +111,7 @@ Only the selected YAML file is reread. An unchanged effective configuration does
 
 Other process settings require a restart: SSH keys/protocol options/limits, TLS definitions and HTTP TLS/boundary options, switching to or from ACME-only HTTP mode, first-time HTTP initialization, monitoring, session storage/settings, housekeeping, alternatives, startup messages and audit-log definitions. A candidate mixing supported and unsupported changes is rejected completely.
 
-Provider files that need bootstrap creation, such as demo password files or SSH certificate subject/CA keys, must be provisioned before reloading, or created through a normal startup. Reload candidates never create, replace or roll back those credentials. Retained OIDC refresh and resource cleanup continue through their original owners. The [session restart and ownership boundary](upgrade.md#subsequent-restarts-and-runtime-metadata) still applies after process restart; live reload does not import v0.7.7 sessions.
+Provider files that need bootstrap creation, such as demo password files or SSH certificate subject/CA keys, must be provisioned before reloading, or created through a normal startup. Reload candidates never create, replace or roll back those credentials. Retained OIDC refresh and resource cleanup continue through their original owners. The [session restart and ownership boundary](upgrade.md#subsequent-restarts-and-runtime-metadata) still applies after process restart.
 
 ### Acceptance, failure and recovery
 

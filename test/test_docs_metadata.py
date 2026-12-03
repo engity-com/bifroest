@@ -63,6 +63,13 @@ def build_documentation(config_file, site_dir):
 
 
 class DocumentationMetadataTest(TestCase):
+    def test_historical_v07_versions_are_confined_to_upgrade_notes(self):
+        upgrade = DOCS / 'setup/upgrade.md'
+        for page in DOCS.rglob('*.md'):
+            if page != upgrade:
+                with self.subTest(page=page.relative_to(DOCS)):
+                    self.assertNotRegex(page.read_text(encoding='utf-8'), r'\bv?0\.7\.(?:\d+|x)\b')
+
     @classmethod
     def setUpClass(cls):
         temporary = TemporaryDirectory()

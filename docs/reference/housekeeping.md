@@ -10,7 +10,7 @@ Bifröst periodically removes expired sessions and resources that are no longer 
 
 Cleanup requires a known runtime owner. Session storage is deleted only after the session, environment, and authorization were disposed successfully through that owner. Transient or unknown errors retain the session for a later retry. Permanently unusable local authorization tokens can be removed during an audited disposal.
 
-Unscoped orphan scans are disabled because flow labels, missing session IDs and terminal Pod state do not prove ownership. `cleanOrphan` does not override this boundary. Unassigned, mismatched and v0.7.7 sessions remain preserved for operator review; see the [restart and upgrade contract](../setup/upgrade.md#existing-sessions-no-import).
+Unscoped orphan scans are disabled because flow labels, missing session IDs and terminal Pod state do not prove ownership. `cleanOrphan` does not override this boundary. Sessions without proven ownership or with mismatched ownership remain preserved for operator review; see the [restart and upgrade contract](../setup/upgrade.md#existing-sessions-no-import).
 
 Disposal is idempotent. An already disposed entry may be inspected again while
 retained, and pending resource cleanup is still attempted, but an unchanged
