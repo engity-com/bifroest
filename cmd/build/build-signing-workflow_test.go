@@ -15,7 +15,7 @@ func TestBinaryJobScopesSigningMaterialOnceAndMapsConfigurationDirectly(t *testi
 	require.Empty(t, step.If, "the same Go invocation handles all platforms")
 	require.Equal(t, "${{ inputs.package-sign && (matrix.os == 'darwin' || matrix.os == 'windows') && "+
 		"format('{0}-signing', matrix.os) || 'build' }}", strings.Join(strings.Fields(job.Environment.Name), " "),
-		"only opted-in native signers select their protected environment; ordinary/Linux builds use build")
+		"only opted-in native signers select their signing environment; ordinary/Linux builds use build")
 	for environment, secret := range map[string]string{
 		"BIFROEST_DARWIN_CERTIFICATE":          "MACOS_DEVELOPER_ID_CERTIFICATE",
 		"BIFROEST_DARWIN_CERTIFICATE_PASSWORD": "MACOS_DEVELOPER_ID_CERTIFICATE_PASSWORD",
@@ -37,6 +37,12 @@ func TestBinaryJobScopesSigningMaterialOnceAndMapsConfigurationDirectly(t *testi
 		require.NotContains(t, value, "&&")
 		require.NotContains(t, value, "||")
 	}
+}
+
+func TestBinaryJobUsesEnvironmentWithoutCreatingDeployments(t *testing.T) {
+	environment := readGoJobsWorkflow(t)["binary-host"].Environment
+	require.NotNil(t, environment.Deployment, "disable automatic deployment records explicitly")
+	require.False(t, *environment.Deployment, "builds and signing use environment configuration, not deployments")
 }
 
 func TestSigningSecretsAreEnvironmentScopedRatherThanForwarded(t *testing.T) {

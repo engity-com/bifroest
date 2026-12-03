@@ -35,7 +35,8 @@ type goJobsWorkflowJob struct {
 	Env             map[string]string `yaml:"env"`
 	With            map[string]string `yaml:"with"`
 	Environment     struct {
-		Name string `yaml:"name"`
+		Name       string `yaml:"name"`
+		Deployment *bool  `yaml:"deployment"`
 	} `yaml:"environment"`
 	Container struct {
 		Image string `yaml:"image"`

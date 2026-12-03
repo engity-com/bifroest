@@ -677,7 +677,7 @@ jobs:
     needs: browser
     permissions:
       contents: read
-      # Job-wide in GitHub Actions; Azure trusts only the protected environment below.
+      # Job-wide in GitHub Actions; signing credentials are scoped by the environment below.
       id-token: write
     strategy:
       matrix: ${{ fromJSON(inputs.binary_host_matrix) }}
@@ -687,6 +687,8 @@ jobs:
       name: >-
         ${{ inputs.package-sign && (matrix.os == 'darwin' || matrix.os == 'windows') &&
             format('{0}-signing', matrix.os) || 'build' }}
+      # Environment configuration is not an application deployment.
+      deployment: false
     env:
       GITHUB_REF_NAME: ${{ inputs.ref || github.ref_name }}
       GITHUB_SHA: ${{ inputs.commit || github.sha }}
