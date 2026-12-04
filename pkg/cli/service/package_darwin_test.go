@@ -19,6 +19,7 @@ func TestPackageOperationsRefuseAnExecutableOutsideTheInstalledLocation(t *testi
 	// must reject it before any directory, link, receipt or service is changed.
 	_, _, err := darwinInstalledPackageDirectory()
 	require.ErrorContains(t, err, "package operations must run from")
+	require.ErrorContains(t, validateDarwinPackageServiceSource(), "package operations must run from")
 	require.Error(t, finishDarwinPackage())
 	require.Error(t, installPreparedDarwinPackageService(true))
 	require.Error(t, installPreparedDarwinPackageService(false))

@@ -71,6 +71,8 @@ Use the SBOMs on the same row as your download: a PKG installer and a TGZ archiv
 
 To update, install the newer PKG in the **same scope**. Existing configuration and service settings are preserved.
 
+To remove only the system service while keeping the program, run `sudo /Library/Engity/Bifroest/bifroest service remove`. Later PKG updates leave it removed unless you explicitly select service installation again. To reinstall it from the CLI, review the existing configuration and run `sudo /Library/Engity/Bifroest/bifroest service install`.
+
 To remove Bifröst graphically, reopen the PKG, choose the **same scope**, and select **Uninstall Bifröst** in the installation-type choices. Installation and removal cannot run together.
 
 Alternatively, run the included script. For a system installation:
@@ -100,8 +102,6 @@ To explicitly select the SSH service and enable it, use Apple's `-applyChoiceCha
 ## Manual TGZ installation
 
 This fresh-install example uses **Generic on arm64** and an existing local user. Select the amd64 package above for an Intel Mac. Read the [upgrade notes](upgrade.md) before replacing an existing installation.
-
-Do not use the manual service install/remove commands below for a PKG-managed installation.
 
 1. **Prepare the Mac.** Use an existing local account. **Port 22 must be free:** disable the existing SSH listener before starting Bifröst, and keep another way to access the Mac.
 

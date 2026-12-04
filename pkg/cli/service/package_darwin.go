@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"os/user"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/engity-com/bifroest/pkg/cli/common"
@@ -82,24 +83,38 @@ func finishDarwinPackage() error {
 	} else if err != nil {
 		return err
 	}
-	if err := validateDarwinPackageMarker(); err != nil {
-		return err
-	}
-	// A stopped/disabled installation stays stopped/disabled. Preserve the
-	// configuration reference and run options of the existing LaunchDaemon.
-	conf, err := installedDarwinServiceConfiguration()
+	// Recheck association and read service settings under the same lock used
+	// by public install/remove, so a concurrent removal cannot be resurrected.
+	return (darwinService{}).installWithMode("", false, darwinServicePackageRefresh)
+}
+
+func validateDarwinPackageServiceSource() error {
+	directory, system, err := darwinInstalledPackageDirectory()
 	if err != nil {
 		return err
 	}
-	loaded, err := darwinServiceLoaded()
+	if !system {
+		return fmt.Errorf("package-managed services require a system PKG installation")
+	}
+	inventory := filepath.Join(directory, packageFileInventory)
+	info, err := os.Lstat(inventory)
 	if err != nil {
 		return err
 	}
-	options, err := darwinInstalledRunOptions()
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("package service source inventory must be a regular file")
+	}
+	if err := validateDarwinServiceOwnershipAndMode(inventory, info, 0022); err != nil {
+		return err
+	}
+	files, err := readPackageFileInventory(directory)
 	if err != nil {
 		return err
 	}
-	return (darwinService{}).install(conf, loaded, options)
+	if !slices.Contains(files, "bifroest") {
+		return fmt.Errorf("package service source inventory does not include bifroest")
+	}
+	return nil
 }
 
 func darwinInstalledRunOptions() (common.ServiceRunOptions, error) {
@@ -149,15 +164,29 @@ func installPreparedDarwinPackageService(start bool) error {
 	if !system {
 		return fmt.Errorf("prepared system service installation requires root and a system PKG installation")
 	}
+	lock, err := acquireDarwinServiceLock()
+	if err != nil {
+		return err
+	}
+	defer lock.release()
+	marked, err := darwinPackageServiceMarked()
+	if err != nil {
+		return err
+	}
+	_, err = os.Lstat(darwinServicePlist)
+	if err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	serviceExists := err == nil
+	if _, err := planDarwinServiceInstall(darwinServicePackageInstall, marked, serviceExists); err != nil {
+		return err
+	}
 	if err := ensureSecureDarwinServiceDirectory(darwinServiceStateDirectory, 0750); err != nil {
 		return err
 	}
 	conf := filepath.Join(darwinServiceStateDirectory, "configuration.yaml")
 	options := common.ServiceRunOptions{}
-	if _, err := os.Lstat(darwinServicePlist); err == nil {
-		if err := validateDarwinPackageMarker(); err != nil {
-			return fmt.Errorf("refusing to adopt a manually managed service: %w", err)
-		}
+	if serviceExists {
 		conf, err = installedDarwinServiceConfiguration()
 		if err != nil {
 			return err
@@ -166,8 +195,6 @@ func installPreparedDarwinPackageService(start bool) error {
 		if err != nil {
 			return err
 		}
-	} else if !os.IsNotExist(err) {
-		return err
 	}
 	// Configuration is deliberately not in the replaceable package payload.
 	if _, err := os.Lstat(conf); os.IsNotExist(err) {
@@ -220,14 +247,7 @@ func installPreparedDarwinPackageService(start bool) error {
 			}
 		}
 	}
-	created, err := ensureDarwinPackageMarker()
-	if err != nil {
-		return err
-	}
-	if err := (darwinService{}).install(conf, start, options); err != nil {
-		if created {
-			_ = os.Remove(darwinPackageMarker)
-		}
+	if err := (darwinService{}).installLocked(conf, start, darwinServicePackageInstall, marked, options); err != nil {
 		return err
 	}
 	if !start {
@@ -258,40 +278,18 @@ func checkDarwinPackageListeners(ssh configuration.Ssh) error {
 	return nil
 }
 
-func ensureDarwinPackageMarker() (bool, error) {
-	f, err := os.OpenFile(darwinPackageMarker, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
-	if os.IsExist(err) {
-		return false, validateDarwinPackageMarker()
-	}
-	if err != nil {
+func darwinPackageServiceMarked() (bool, error) {
+	if _, err := os.Lstat(darwinPackageMarker); os.IsNotExist(err) {
+		return false, nil
+	} else if err != nil {
 		return false, err
 	}
-	if err := f.Chown(0, 0); err != nil {
-		_ = f.Close()
-		_ = os.Remove(darwinPackageMarker)
+	if err := validateDarwinPackageMarker(); err != nil {
 		return false, err
-	}
-	_, writeErr := f.WriteString("com.engity.bifroest.pkg.core\n")
-	closeErr := f.Close()
-	if writeErr != nil {
-		_ = os.Remove(darwinPackageMarker)
-		return false, writeErr
-	}
-	if closeErr != nil {
-		_ = os.Remove(darwinPackageMarker)
-		return false, closeErr
 	}
 	return true, nil
 }
 
-func rejectDarwinPackageManagedOperation() error {
-	if _, err := os.Lstat(darwinPackageMarker); os.IsNotExist(err) {
-		return nil
-	} else if err != nil {
-		return err
-	}
-	return fmt.Errorf("the service is PKG-managed; use the PKG installer or the installed uninstall script")
-}
 func validateDarwinPackageMarker() error {
 	if err := validateDarwinServicePathAncestors(darwinServiceStateDirectory); err != nil {
 		return err
@@ -310,7 +308,7 @@ func validateDarwinPackageMarker() error {
 	if err != nil {
 		return err
 	}
-	if string(raw) != "com.engity.bifroest.pkg.core\n" {
+	if string(raw) != darwinPackageMarkerContents {
 		return fmt.Errorf("invalid PKG ownership marker contents")
 	}
 	return nil
@@ -322,6 +320,11 @@ func uninstallDarwinPackage() error {
 		return err
 	}
 	if system {
+		lock, err := acquireDarwinServiceLock()
+		if err != nil {
+			return err
+		}
+		defer lock.release()
 		inventory := filepath.Join(directory, packageFileInventory)
 		info, err := os.Lstat(inventory)
 		if err != nil {
@@ -340,10 +343,7 @@ func uninstallDarwinPackage() error {
 			if err := validateDarwinPackageMarker(); err != nil {
 				return err
 			}
-			if err := (darwinService{}).remove(); err != nil {
-				return err
-			}
-			if err := os.Remove(darwinPackageMarker); err != nil {
+			if err := (darwinService{}).removeLocked(); err != nil {
 				return err
 			}
 		} else if !os.IsNotExist(err) {
