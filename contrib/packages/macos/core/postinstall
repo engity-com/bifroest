@@ -2,4 +2,4 @@
 # SPDX-License-Identifier: Apache-2.0
 set -eu
 root=${2%/}
-exec "$root/Library/Engity/Bifroest/bifroest" package install
+exec "$root/Library/Engity/Bifroest/bifroest" .internal setup postinstall

@@ -13,7 +13,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	cli "github.com/echocat/cli4g"
 	"github.com/engity-com/bifroest/pkg/cli/common"
 	"github.com/engity-com/bifroest/pkg/configuration"
 )
@@ -22,23 +21,11 @@ const darwinPackageDirectory = "/Library/Engity/Bifroest"
 const darwinPackageLink = "/usr/local/bin/bifroest"
 const darwinPackageMarker = darwinServiceStateDirectory + "/package-managed"
 
-type darwinPackageOptions struct {
-	Service bool `flag:"service" description:"Explicitly configure the system SSH service."`
-	Start   bool `flag:"start" default:"false" description:"Enable and start the system SSH service."`
-}
-
-func darwinPackageCommands() cli.CommandRequirementLike {
-	return cli.NewSimpleCommand("package").
-		WithProfiles(common.ProfileExecutable).
-		WithCommand(cli.NewCommand[opts]("install", "Finish a native PKG installation; preserve existing service settings.").
-			WithProfiles(common.ProfileExecutable).
-			WithHandler(func(context.Context, opts) error { return finishDarwinPackage() })).
-		WithCommand(cli.NewCommand[darwinPackageOptions]("configure", "Configure an explicitly selected PKG system service.").
-			WithProfiles(common.ProfileExecutable).
-			WithHandler(func(_ context.Context, o darwinPackageOptions) error { return configureDarwinPackage(o) })).
-		WithCommand(cli.NewCommand[opts]("uninstall", "Remove this PKG installation, preserving configuration, keys and logs.").
-			WithProfiles(common.ProfileExecutable).
-			WithHandler(func(context.Context, opts) error { return uninstallDarwinPackage() }))
+func CreateSetupCommands() []common.InternalCommand {
+	return []common.InternalCommand{
+		common.NewInternalCommand("postinstall", func(context.Context, opts) error { return finishDarwinPackage() }),
+		common.NewInternalCommand("uninstall", func(context.Context, opts) error { return uninstallDarwinPackage() }),
+	}
 }
 
 // Derive scope from the executable's fixed installation location and effective UID,
@@ -154,13 +141,13 @@ func addDarwinPackageLink(target string) error {
 	return os.Symlink(target, darwinPackageLink)
 }
 
-func configureDarwinPackage(o darwinPackageOptions) error {
+func installPreparedDarwinPackageService(start bool) error {
 	directory, system, err := darwinInstalledPackageDirectory()
 	if err != nil {
 		return err
 	}
-	if !system || !o.Service {
-		return fmt.Errorf("system service configuration requires root and --service")
+	if !system {
+		return fmt.Errorf("prepared system service installation requires root and a system PKG installation")
 	}
 	if err := ensureSecureDarwinServiceDirectory(darwinServiceStateDirectory, 0750); err != nil {
 		return err
@@ -210,7 +197,7 @@ func configureDarwinPackage(o darwinPackageOptions) error {
 	if err := parsed.LoadFromFile(conf); err != nil {
 		return err
 	}
-	if o.Start {
+	if start {
 		loaded, err := darwinServiceLoaded()
 		if err != nil {
 			return err
@@ -225,13 +212,13 @@ func configureDarwinPackage(o darwinPackageOptions) error {
 	if err != nil {
 		return err
 	}
-	if err := (darwinService{}).install(conf, o.Start, options); err != nil {
+	if err := (darwinService{}).install(conf, start, options); err != nil {
 		if created {
 			_ = os.Remove(darwinPackageMarker)
 		}
 		return err
 	}
-	if !o.Start {
+	if !start {
 		if _, err := runDarwinServiceCommand(darwinServiceLaunchctl, "disable", darwinServiceSystemTarget); err != nil {
 			return err
 		}
@@ -286,7 +273,7 @@ func rejectDarwinPackageManagedOperation() error {
 	} else if err != nil {
 		return err
 	}
-	return fmt.Errorf("the service is PKG-managed; use package configure or package uninstall")
+	return fmt.Errorf("the service is PKG-managed; use the PKG installer or the installed uninstall script")
 }
 func validateDarwinPackageMarker() error {
 	if err := validateDarwinServicePathAncestors(darwinServiceStateDirectory); err != nil {

@@ -20,7 +20,6 @@ Use `bifroest` to run the server, inspect its state, manage SSH keys, and work w
 | [`key`](key/index.md) | Generate keys and exchange SSH trust material. |
 | [`id`](id/index.md) | Convert UUID and Base58 representations locally. |
 | [`service`](service/index.md) | Install and control the Windows service or macOS LaunchDaemon. |
-| [`package`](package/index.md) | Finish, configure or remove a native macOS PKG installation. |
 | [`version`](version.md) | Show version and build information. |
 
 Each executable command's reference documents its syntax, arguments, flags, output, examples and availability.

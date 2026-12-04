@@ -26,7 +26,7 @@ No Extended edition is distributed for macOS; use Generic.
 | **PKG installer** | You want a native setup wizard, user or system installation, and optional system SSH service installation. The same package supports unattended deployment with Apple's `installer` tool. |
 | **TGZ archive**   | You want to extract the files yourself, choose how to run Bifröst, and manage its service manually.                                                                                       |
 
-Unlike Windows MSI, PKG does not provide an Apps-style removal entry. Use the [package uninstall command](#updates-and-removal) for PKG-managed installations.
+Unlike Windows MSI, PKG does not provide an Apps-style removal entry. A script for [uninstalling](#updates-and-removal) is included in the program directory.
 
 ## Packages and SBOMs {: #packages}
 
@@ -69,21 +69,21 @@ Use the SBOMs on the same row as your download: a PKG installer and a TGZ archiv
 
 ### Updates and removal
 
-Install the newer PKG in the **same scope**. System updates refresh a package-managed daemon while preserving its configuration path, watch option and running/stopped state. They do not adopt an independently installed LaunchDaemon. Configuration, host keys, state and logs are outside the replaceable program payload.
+To update, install the newer PKG in the **same scope**. Existing configuration and service settings are preserved.
 
 To uninstall a system PKG installation:
 
 ```sh
-sudo /Library/Engity/Bifroest/bifroest package uninstall
+sudo /Library/Engity/Bifroest/uninstall
 ```
 
 For a user installation:
 
 ```sh
-"$HOME/Library/Engity/Bifroest/bifroest" package uninstall
+"$HOME/Library/Engity/Bifroest/uninstall"
 ```
 
-The uninstaller removes known package-owned files, its own optional CLI link and receipts, and its own system service. It preserves configuration, keys, state, logs and user-added files. Do not separately remove a PKG-managed service with `service remove`; do not use `pkgutil --forget` as a file uninstaller.
+The uninstaller removes the program and its package-managed service. Configuration, host keys, state, logs and user-added files are preserved.
 
 ### Unattended installation
 
@@ -93,7 +93,7 @@ The same native PKG can be installed with Apple's `installer` tool and standard 
 sudo installer -pkg ./bifroest-darwin-arm64-generic.pkg -target /
 ```
 
-To explicitly select the SSH service and enable it, use Apple's `-applyChoiceChangesXML` option with the [server choices file](<<asset_url("contrib/packages/macos/server-choices.xml", True)>>), or run `sudo /Library/Engity/Bifroest/bifroest package configure --service --start=true` after deploying and reviewing the configuration. Installer UI choices are not a device-management policy. Product-specific detection, reporting and removal integrations are outside the standard PKG contract; no Intune-specific integration is claimed.
+To explicitly select the SSH service and enable it, use Apple's `-applyChoiceChangesXML` option with the [server choices file](<<asset_url("contrib/packages/macos/server-choices.xml", True)>>). Review the configuration before starting the service. Installer UI choices are not a device-management policy.
 
 ## Manual TGZ installation
 

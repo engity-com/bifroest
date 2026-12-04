@@ -463,6 +463,22 @@ class DocsDistributionTest(TestCase):
                 self.assertIn('contrib/configurations/on-host.yaml', page)
                 self.assertIn('Port 22 must be free', page)
 
+    def test_installer_internals_are_absent_from_public_documentation(self):
+        forbidden = ['bifroest package', '.internal setup', '--prepare-environment', 'reference/cli/package/']
+        for filename in [ROOT / 'mkdocs.yml', *sorted((ROOT / 'docs').rglob('*.md'))]:
+            with self.subTest(page=str(filename.relative_to(ROOT))):
+                source = filename.read_text()
+                for value in forbidden:
+                    self.assertNotIn(value, source)
+        self.assertFalse(any((ROOT / 'docs/reference/cli/package').glob('*.md')))
+        source = (ROOT / 'docs/setup/macos.md').read_text()
+        self.assertIn('sudo /Library/Engity/Bifroest/uninstall', source)
+        self.assertIn('"$HOME/Library/Engity/Bifroest/uninstall"', source)
+        conclusion = (ROOT / 'contrib/packages/macos/Conclusion.html').read_text()
+        for value in forbidden:
+            self.assertNotIn(value, conclusion)
+        self.assertIn('uninstall</code> script', conclusion)
+
     def test_host_guides_group_editions_and_render_numbered_installation_steps(self):
         for name in ['linux', 'windows', 'macos']:
             with self.subTest(platform=name):

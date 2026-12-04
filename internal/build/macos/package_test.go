@@ -128,12 +128,18 @@ func TestInstallerArtworkUsesNativeLightAndDarkBackgroundsWithoutCoveringTheUI(t
 }
 
 func TestInstallerHooksOnlyDispatchFixedGoOperations(t *testing.T) {
-	for _, name := range []string{"core", "service", "start"} {
-		raw, err := os.ReadFile(filepath.Join("../../../contrib/packages/macos", name, "postinstall"))
+	for name, operation := range map[string]string{
+		"core/postinstall":    ".internal setup postinstall",
+		"service/postinstall": "service install --prepare-environment --start=false",
+		"start/postinstall":   "service install --prepare-environment --start=true",
+		"uninstall":           ".internal setup uninstall",
+	} {
+		raw, err := os.ReadFile(filepath.Join("../../../contrib/packages/macos", name))
 		require.NoError(t, err)
 		require.Contains(t, string(raw), "exec ")
 		require.Contains(t, string(raw), "bifroest")
-		require.Contains(t, string(raw), " package ")
+		require.Contains(t, string(raw), operation)
+		require.NotContains(t, string(raw), " package ")
 		for _, forbidden := range []string{"curl", "wget", "eval", "sudo", "systemsetup", "rm -rf"} {
 			require.NotContains(t, string(raw), forbidden)
 		}

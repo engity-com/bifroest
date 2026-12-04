@@ -48,17 +48,20 @@ type opts struct {
 type installOpts struct {
 	configuration.StrOpts
 	common.ServiceRunOptions
+	setupOptions
 	Start bool `flag:"start" default:"true" description:"If enabled, the service will be started afterwards, automatically."`
 }
 
 func CreateCommands(_ sys.Version) []cli.CommandRequirementLike {
 	return []cli.CommandRequirementLike{
-		darwinPackageCommands(),
 		cli.NewSimpleCommand("service").
 			WithProfiles(common.ProfileExecutable).
 			WithCommand(cli.NewCommand[installOpts]("install", "Installs the service.").
 				WithProfiles(common.ProfileExecutable).
 				WithHandler(func(ctx context.Context, o installOpts) error {
+					if o.PrepareEnvironment {
+						return installPreparedDarwinPackageService(o.Start)
+					}
 					if err := rejectDarwinPackageManagedOperation(); err != nil {
 						return err
 					}
