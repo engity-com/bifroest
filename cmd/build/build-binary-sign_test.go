@@ -36,7 +36,7 @@ func TestSignDarwinUsesHardenedRuntimeAndTimestamp(t *testing.T) {
 	require.NoError(t, err)
 	lines := strings.Split(strings.TrimSpace(string(raw)), "\n")
 	require.Equal(t, []string{
-		"--force --sign Developer ID Application: Engity GmbH (TEAMID) --options runtime --timestamp " + artifact.filepath,
+		"--force --sign Developer ID Application: Engity GmbH (TEAMID) --options runtime --timestamp --identifier com.engity.bifroest " + artifact.filepath,
 		"--verify --strict --verbose=2 " + artifact.filepath,
 	}, lines)
 }
@@ -158,32 +158,35 @@ func TestValidateGenericDarwinBinaryUsesDynamicPam(t *testing.T) {
 
 			_, buildContext := testReleaseManifestBuild(t)
 			executable := "#!/bin/sh\nprintf 'binary %s\\n' \"$*\" >> \"$DARWIN_COMMAND_LOG\"\n"
+			if arch == sys.ArchAmd64 {
+				executable += "exit 23\n" // This output must never be executed.
+			}
 			artifact := testReleaseManifestFile(t, buildContext, &bib.Platform{Os: sys.OsDarwin, Arch: arch, Edition: sys.EditionGeneric}, buildArtifactTypeBinary, "bifroest", executable, nil)
 			require.NoError(t, gos.Chmod(artifact.filepath, 0755))
 
 			require.NoError(t, validateDarwinBinary(t.Context(), artifact))
 			raw, err := gos.ReadFile(logFilename)
 			require.NoError(t, err)
-			for _, command := range []string{"binary version --long=false", "lipo -archs", "file -b", "vtool -show-build", "otool -L", "strings "} {
+			if arch == sys.ArchArm64 {
+				require.Contains(t, string(raw), "binary version --long=false")
+			} else {
+				require.NotContains(t, string(raw), "binary ")
+			}
+			for _, command := range []string{"lipo -archs", "file -b", "vtool -show-build", "otool -L", "strings "} {
 				require.Contains(t, string(raw), command)
 			}
 		})
 	}
 }
 
-func TestValidateDarwinBinaryRequiresSuccessfulExecutionForBothArchitectures(t *testing.T) {
+func TestValidateDarwinBinaryRequiresSuccessfulARMExecution(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("test uses POSIX executables")
 	}
-	for _, arch := range []sys.Arch{sys.ArchAmd64, sys.ArchArm64} {
-		t.Run(arch.String(), func(t *testing.T) {
-			_, buildContext := testReleaseManifestBuild(t)
-			artifact := testReleaseManifestFile(t, buildContext, &bib.Platform{Os: sys.OsDarwin, Arch: arch, Edition: sys.EditionGeneric}, buildArtifactTypeBinary, "bifroest", "#!/bin/sh\nexit 23\n", nil)
-			require.NoError(t, gos.Chmod(artifact.filepath, 0755))
-
-			require.ErrorContains(t, validateDarwinBinary(t.Context(), artifact), "exit status 23")
-		})
-	}
+	_, buildContext := testReleaseManifestBuild(t)
+	artifact := testReleaseManifestFile(t, buildContext, &bib.Platform{Os: sys.OsDarwin, Arch: sys.ArchArm64, Edition: sys.EditionGeneric}, buildArtifactTypeBinary, "bifroest", "#!/bin/sh\nexit 23\n", nil)
+	require.NoError(t, gos.Chmod(artifact.filepath, 0755))
+	require.ErrorContains(t, validateDarwinBinary(t.Context(), artifact), "exit status 23")
 }
 
 func TestValidateDarwinBinaryRejectsExtendedEdition(t *testing.T) {

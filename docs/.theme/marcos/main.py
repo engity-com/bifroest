@@ -301,8 +301,10 @@ def load_release_manifest() -> dict:
         installer = variant.get('installer')
         installer_sboms = variant.get('sboms', {}).get('installer')
         if installer:
-            if key[0] != 'windows' or key[1] not in ('amd64', 'arm64') or key[2] != 'generic':
+            if key[0] not in ('windows', 'darwin') or key[1] not in ('amd64', 'arm64') or key[2] != 'generic':
                 raise Exception(f"release variant {key} has an invalid installer platform")
+            if not installer.endswith('.msi' if key[0] == 'windows' else '.pkg'):
+                raise Exception(f"release variant {key} has an invalid installer format")
             if not installer_sboms or not installer_sboms.get('spdx') or not installer_sboms.get('cycloneDx'):
                 raise Exception(f"release variant {key} has incomplete installer SBOMs")
         elif installer_sboms is not None:
@@ -333,6 +335,9 @@ def load_release_manifest() -> dict:
 
 
 def fallback_release_manifest() -> dict:
+    # Local previews without a release manifest show this checkout's package
+    # formats. Explicit release manifests remain authoritative and are never
+    # supplemented with installers missing from that release.
     variants = []
     version = raw_version[1:] if raw_version is not None and raw_version.startswith('v') else raw_version
     for o, by_os in support_matrix.entries.items():
@@ -354,8 +359,8 @@ def fallback_release_manifest() -> dict:
                         }
                     },
                 }
-                if o == Os.windows and arch in (Arch.amd64, Arch.arm64) and kind == EditionKind.generic:
-                    installer = prefix + '.msi'
+                if o in (Os.windows, Os.darwin) and arch in (Arch.amd64, Arch.arm64) and kind == EditionKind.generic:
+                    installer = prefix + ('.msi' if o == Os.windows else '.pkg')
                     variant['installer'] = installer
                     variant['sboms']['installer'] = {
                         'spdx': installer + '.spdx.json',
@@ -764,10 +769,10 @@ def define_env(env: MacrosPlugin):
             if not name:
                 continue
             suffix = 'tgz' if name.endswith('.tar.gz') else name.rsplit('.', 1)[-1]
-            if suffix not in ('msi', 'zip', 'tgz', 'deb', 'rpm'):
+            if suffix not in ('msi', 'pkg', 'zip', 'tgz', 'deb', 'rpm'):
                 raise ValueError(f'unsupported release package format {name}')
             format = suffix.upper()
-            kind = 'installer' if format == 'MSI' else 'package'
+            kind = 'installer' if format in ('MSI', 'PKG') else 'package'
             description = f'Bifröst {variant["edition"].title()} {format} {kind} for {Os(variant["os"]).display_name} {variant["architecture"]}'
             entries.append((subject, name, suffix + '.svg', format + ' ' + kind, description))
         return entries

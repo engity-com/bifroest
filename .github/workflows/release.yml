@@ -100,6 +100,13 @@ jobs:
       packages: write
       id-token: write
     uses: ./.github/workflows/build.yml
+    # The native job selects darwin-signing; do not inherit unrelated secrets.
+    secrets:
+      MACOS_DEVELOPER_ID_CERTIFICATE: ${{ secrets.MACOS_DEVELOPER_ID_CERTIFICATE }}
+      MACOS_DEVELOPER_ID_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_DEVELOPER_ID_CERTIFICATE_PASSWORD }}
+      MACOS_DEVELOPER_ID_INSTALLER_CERTIFICATE: ${{ secrets.MACOS_DEVELOPER_ID_INSTALLER_CERTIFICATE }}
+      MACOS_DEVELOPER_ID_INSTALLER_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_DEVELOPER_ID_INSTALLER_CERTIFICATE_PASSWORD }}
+      MACOS_APP_STORE_CONNECT_KEY: ${{ secrets.MACOS_APP_STORE_CONNECT_KEY }}
     with:
       test_host_matrix: ${{ needs.evaluate.outputs.test-host-matrix }}
       test_container_matrix: ${{ needs.evaluate.outputs.test-container-matrix }}
@@ -108,7 +115,8 @@ jobs:
       ref: ${{ needs.evaluate.outputs.release_tag }}
       commit: ${{ needs.evaluate.outputs.commit }}
       lint_reuse: true
-      package-sign: ${{ needs.evaluate.outputs.package-sign == 'true' }}
+      # evaluate already requires an existing, published release (also on manual reruns).
+      package-sign: true
 
   documentation:
     name: "Documentation"

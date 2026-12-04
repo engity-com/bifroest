@@ -42,23 +42,39 @@ func TestPaidSigningPolicy(t *testing.T) {
 
 func TestCIRequestIsEvaluatedFromEventNotCredentialAvailability(t *testing.T) {
 	t.Setenv("GITHUB_ACTIONS", "true")
+	t.Setenv("BIFROEST_SIGN", "true")
+	t.Setenv("BIFROEST_AZURE_SIGNING_ACCOUNT", "configured")
+	t.Setenv("BIFROEST_DARWIN_SIGNING_IDENTITY", "configured")
 	t.Setenv("GITHUB_REPOSITORY", "engity-com/bifroest")
 	t.Setenv("GITHUB_EVENT_NAME", "pull_request")
 	file := filepath.Join(t.TempDir(), "event.json")
 	t.Setenv("GITHUB_EVENT_PATH", file)
 	for _, test := range []struct {
+		name  string
+		kind  string
 		event string
 		want  bool
 	}{
-		{`{"pull_request":{"head":{"repo":{"full_name":"engity-com/bifroest"}},"labels":[{"name":"ci:package-sign"}]}}`, true},
-		{`{"pull_request":{"head":{"repo":{"full_name":"engity-com/bifroest"}},"labels":[]}}`, false},
-		{`{"pull_request":{"head":{"repo":{"full_name":"someone/fork"}},"labels":[{"name":"ci:package-sign"}]}}`, false},
-		{`{"pull_request":{"draft":true,"head":{"repo":{"full_name":"engity-com/bifroest"}},"labels":[{"name":"ci:package-sign"}]}}`, false},
+		{"labeled PR", "pull_request", `{"pull_request":{"head":{"repo":{"full_name":"engity-com/bifroest"}},"labels":[{"name":"ci:package-sign"}]}}`, true},
+		{"ordinary PR", "pull_request", `{"pull_request":{"head":{"repo":{"full_name":"engity-com/bifroest"}},"labels":[]}}`, false},
+		{"unrelated label", "pull_request", `{"pull_request":{"head":{"repo":{"full_name":"engity-com/bifroest"}},"labels":[{"name":"ci:publish"}]}}`, false},
+		{"fork PR", "pull_request", `{"pull_request":{"head":{"repo":{"full_name":"someone/fork"}},"labels":[{"name":"ci:package-sign"}]}}`, false},
+		{"draft PR", "pull_request", `{"pull_request":{"draft":true,"head":{"repo":{"full_name":"engity-com/bifroest"}},"labels":[{"name":"ci:package-sign"}]}}`, false},
+		{"push", "push", `{}`, false},
+		{"published release", "release", `{"action":"published","release":{"tag_name":"v1.2.3","draft":false}}`, true},
+		{"published prerelease", "release", `{"action":"published","release":{"tag_name":"v1.2.3-beta1","draft":false,"prerelease":true}}`, true},
+		{"draft release", "release", `{"action":"published","release":{"tag_name":"v1.2.3","draft":true}}`, false},
+		{"unpublished release", "release", `{"action":"created","release":{"tag_name":"v1.2.3","draft":false}}`, false},
+		{"manual release rerun", "workflow_dispatch", `{"inputs":{"version":"v1.2.3"}}`, true},
+		{"unrelated manual workflow", "workflow_dispatch", `{"inputs":{}}`, false},
 	} {
-		require.NoError(t, os.WriteFile(file, []byte(test.event), 0600))
-		actual, err := CIRequest()
-		require.NoError(t, err)
-		require.Equal(t, test.want, actual)
+		t.Run(test.name, func(t *testing.T) {
+			t.Setenv("GITHUB_EVENT_NAME", test.kind)
+			require.NoError(t, os.WriteFile(file, []byte(test.event), 0600))
+			actual, err := CIRequest()
+			require.NoError(t, err)
+			require.Equal(t, test.want, actual)
+		})
 	}
 	require.NoError(t, os.WriteFile(file, []byte("{broken"), 0600))
 	_, err := CIRequest()

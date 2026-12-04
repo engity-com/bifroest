@@ -53,6 +53,8 @@ func TestCIBinaryBuildSelectsNativeMSIAndAssemblyReusesPackages(t *testing.T) {
 			stages := b.binaryBuildStages()
 			require.True(t, stages.contains(buildStageBinary))
 			require.Equal(t, ci == "true" && sign && runtime.GOOS == "windows", stages.contains(buildStageMSI))
+			require.Equal(t, ci == "true" && sign && runtime.GOOS == "darwin", stages.contains(buildStagePKG))
+			require.Equal(t, stages.contains(buildStagePKG), stages.contains(buildStageSbom))
 			require.False(t, stages.contains(buildStageArchive), "only assemble creates archives")
 			require.False(t, b.reuseCIPackages())
 			b.binaryMode = binaryUseExisting

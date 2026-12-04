@@ -10,6 +10,7 @@ PACKAGES = {
     'tgz.svg': ('TGZ', 'archive'),
     'zip.svg': ('ZIP', 'archive'),
     'msi.svg': ('MSI', 'package'),
+    'pkg.svg': ('PKG', 'package'),
     'deb.svg': ('DEB', 'package'),
     'rpm.svg': ('RPM', 'package'),
 }

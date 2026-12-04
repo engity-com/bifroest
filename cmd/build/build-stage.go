@@ -18,6 +18,7 @@ const (
 	buildStageDigest
 	buildStagePublish
 	buildStageMSI
+	buildStagePKG
 )
 
 func (this buildStage) String() string {
@@ -93,6 +94,7 @@ var (
 		buildStageDigest:  "digest",
 		buildStagePublish: "publish",
 		buildStageMSI:     "msi",
+		buildStagePKG:     "pkg",
 	}
 	stringToBuildStage = func(in map[buildStage]string) map[string]buildStage {
 		result := make(map[string]buildStage, len(in))

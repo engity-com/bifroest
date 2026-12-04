@@ -57,20 +57,39 @@ func (this *buildBinary) prepareDarwinBinary(ctx context.Context, artifact *buil
 		return nil
 	}
 
+	return this.withDarwinCertificate(ctx, this.darwinCertificate, this.darwinCertificatePass, this.darwinSigningIdentity, true, func(temporaryDirectory string) error {
+		if err := this.signDarwin(ctx, artifact); err != nil {
+			return err
+		}
+		if this.darwinReleaseRequired {
+			if err := validateDarwinSignature(ctx, artifact); err != nil {
+				return err
+			}
+		}
+		if notaryConfigured {
+			return this.notarizeDarwin(ctx, artifact, temporaryDirectory)
+		}
+		return nil
+	})
+}
+
+// security's user keychain search list is user-global. Native binary/package
+// construction is serial; always restore it, including after failed signing.
+func (this *buildBinary) withDarwinCertificate(ctx context.Context, encoded, pass, identity string, code bool, action func(string) error) (rErr error) {
 	temporaryDirectory, err := gos.MkdirTemp("", "bifroest-darwin-release-")
 	if err != nil {
 		return err
 	}
 	defer func() { _ = gos.RemoveAll(temporaryDirectory) }()
 
-	if certificateConfigured {
+	if encoded != "" {
 		keychain := filepath.Join(temporaryDirectory, "signing.keychain-db")
 		password, err := randomDarwinKeychainPassword()
 		if err != nil {
 			return err
 		}
 		certificate := filepath.Join(temporaryDirectory, "developer-id.p12")
-		if err := decodeDarwinCertificate(this.darwinCertificate, certificate); err != nil {
+		if err := decodeDarwinCertificate(encoded, certificate); err != nil {
 			return err
 		}
 		searchList, err := runDarwinBuildCommand(ctx, "security", "list-keychains", "-d", "user")
@@ -98,7 +117,7 @@ func (this *buildBinary) prepareDarwinBinary(ctx context.Context, artifact *buil
 		commands := [][]string{
 			{"set-keychain-settings", "-lut", "21600", keychain},
 			{"unlock-keychain", "-p", password, keychain},
-			{"import", certificate, "-k", keychain, "-P", this.darwinCertificatePass, "-T", "/usr/bin/codesign"},
+			{"import", certificate, "-k", keychain, "-P", pass, "-T", "/usr/bin/codesign", "-T", "/usr/bin/productsign"},
 			{"set-key-partition-list", "-S", "apple-tool:,apple:", "-s", "-k", password, keychain},
 			{"list-keychains", "-d", "user", "-s", keychain},
 		}
@@ -107,37 +126,34 @@ func (this *buildBinary) prepareDarwinBinary(ctx context.Context, artifact *buil
 				return err
 			}
 		}
-		identities, err := runDarwinBuildCommand(ctx, "security", "find-identity", "-v", "-p", "codesigning", keychain)
+		args := []string{"find-identity", "-v"}
+		if code {
+			args = append(args, "-p", "codesigning")
+		}
+		args = append(args, keychain)
+		identities, err := runDarwinBuildCommand(ctx, "security", args...)
 		if err != nil {
 			return err
 		}
-		if !strings.Contains(identities, this.darwinSigningIdentity) {
-			return fmt.Errorf("imported keychain does not contain signing identity %q", this.darwinSigningIdentity)
+		if !strings.Contains(identities, `"`+identity+`"`) && !strings.Contains(identities, identity+"\n") && strings.TrimSpace(identities) != identity {
+			return fmt.Errorf("imported keychain does not contain signing identity %q", identity)
 		}
 	}
 
-	if err := this.signDarwin(ctx, artifact); err != nil {
-		return err
-	}
-	if this.darwinReleaseRequired {
-		if err := validateDarwinSignature(ctx, artifact); err != nil {
-			return err
-		}
-	}
-	if notaryConfigured {
-		if err := this.notarizeDarwin(ctx, artifact, temporaryDirectory); err != nil {
-			return err
-		}
-	}
-	return nil
+	return action(temporaryDirectory)
 }
 
 func validateDarwinBinary(ctx context.Context, artifact *buildArtifact) error {
 	if artifact.Edition != sys.EditionGeneric {
 		return fmt.Errorf("unsupported Darwin edition: %s", artifact.Edition)
 	}
-	if _, err := runDarwinBuildCommand(ctx, artifact.filepath, "version", "--long=false"); err != nil {
-		return err
+	// Intel outputs are built and inspected, never executed through Rosetta.
+	if artifact.Arch == sys.ArchArm64 {
+		if _, err := runDarwinBuildCommand(ctx, artifact.filepath, "version", "--long=false"); err != nil {
+			return err
+		}
+	} else {
+		log.With("platform", artifact.Platform).Info("Darwin execution check skipped: only ARM64 binaries are executed")
 	}
 	machoArchitecture := map[sys.Arch]string{
 		sys.ArchAmd64: "x86_64",
@@ -198,6 +214,9 @@ func validateDarwinBinary(ctx context.Context, artifact *buildArtifact) error {
 }
 
 func validateDarwinSignature(ctx context.Context, artifact *buildArtifact) error {
+	if _, err := runDarwinBuildCommand(ctx, "codesign", "--verify", "--strict", "--verbose=2", artifact.filepath); err != nil {
+		return err
+	}
 	signature, err := runDarwinBuildCommand(ctx, "codesign", "--display", "--verbose=4", artifact.filepath)
 	if err != nil {
 		return err
@@ -221,7 +240,7 @@ func (this *buildBinary) signDarwin(ctx context.Context, artifact *buildArtifact
 		return nil
 	}
 	for _, args := range [][]string{
-		{"--force", "--sign", this.darwinSigningIdentity, "--options", "runtime", "--timestamp", artifact.filepath},
+		{"--force", "--sign", this.darwinSigningIdentity, "--options", "runtime", "--timestamp", "--identifier", "com.engity.bifroest", artifact.filepath},
 		{"--verify", "--strict", "--verbose=2", artifact.filepath},
 	} {
 		if _, err := runDarwinBuildCommand(ctx, "codesign", args...); err != nil {
@@ -232,31 +251,12 @@ func (this *buildBinary) signDarwin(ctx context.Context, artifact *buildArtifact
 }
 
 func (this *buildBinary) notarizeDarwin(ctx context.Context, artifact *buildArtifact, temporaryDirectory string) error {
-	apiKey := filepath.Join(temporaryDirectory, "AuthKey_"+this.darwinNotaryKeyId+".p8")
-	if err := gos.WriteFile(apiKey, []byte(this.darwinNotaryKey), 0600); err != nil {
-		return err
-	}
 	submission := filepath.Join(temporaryDirectory, filepath.Base(artifact.filepath)+".zip")
 	if _, err := runDarwinBuildCommand(ctx, "ditto", "-c", "-k", "--keepParent", artifact.filepath, submission); err != nil {
 		return err
 	}
-	result, err := runDarwinBuildCommand(ctx, "xcrun", "notarytool", "submit", submission,
-		"--key", apiKey,
-		"--key-id", this.darwinNotaryKeyId,
-		"--issuer", this.darwinNotaryIssuer,
-		"--wait", "--timeout", "30m", "--output-format", "json")
-	if err != nil {
+	if err := this.notarizeDarwinFile(ctx, submission, temporaryDirectory); err != nil {
 		return err
-	}
-	var submissionResult struct {
-		Id     string `json:"id"`
-		Status string `json:"status"`
-	}
-	if err := json.Unmarshal([]byte(result), &submissionResult); err != nil {
-		return fmt.Errorf("cannot decode Darwin notarization result: %w", err)
-	}
-	if submissionResult.Status != "Accepted" {
-		return fmt.Errorf("darwin notarization %q finished with status %q", submissionResult.Id, submissionResult.Status)
 	}
 	if this.darwinReleaseRequired {
 		status, err := runDarwinBuildCommand(ctx, "spctl", "--status")
@@ -275,6 +275,45 @@ func (this *buildBinary) notarizeDarwin(ctx context.Context, artifact *buildArti
 		}
 	}
 	return nil
+}
+
+func (this *buildBinary) notarizeDarwinFile(ctx context.Context, submission, directory string) error {
+	apiKey := filepath.Join(directory, "notary-api-key.p8")
+	if err := gos.WriteFile(apiKey, []byte(this.darwinNotaryKey), 0600); err != nil {
+		return err
+	}
+	defer func() { _ = gos.Remove(apiKey) }()
+	result, err := runDarwinBuildCommand(ctx, "xcrun", "notarytool", "submit", submission,
+		"--key", apiKey,
+		"--key-id", this.darwinNotaryKeyId,
+		"--issuer", this.darwinNotaryIssuer,
+		"--wait", "--timeout", "30m", "--output-format", "json")
+	if err != nil {
+		return err
+	}
+	var submissionResult struct {
+		Id     string `json:"id"`
+		Status string `json:"status"`
+	}
+	if err := json.Unmarshal([]byte(result), &submissionResult); err != nil {
+		return fmt.Errorf("cannot decode Darwin notarization result: %w", err)
+	}
+	if submissionResult.Status != "Accepted" {
+		return fmt.Errorf("darwin notarization %q finished with status %q", submissionResult.Id, submissionResult.Status)
+	}
+	return nil
+}
+
+func containsDarwinInstallerIdentity(output, identity string) bool {
+	if !strings.HasPrefix(identity, "Developer ID Installer: ") {
+		return false
+	}
+	for _, line := range strings.Split(output, "\n") {
+		if strings.TrimSpace(line) == "1. "+identity {
+			return true
+		}
+	}
+	return false
 }
 
 func parseDarwinKeychainSearchList(raw string) ([]string, error) {
@@ -331,8 +370,19 @@ func runDarwinBuildCommand(ctx context.Context, executable string, args ...strin
 	}
 	output, err := cmd.CombinedOutput()
 	plain := strings.TrimSpace(string(output))
+	for i, arg := range args {
+		sensitive := len(args) > 0 && ((args[0] == "create-keychain" || args[0] == "unlock-keychain") && arg == "-p" ||
+			args[0] == "import" && arg == "-P" || args[0] == "set-key-partition-list" && arg == "-k")
+		if executable == "security" && sensitive && i+1 < len(args) && args[i+1] != "" {
+			plain = strings.ReplaceAll(plain, args[i+1], "<redacted>")
+		}
+	}
 	if err != nil {
-		return plain, fmt.Errorf("%s %s failed: %w: %s", executable, args[0], err, plain)
+		operation := ""
+		if len(args) > 0 {
+			operation = args[0]
+		}
+		return plain, fmt.Errorf("%s %s failed: %w: %s", executable, operation, err, plain)
 	}
 	return plain, nil
 }

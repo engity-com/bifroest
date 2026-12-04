@@ -17,15 +17,19 @@ import (
 )
 
 const (
-	darwinCertificateEnvironment         = "BIFROEST_DARWIN_CERTIFICATE"
-	darwinCertificatePasswordEnvironment = "BIFROEST_DARWIN_CERTIFICATE_PASSWORD"
-	darwinNotaryKeyEnvironment           = "BIFROEST_DARWIN_NOTARY_KEY"
+	darwinCertificateEnvironment          = "BIFROEST_DARWIN_CERTIFICATE"
+	darwinCertificatePasswordEnvironment  = "BIFROEST_DARWIN_CERTIFICATE_PASSWORD"
+	darwinNotaryKeyEnvironment            = "BIFROEST_DARWIN_NOTARY_KEY"
+	darwinInstallerCertificateEnvironment = "BIFROEST_DARWIN_INSTALLER_CERTIFICATE"
+	darwinInstallerPasswordEnvironment    = "BIFROEST_DARWIN_INSTALLER_CERTIFICATE_PASSWORD"
 )
 
 var secretEnvironmentNames = []string{
 	darwinCertificateEnvironment,
 	darwinCertificatePasswordEnvironment,
 	darwinNotaryKeyEnvironment,
+	darwinInstallerCertificateEnvironment,
+	darwinInstallerPasswordEnvironment,
 }
 
 func newBuildBinary(b *build) *buildBinary {
@@ -150,12 +154,6 @@ func (this *buildBinary) compile(ctx context.Context, p *bib.Platform) (*buildAr
 		return fail(err)
 	}
 	a.thirdPartyNoticesFilepath = notice.filepath
-	if p.Os == sys.OsDarwin {
-		if err := this.prepareDarwinBinary(ctx, a); err != nil {
-			return fail(err)
-		}
-	}
-
 	ld := l.With("duration", time.Since(start).Truncate(time.Millisecond))
 	if l.IsDebugEnabled() {
 		ld.Debug("building binary... DONE!")
