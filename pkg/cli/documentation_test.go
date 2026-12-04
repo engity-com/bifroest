@@ -93,6 +93,45 @@ func TestVisibleCLICommandsHaveMatchingDocumentation(t *testing.T) {
 	}))
 }
 
+func TestDarwinPackageCommandsHaveMatchingDocumentationOnEveryPlatform(t *testing.T) {
+	// Linux/Windows cannot register Darwin-only commands. Check their reference
+	// contract here too, without executing any package operation.
+	root := filepath.Join("..", "..", "docs", "reference", "cli")
+	defaults := documentedCLIAvailabilityDefaults(t)
+	navigation, err := os.ReadFile(filepath.Join("..", "..", "mkdocs.yml"))
+	require.NoError(t, err)
+	for _, name := range []string{"package", "package install", "package configure", "package uninstall"} {
+		t.Run(name, func(t *testing.T) {
+			base := filepath.Join(root, filepath.FromSlash(strings.ReplaceAll(name, " ", "/")))
+			var pages []string
+			for _, candidate := range []string{base + ".md", filepath.Join(base, "index.md")} {
+				if info, err := os.Stat(candidate); err == nil && info.Mode().IsRegular() {
+					pages = append(pages, candidate)
+				} else if err != nil && !os.IsNotExist(err) {
+					require.NoError(t, err)
+				}
+			}
+			require.Len(t, pages, 1, "Darwin-only commands need a canonical reference page even when testing on %s", runtime.GOOS)
+			raw, err := os.ReadFile(pages[0])
+			require.NoError(t, err)
+			source := string(raw)
+			require.Contains(t, source, "# `bifroest "+name+"`")
+			relative, err := filepath.Rel(filepath.Join("..", "..", "docs"), pages[0])
+			require.NoError(t, err)
+			require.Contains(t, string(navigation), filepath.ToSlash(relative), "make the reference discoverable in navigation")
+			if name == "package" {
+				require.Empty(t, cliAvailabilityCall.FindAllStringSubmatch(source, -1), "grouping command is not executable")
+				return
+			}
+			require.Equal(t, map[string]bool{
+				"linux": false, "darwin": true, "windows": false,
+				"local": true, "remote": false, "direct_ssh": false,
+			}, documentedCLIAvailability(t, source, defaults))
+			require.Contains(t, source, `<<cli_syntax("`+name+`")>>`)
+		})
+	}
+}
+
 func collectVisibleCLICommands(t *testing.T, container clibase.Container, parent []string, allowed map[string]bool, result map[string]*documentedCLICommand) {
 	t.Helper()
 	for command := range container.Commands() {

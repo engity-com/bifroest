@@ -34,6 +34,19 @@ on:
         description: "Signing enabled by the ci:package-sign policy or the validated release workflow."
         type: boolean
         default: false
+    # Callers must authorize these names even when values exist only in the
+    # environment selected by binary-host. Unsigned builds need none of them.
+    secrets:
+      MACOS_DEVELOPER_ID_CERTIFICATE:
+        required: false
+      MACOS_DEVELOPER_ID_CERTIFICATE_PASSWORD:
+        required: false
+      MACOS_DEVELOPER_ID_INSTALLER_CERTIFICATE:
+        required: false
+      MACOS_DEVELOPER_ID_INSTALLER_CERTIFICATE_PASSWORD:
+        required: false
+      MACOS_APP_STORE_CONNECT_KEY:
+        required: false
 
 env:
   GITHUB_TOKEN: ${{ github.token }}

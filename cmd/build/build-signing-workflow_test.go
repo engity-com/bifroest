@@ -86,19 +86,46 @@ func TestBinaryJobUsesEnvironmentWithoutCreatingDeployments(t *testing.T) {
 	require.False(t, *environment.Deployment, "builds and signing use environment configuration, not deployments")
 }
 
-func TestSigningSecretsAreEnvironmentScopedRatherThanForwarded(t *testing.T) {
+func TestSigningEnvironmentSecretsAreExplicitlyAllowedThroughBothWorkflowCallers(t *testing.T) {
 	raw, err := os.ReadFile("../../.github/workflows/build.yml")
 	require.NoError(t, err)
 	var workflow struct {
 		On struct {
 			WorkflowCall struct {
-				Secrets map[string]any `yaml:"secrets"`
+				Secrets map[string]struct {
+					Required bool `yaml:"required"`
+				} `yaml:"secrets"`
 			} `yaml:"workflow_call"`
 		} `yaml:"on"`
 	}
 	require.NoError(t, yaml.Unmarshal(raw, &workflow))
-	require.Empty(t, workflow.On.WorkflowCall.Secrets, "environment secrets require no caller-side forwarding")
-	raw, err = os.ReadFile("../../.github/workflows/release.yml")
-	require.NoError(t, err)
-	require.NotContains(t, string(raw), "MACOS_", "Apple credentials belong only in the darwin-signing environment")
+	secrets := []string{
+		"MACOS_DEVELOPER_ID_CERTIFICATE",
+		"MACOS_DEVELOPER_ID_CERTIFICATE_PASSWORD",
+		"MACOS_DEVELOPER_ID_INSTALLER_CERTIFICATE",
+		"MACOS_DEVELOPER_ID_INSTALLER_CERTIFICATE_PASSWORD",
+		"MACOS_APP_STORE_CONNECT_KEY",
+	}
+	require.Len(t, workflow.On.WorkflowCall.Secrets, len(secrets), "declare only the required Apple secret names")
+	for _, name := range secrets {
+		declaration, exists := workflow.On.WorkflowCall.Secrets[name]
+		require.True(t, exists, "declare %s for reusable workflow callers", name)
+		require.False(t, declaration.Required, "ordinary unsigned builds must not require signing credentials")
+	}
+	for _, caller := range []string{"ci.yml", "release.yml"} {
+		t.Run(caller, func(t *testing.T) {
+			jobs := readGoJobsWorkflowFile(t, caller)
+			for name, job := range jobs {
+				if name != "build" {
+					require.Empty(t, job.Secrets, "do not forward Apple credentials to unrelated jobs")
+					continue
+				}
+				require.Len(t, job.Secrets, len(secrets), "allow only the five Apple secrets, not blanket inheritance")
+				for _, secret := range secrets {
+					require.Equal(t, "${{ secrets."+secret+" }}", job.Secrets[secret],
+						"environment-only secrets also require explicit caller authorization; the selected environment supplies their values")
+				}
+			}
+		})
+	}
 }
