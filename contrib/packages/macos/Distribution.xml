@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+  <title>Engity's Bifröst @DISPLAY_VERSION@</title>
+  <!-- Native Installer artwork: transparent 2x PNG derived from docs/assets/icon.svg.
+       Keep the navigation/text areas clear and let macOS draw its standard UI. -->
+  <background file="Background.png" mime-type="image/png" alignment="bottomleft" scaling="none"/>
+  <background-darkAqua file="Background.png" mime-type="image/png" alignment="bottomleft" scaling="none"/>
+  <welcome file="Welcome.html" mime-type="text/html"/>
+  <conclusion file="Conclusion.html" mime-type="text/html"/>
+  <domains enable_anywhere="false" enable_currentUserHome="true" enable_localSystem="true"/>
+  <options customize="always" hostArchitectures="@ARCH@" require-scripts="true"/>
+  <volume-check script="true">
+    <allowed-os-versions><os-version min="13.0"/></allowed-os-versions>
+  </volume-check>
+  <choices-outline>
+    <line choice="core"/>
+    <line choice="service"/>
+    <line choice="start"/>
+    <line choice="uninstall"/>
+  </choices-outline>
+  <choice id="core" title="Install or update Bifröst" enabled="false" start_selected="true"
+          selected="!choices['uninstall'].selected"
+          description="Install the program and licenses into Library/Engity/Bifroest within the selected system or home directory. Uncheck Uninstall to return to installation.">
+    <pkg-ref id="com.engity.bifroest.pkg.core"/>
+  </choice>
+  <choice id="service" title="Install the system SSH service (system installation only)" start_selected="false"
+          enabled="!choices['uninstall'].selected"
+          selected="!choices['uninstall'].selected &amp;&amp; my.choice.selected"
+          description="Requires installation for all users and administrator authorization. Keeps existing configuration and SSH host keys. Never disables Apple's Remote Login.">
+    <pkg-ref id="com.engity.bifroest.pkg.service"/>
+  </choice>
+  <choice id="start" title="Enable and start the SSH service" start_selected="true"
+          enabled="!choices['uninstall'].selected &amp;&amp; choices['service'].selected"
+          selected="!choices['uninstall'].selected &amp;&amp; my.choice.selected"
+          description="Leave unchecked to install the service disabled until configuration has been reviewed. Port 22 must be free on a fresh installation.">
+    <pkg-ref id="com.engity.bifroest.pkg.start"/>
+  </choice>
+  <choice id="uninstall" title="Uninstall Bifröst" start_selected="false"
+          description="Remove Bifröst from the selected system or home directory, including its package-managed SSH service. Replaces installation; configuration, host keys, state, logs and user-added files are preserved.">
+    <pkg-ref id="com.engity.bifroest.pkg.remove"/>
+  </choice>
+  <!-- active also gates the actual packages, not just the visible checkboxes.
+       An unattended choice override must never combine removal with payloads. -->
+  <pkg-ref id="com.engity.bifroest.pkg.core" version="@VERSION@"
+           active="!choices['uninstall'].selected">core.pkg</pkg-ref>
+  <pkg-ref id="com.engity.bifroest.pkg.service" version="@VERSION@"
+           active="!choices['uninstall'].selected &amp;&amp; choices['service'].selected">service.pkg</pkg-ref>
+  <pkg-ref id="com.engity.bifroest.pkg.start" version="@VERSION@"
+           active="!choices['uninstall'].selected &amp;&amp; choices['service'].selected &amp;&amp; choices['start'].selected">start.pkg</pkg-ref>
+  <!-- Keep the script-only component available from the beginning. Its choice,
+       not a second initially-false package gate, opts into removal. -->
+  <pkg-ref id="com.engity.bifroest.pkg.remove" version="@VERSION@">remove.pkg</pkg-ref>
+</installer-gui-script>

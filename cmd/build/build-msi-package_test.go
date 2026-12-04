@@ -227,7 +227,11 @@ func TestMSISigningAndPackagingReuseTheExistingBinaryJob(t *testing.T) {
 	for _, file := range []string{"ci.yml", "release.yml"} {
 		raw, err := os.ReadFile("../../.github/workflows/" + file)
 		require.NoError(t, err)
-		require.Contains(t, string(raw), "package-sign: ${{ needs.evaluate.outputs.package-sign == 'true' }}")
+		if file == "ci.yml" {
+			require.Contains(t, string(raw), "package-sign: ${{ needs.evaluate.outputs.package-sign == 'true' }}")
+		} else {
+			require.Contains(t, string(raw), "package-sign: true")
+		}
 		require.Contains(t, string(raw), "${{ steps.refs.outputs.package-sign }}")
 		require.NotContains(t, string(raw), "windows_packages")
 	}

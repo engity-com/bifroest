@@ -1,0 +1,7 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+set -eu
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+export PATH
+directory=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+exec "$directory/bifroest" .internal setup uninstall

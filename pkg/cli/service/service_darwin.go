@@ -48,6 +48,7 @@ type opts struct {
 type installOpts struct {
 	configuration.StrOpts
 	common.ServiceRunOptions
+	setupOptions
 	Start bool `flag:"start" default:"true" description:"If enabled, the service will be started afterwards, automatically."`
 }
 
@@ -58,6 +59,9 @@ func CreateCommands(_ sys.Version) []cli.CommandRequirementLike {
 			WithCommand(cli.NewCommand[installOpts]("install", "Installs the service.").
 				WithProfiles(common.ProfileExecutable).
 				WithHandler(func(ctx context.Context, o installOpts) error {
+					if o.PrepareEnvironment {
+						return installPreparedDarwinPackageService(o.Start)
+					}
 					c, err := o.GetAbsoluteConfiguration()
 					if err != nil {
 						return err
@@ -87,12 +91,76 @@ func CreateCommands(_ sys.Version) []cli.CommandRequirementLike {
 }
 
 func (darwinService) install(conf string, start bool, options ...common.ServiceRunOptions) error {
+	return (darwinService{}).installWithMode(conf, start, darwinServiceExplicitInstall, options...)
+}
+
+func (darwinService) installWithMode(conf string, start bool, mode darwinServiceInstallMode, options ...common.ServiceRunOptions) error {
 	if err := requireDarwinServiceRoot(); err != nil {
 		return err
 	}
+	lock, err := acquireDarwinServiceLock()
+	if err != nil {
+		return err
+	}
+	defer lock.release()
+	marked, err := darwinPackageServiceMarked()
+	if err != nil {
+		return err
+	}
+	_, err = gos.Lstat(darwinServicePlist)
+	if err != nil && !gos.IsNotExist(err) {
+		return err
+	}
+	action, err := planDarwinServiceInstall(mode, marked, err == nil)
+	if err != nil {
+		return err
+	}
+	switch action {
+	case darwinServiceInstallActionSkip:
+		return nil
+	case darwinServiceInstallActionForgetStaleMarker:
+		// Repair old/incomplete removals rather than recreating a service that
+		// the administrator already removed. Marker validation happened above.
+		return gos.Remove(darwinPackageMarker)
+	}
+	if mode == darwinServicePackageRefresh {
+		conf, err = installedDarwinServiceConfiguration()
+		if err != nil {
+			return err
+		}
+		start, err = darwinServiceLoaded()
+		if err != nil {
+			return err
+		}
+		current, err := darwinInstalledRunOptions()
+		if err != nil {
+			return err
+		}
+		options = []common.ServiceRunOptions{current}
+	}
+	return (darwinService{}).installLocked(conf, start, mode, marked, options...)
+}
+
+// installLocked includes the package association in the same deployment as the
+// executable, plist and configuration reference. Call only with the service lock.
+func (darwinService) installLocked(conf string, start bool, mode darwinServiceInstallMode, marked bool, options ...common.ServiceRunOptions) error {
 	sourceBinaryPath, err := gos.Executable()
 	if err != nil {
 		return fmt.Errorf("cannot resolve own executable: %w", err)
+	}
+	sourceBinaryPath, err = filepath.EvalSymlinks(sourceBinaryPath)
+	if err != nil {
+		return err
+	}
+	packageBinary := filepath.Join(darwinPackageDirectory, "bifroest")
+	managed := darwinServiceUsesPackageSource(sourceBinaryPath, packageBinary, darwinServiceBinary, marked)
+	if sourceBinaryPath == packageBinary {
+		if err := validateDarwinPackageServiceSource(); err != nil {
+			return err
+		}
+	}
+	if mode != darwinServiceExplicitInstall && !managed {
+		return fmt.Errorf("package service installation requires the installed PKG executable")
 	}
 	sourceBinary, err := openDarwinServiceBinary(sourceBinaryPath)
 	if err != nil {
@@ -114,12 +182,6 @@ func (darwinService) install(conf string, start bool, options ...common.ServiceR
 	if err := validateDarwinServiceConfiguration(conf); err != nil {
 		return err
 	}
-	lock, err := acquireDarwinServiceLock()
-	if err != nil {
-		return err
-	}
-	defer lock.release()
-
 	stagedBinary, err := stageDarwinServiceReader(sourceBinary, darwinServiceBinary, 0755)
 	if err != nil {
 		return err
@@ -150,35 +212,46 @@ func (darwinService) install(conf string, start bool, options ...common.ServiceR
 		return err
 	}
 	deployment := darwinServiceDeployment{
-		wasLoaded: wasLoaded,
 		files: []darwinServiceDeploymentFile{
 			{target: darwinServiceBinary, staged: stagedBinary},
 			{target: darwinServicePlist, staged: stagedPlist},
 			{target: darwinServiceConfigurationRef, staged: stagedConfigurationRef},
 		},
 	}
+	if managed {
+		marker, err := stageDarwinServiceBytes([]byte(darwinPackageMarkerContents), darwinPackageMarker, 0600)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = gos.Remove(marker) }()
+		deployment.files = append(deployment.files, darwinServiceDeploymentFile{target: darwinPackageMarker, staged: marker})
+	} else if marked {
+		// An explicit installation from outside the PKG takes ownership as a
+		// manual service. A later PKG update must not overwrite that choice.
+		deployment.files = append(deployment.files, darwinServiceDeploymentFile{target: darwinPackageMarker})
+	}
 	committed := false
 	defer func() {
 		if !committed {
-			_ = deployment.rollback()
+			_ = deployment.rollback(wasLoaded)
 		}
 	}()
 	if err := stopDarwinServiceContext(ctx); err != nil {
-		return deployment.fail(err)
+		return deployment.fail(err, wasLoaded)
 	}
 	if err := deployment.replace(); err != nil {
-		return deployment.fail(err)
+		return deployment.fail(err, wasLoaded)
 	}
 	if err := ctx.Err(); err != nil {
-		return deployment.fail(fmt.Errorf("service installation interrupted: %w", err))
+		return deployment.fail(fmt.Errorf("service installation interrupted: %w", err), wasLoaded)
 	}
 	if start {
 		if err := startDarwinServiceContext(ctx, conf); err != nil {
-			return deployment.fail(err)
+			return deployment.fail(err, wasLoaded)
 		}
 	}
 	if err := ctx.Err(); err != nil {
-		return deployment.fail(fmt.Errorf("service installation interrupted: %w", err))
+		return deployment.fail(fmt.Errorf("service installation interrupted: %w", err), wasLoaded)
 	}
 	stopSignals()
 	deployment.commit()
@@ -195,14 +268,43 @@ func (darwinService) remove() error {
 		return err
 	}
 	defer lock.release()
-	if err := stopDarwinService(); err != nil {
+	return (darwinService{}).removeLocked()
+}
+
+// removeLocked is shared by the public command and the package uninstaller.
+// Call only as root with the service lock held.
+func (darwinService) removeLocked() error {
+	marked, err := darwinPackageServiceMarked()
+	if err != nil {
 		return err
 	}
-	for _, filename := range []string{darwinServicePlist, darwinServiceBinary} {
-		if err := gos.Remove(filename); err != nil && !gos.IsNotExist(err) {
-			return err
-		}
+	loaded, err := darwinServiceLoaded()
+	if err != nil {
+		return err
 	}
+	deployment := darwinServiceDeployment{
+		files: []darwinServiceDeploymentFile{
+			{target: darwinServicePlist},
+			{target: darwinServiceBinary},
+		},
+	}
+	if marked {
+		deployment.files = append(deployment.files, darwinServiceDeploymentFile{target: darwinPackageMarker})
+	}
+	ctx, stopSignals := signal.NotifyContext(context.Background(), syscall.SIGHUP, syscall.SIGINT, syscall.SIGTERM)
+	defer stopSignals()
+	defer func() { _ = deployment.rollback(loaded) }()
+	if err := stopDarwinServiceContext(ctx); err != nil {
+		return deployment.fail(err, loaded)
+	}
+	if err := deployment.replace(); err != nil {
+		return deployment.fail(err, loaded)
+	}
+	if err := ctx.Err(); err != nil {
+		return deployment.fail(fmt.Errorf("service removal interrupted: %w", err), loaded)
+	}
+	stopSignals()
+	deployment.commit()
 	fmt.Fprintf(gos.Stdout, "Preserved configuration and state in %s\n", darwinServiceStateDirectory)
 	fmt.Fprintf(gos.Stdout, "Preserved logs in %s\n", darwinServiceLogDirectory)
 	return nil
@@ -239,6 +341,9 @@ func startDarwinServiceContext(ctx context.Context, configurationFilename string
 	if loaded {
 		_, err = runDarwinServiceCommandContext(ctx, darwinServiceLaunchctl, "kickstart", darwinServiceSystemTarget)
 	} else {
+		if _, err := runDarwinServiceCommandContext(ctx, darwinServiceLaunchctl, "enable", darwinServiceSystemTarget); err != nil {
+			return err
+		}
 		_, err = runDarwinServiceCommandContext(ctx, darwinServiceLaunchctl, "bootstrap", "system", darwinServicePlist)
 	}
 	return err
@@ -351,8 +456,10 @@ func ensureSecureDarwinServiceDirectory(path string, mode gos.FileMode) error {
 	if info.Mode().Perm()&0700 != mode&0700 {
 		return fmt.Errorf("service directory owner permissions are too restrictive: %s", path)
 	}
-	if err := gos.Chmod(path, info.Mode().Perm()&mode); err != nil {
-		return err
+	if permissions := info.Mode().Perm() & mode; permissions != info.Mode().Perm() {
+		if err := gos.Chmod(path, permissions); err != nil {
+			return err
+		}
 	}
 	return validateDarwinServicePathAncestors(path)
 }
@@ -409,8 +516,8 @@ func validateDarwinServiceOwnershipAndModeWithGroup(path string, info gos.FileIn
 	if !ok {
 		return fmt.Errorf("cannot inspect ownership of %s", path)
 	}
-	if stat.Uid != 0 || requireWheel && stat.Gid != 0 || info.Mode().Perm()&forbidden != 0 {
-		return fmt.Errorf("%s has insecure ownership or permissions", path)
+	if !darwinServiceOwnershipAndModeSecure(stat.Uid, stat.Gid, info.Mode(), forbidden, requireWheel) {
+		return fmt.Errorf("%s has insecure ownership or permissions (uid=%d, gid=%d, mode=%04o)", path, stat.Uid, stat.Gid, info.Mode().Perm())
 	}
 	if err := validateDarwinServiceNoAcl(path); err != nil {
 		return err
@@ -479,7 +586,8 @@ func acquireDarwinServiceLock() (*darwinServiceLock, error) {
 	if err := syscall.Fstat(fd, &stat); err != nil {
 		return fail(err)
 	}
-	if stat.Mode&syscall.S_IFMT != syscall.S_IFREG || stat.Uid != 0 || stat.Gid != 0 || stat.Mode&0077 != 0 {
+	if stat.Mode&syscall.S_IFMT != syscall.S_IFREG ||
+		!darwinServiceOwnershipAndModeSecure(stat.Uid, stat.Gid, gos.FileMode(stat.Mode), 0077, true) {
 		return fail(fmt.Errorf("service lock has insecure type, ownership or permissions: %s", darwinServiceLockPath))
 	}
 	if err := validateDarwinServiceNoAcl(darwinServiceLockPath); err != nil {
@@ -534,53 +642,15 @@ func stageDarwinServiceReader(source io.Reader, target string, mode gos.FileMode
 	return filename, nil
 }
 
-type darwinServiceDeployment struct {
-	files     []darwinServiceDeploymentFile
-	wasLoaded bool
-	finished  bool
-}
-
-type darwinServiceDeploymentFile struct {
-	target      string
-	staged      string
-	backup      string
-	hadOriginal bool
-	installed   bool
-}
-
-func (this *darwinServiceDeployment) replace() error {
-	for i := range this.files {
-		file := &this.files[i]
-		if _, err := gos.Lstat(file.target); err == nil {
-			backup, err := reserveDarwinServiceFilename(file.target, ".previous.*")
-			if err != nil {
-				return err
-			}
-			file.backup = backup
-			if err := gos.Rename(file.target, file.backup); err != nil {
-				return err
-			}
-			file.hadOriginal = true
-		} else if !gos.IsNotExist(err) {
-			return err
-		}
-		if err := gos.Rename(file.staged, file.target); err != nil {
-			return err
-		}
-		file.installed = true
-	}
-	return nil
-}
-
-func (this *darwinServiceDeployment) fail(cause error) error {
-	rollbackErr := this.rollback()
+func (this *darwinServiceDeployment) fail(cause error, wasLoaded bool) error {
+	rollbackErr := this.rollback(wasLoaded)
 	if rollbackErr != nil {
 		return fmt.Errorf("%w; cannot restore previous service installation: %v", cause, rollbackErr)
 	}
 	return cause
 }
 
-func (this *darwinServiceDeployment) rollback() error {
+func (this *darwinServiceDeployment) rollback(wasLoaded bool) error {
 	if this.finished {
 		return nil
 	}
@@ -592,20 +662,10 @@ func (this *darwinServiceDeployment) rollback() error {
 			failures = append(failures, err.Error())
 		}
 	}
-	for i := len(this.files) - 1; i >= 0; i-- {
-		file := &this.files[i]
-		if file.installed {
-			if err := gos.Remove(file.target); err != nil && !gos.IsNotExist(err) {
-				failures = append(failures, err.Error())
-			}
-		}
-		if file.hadOriginal {
-			if err := gos.Rename(file.backup, file.target); err != nil {
-				failures = append(failures, err.Error())
-			}
-		}
+	if err := this.restoreFiles(); err != nil {
+		failures = append(failures, err.Error())
 	}
-	if this.wasLoaded {
+	if wasLoaded {
 		if _, err := runDarwinServiceCommand(darwinServiceLaunchctl, "bootstrap", "system", darwinServicePlist); err != nil {
 			failures = append(failures, err.Error())
 		}
@@ -614,30 +674,6 @@ func (this *darwinServiceDeployment) rollback() error {
 		return fmt.Errorf("%s", strings.Join(failures, "; "))
 	}
 	return nil
-}
-
-func (this *darwinServiceDeployment) commit() {
-	this.finished = true
-	for i := range this.files {
-		if backup := this.files[i].backup; backup != "" {
-			_ = gos.Remove(backup)
-		}
-	}
-}
-
-func reserveDarwinServiceFilename(target, suffix string) (string, error) {
-	file, err := gos.CreateTemp(filepath.Dir(target), filepath.Base(target)+suffix)
-	if err != nil {
-		return "", err
-	}
-	filename := file.Name()
-	if err := file.Close(); err != nil {
-		return "", err
-	}
-	if err := gos.Remove(filename); err != nil {
-		return "", err
-	}
-	return filename, nil
 }
 
 func darwinServiceLoaded() (bool, error) {

@@ -211,7 +211,7 @@ func testPreparedPackageBuild(t *testing.T, publish bool) (*build, buildArtifact
 	b, bc := testReleaseManifestBuild(t)
 	b.buildContextP.Store(bc)
 	b.rawStages = allBuildStageVariants.filter(func(stage buildStage) bool {
-		return stage != buildStageMSI && (publish || stage != buildStagePublish)
+		return stage != buildStageMSI && stage != buildStagePKG && (publish || stage != buildStagePublish)
 	})
 	b.chart.source = filepath.Join("..", "..", "charts", "bifroest")
 	chart, err := b.chart.create(t.Context(), false)

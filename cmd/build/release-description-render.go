@@ -16,6 +16,7 @@ import (
 	"github.com/google/go-github/v65/github"
 
 	"github.com/engity-com/bifroest"
+	bib "github.com/engity-com/bifroest/internal/build"
 	"github.com/engity-com/bifroest/pkg/sys"
 )
 
@@ -37,7 +38,7 @@ const (
 )
 
 var releaseDescriptionIconFilenames = []string{
-	"tgz.github.svg", "zip.github.svg", "msi.github.svg", "deb.github.svg", "rpm.github.svg",
+	"tgz.github.svg", "zip.github.svg", "msi.github.svg", "pkg.github.svg", "deb.github.svg", "rpm.github.svg",
 	releaseDescriptionUnavailableIconFilename, releaseDescriptionSeparatorIconFilename, releaseDescriptionEmptyIconFilename,
 }
 
@@ -163,8 +164,16 @@ func validateReleaseDescriptionSource(source releaseDescriptionSource, repositor
 			return err
 		}
 		if variant.Installer != "" {
-			if variant.Os != "windows" || variant.Edition != "generic" || (variant.Architecture != "amd64" && variant.Architecture != "arm64") {
+			platform := &bib.Platform{Os: targetOs, Arch: architecture, Edition: sys.EditionGeneric}
+			if variant.Edition != "generic" || !supportsMSI(platform) && !supportsPKG(platform) {
 				return fmt.Errorf("invalid installer platform %s", key)
+			}
+			extension := ".msi"
+			if targetOs == sys.OsDarwin {
+				extension = ".pkg"
+			}
+			if !strings.HasSuffix(variant.Installer, extension) {
+				return fmt.Errorf("invalid installer format for %s", key)
 			}
 			if err := requireAsset(variant.Installer); err != nil {
 				return err
@@ -216,6 +225,8 @@ func releaseDescriptionPackageIcon(name string) (filename, format string, err er
 		return "zip.github.svg", "ZIP", nil
 	case strings.HasSuffix(name, ".msi"):
 		return "msi.github.svg", "MSI", nil
+	case strings.HasSuffix(name, ".pkg"):
+		return "pkg.github.svg", "PKG", nil
 	case strings.HasSuffix(name, ".deb"):
 		return "deb.github.svg", "DEB", nil
 	case strings.HasSuffix(name, ".rpm"):
@@ -227,7 +238,7 @@ func releaseDescriptionPackageIcon(name string) (filename, format string, err er
 
 func releaseDescriptionPackageNames(variant releaseManifestVariant) []string {
 	var names []string
-	// Installers precede portable archives, e.g. MSI then ZIP on Windows.
+	// Installers precede portable archives: PKG/TGZ on macOS, MSI/ZIP on Windows.
 	for _, name := range []string{variant.Installer, variant.Archive} {
 		if name != "" {
 			names = append(names, name)
@@ -292,7 +303,7 @@ func newReleaseDescriptionView(source releaseDescriptionSource) (releaseDescript
 						return view, err
 					}
 					kind := "package"
-					if format == "MSI" {
+					if format == "MSI" || format == "PKG" {
 						kind = "installer"
 					}
 					links = append(links, releaseDescriptionLink{

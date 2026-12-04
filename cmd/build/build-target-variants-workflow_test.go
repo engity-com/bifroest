@@ -109,7 +109,7 @@ func TestBinaryTargetGroupingRetainsEverySourceVariantAndItsBuildEnvironment(t *
 						build := newBuild(&base{})
 						build.oses, build.archs = sys.Oses{os}, archs
 						// Linux and Windows use amd64 hosts; current Darwin uses
-						// Apple Silicon with Rosetta, historical Intel stays native.
+						// Apple Silicon, historical Intel stays on its original host.
 						hostOs, hostArch := os, sys.ArchAmd64
 						if os == sys.OsLinux {
 							require.Equal(t, "ubuntu-latest", entry.Runner)
@@ -260,58 +260,14 @@ func TestBinaryTargetGroupingDoesNotBroadenFiltersOrReplaceEnvironments(t *testi
 	}
 }
 
-func TestBinaryTargetRosettaSetupRequiresWorkingIntelExecution(t *testing.T) {
-	bash, err := goexec.LookPath("bash")
-	if err != nil {
-		t.Skip("Bash is required to exercise Rosetta setup")
-	}
-	job := readGoJobsWorkflow(t)["binary-host"]
-	step := job.Steps[goJobsStepContaining(t, job, "--install-rosetta")]
-	for _, test := range []struct {
-		name        string
-		firstExit   string
-		installExit string
-		probeExit   string
-		exit        int
-	}{
-		{"already installed", "0", "42", "0", 0},
-		{"install missing", "1", "0", "0", 0},
-		{"install fails", "1", "23", "0", 23},
-		{"still unavailable", "1", "0", "24", 24},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			script := `probes=0
-rosetta_arch() {
-  [ "$*" = '-x86_64 /usr/bin/true' ] || return 42
-  probes=$((probes + 1))
-  printf 'probe\n'
-  if [ "$probes" = 1 ]; then return ` + test.firstExit + `; fi
-  return ` + test.probeExit + `
-}
-install_rosetta() {
-  [ "$*" = '--install-rosetta --agree-to-license' ] || return 42
-  printf 'install\n'
-  return ` + test.installExit + `
-}
-`
-			script += strings.ReplaceAll(strings.ReplaceAll(step.Run, "/usr/bin/arch", "rosetta_arch"), "sudo /usr/sbin/softwareupdate", "install_rosetta")
-			path := filepath.Join(t.TempDir(), "rosetta.sh")
-			require.NoError(t, gos.WriteFile(path, []byte(script), 0o600))
-			command := goexec.CommandContext(t.Context(), bash, "--noprofile", "--norc", "-e", "-o", "pipefail", filepath.ToSlash(path))
-			output, err := command.CombinedOutput()
-			if test.exit == 0 {
-				require.NoError(t, err, string(output))
-			} else {
-				var exit *goexec.ExitError
-				require.ErrorAs(t, err, &exit)
-				require.Equal(t, test.exit, exit.ExitCode())
-			}
-			if test.firstExit == "0" {
-				require.Equal(t, "probe\nprobe\n", string(output))
-			} else {
-				require.Contains(t, string(output), "probe\ninstall\n")
-			}
-		})
+func TestBinaryTargetJobsDoNotInstallOrRequireRosetta(t *testing.T) {
+	jobs := readGoJobsWorkflow(t)
+	for _, name := range []string{"binary-host", "binary-container"} {
+		for _, step := range jobs[name].Steps {
+			require.NotContains(t, step.Run, "--install-rosetta")
+			require.NotContains(t, step.Run, "--agree-to-license")
+			require.NotContains(t, step.Run, "/usr/bin/arch -x86_64")
+		}
 	}
 }
 
@@ -325,18 +281,7 @@ func TestBinaryTargetJobsPrepareOnceAndUploadAllVariantsWithoutBypassingFailures
 		require.Equal(t, `mise run build:go:binary -- --os=${{ matrix.os }} --arch="${{ matrix.arch }}"`, job.Steps[build].Run)
 		counts := map[string]int{}
 		for i, step := range job.Steps {
-			switch step.Name {
-			case "Ensure Intel execution under Rosetta":
-				require.Equal(t, "binary-host", name)
-				require.Equal(t, "matrix.os == 'darwin' && contains(matrix.arch, 'amd64') && runner.arch == 'ARM64'", step.If)
-				require.Equal(t, "bash", step.Shell)
-				require.Contains(t, step.Run, "sudo /usr/sbin/softwareupdate --install-rosetta --agree-to-license")
-				require.True(t, strings.HasSuffix(strings.TrimSpace(step.Run), "/usr/bin/arch -x86_64 /usr/bin/true"))
-				require.Less(t, i, build)
-				counts["rosetta"]++
-			default:
-				require.Empty(t, step.If)
-			}
+			require.Empty(t, step.If)
 			require.False(t, step.ContinueOnError)
 			if strings.HasPrefix(step.Uses, "jdx/mise-action@") || strings.HasPrefix(step.Uses, "actions/checkout@") || strings.HasPrefix(step.Uses, "actions/download-artifact@") || strings.Contains(step.Run, "mise run install:go") || step.Run == "mise run ci:write-build-epoch" {
 				require.Less(t, i, build)
@@ -364,9 +309,6 @@ func TestBinaryTargetJobsPrepareOnceAndUploadAllVariantsWithoutBypassingFailures
 			}
 		}
 		expected := map[string]int{"checkout": 1, "mise": 1, "dependencies": 1, "epoch": 1, "assets": 1, "build": 1, "upload": 1}
-		if name == "binary-host" {
-			expected["rosetta"] = 1
-		}
 		require.Equal(t, expected, counts)
 	}
 	packageJob := jobs["assemble"]

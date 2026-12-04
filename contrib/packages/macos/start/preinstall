@@ -1,0 +1,4 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+set -eu
+[ "$(/usr/bin/id -u)" -eq 0 ] && [ "${2%/}" = "" ] || exit 1

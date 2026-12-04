@@ -31,9 +31,22 @@ on:
         type: boolean
         default: false
       package-sign:
-        description: "Signing request evaluated by Go from the CI event."
+        description: "Signing enabled by the ci:package-sign policy or the validated release workflow."
         type: boolean
         default: false
+    # Callers must authorize these names even when values exist only in the
+    # environment selected by binary-host. Unsigned builds need none of them.
+    secrets:
+      MACOS_DEVELOPER_ID_CERTIFICATE:
+        required: false
+      MACOS_DEVELOPER_ID_CERTIFICATE_PASSWORD:
+        required: false
+      MACOS_DEVELOPER_ID_INSTALLER_CERTIFICATE:
+        required: false
+      MACOS_DEVELOPER_ID_INSTALLER_CERTIFICATE_PASSWORD:
+        required: false
+      MACOS_APP_STORE_CONNECT_KEY:
+        required: false
 
 env:
   GITHUB_TOKEN: ${{ github.token }}
@@ -684,8 +697,9 @@ jobs:
     runs-on: ${{ matrix.runner }}
     environment:
       # Scope credentials once per job, not separately for every env value.
+      # Only label-authorized PRs or the validated release caller set this boolean.
       name: >-
-        ${{ inputs.package-sign && (matrix.os == 'darwin' || matrix.os == 'windows') &&
+        ${{ inputs.package-sign == true && (matrix.os == 'darwin' || matrix.os == 'windows') &&
             format('{0}-signing', matrix.os) || 'build' }}
       # Environment configuration is not an application deployment.
       deployment: false
@@ -720,25 +734,19 @@ jobs:
           name: browser-assets
           path: pkg/webui/assets
 
-      - name: Ensure Intel execution under Rosetta
-        if: matrix.os == 'darwin' && contains(matrix.arch, 'amd64') && runner.arch == 'ARM64'
-        shell: bash
-        run: |
-          if ! /usr/bin/arch -x86_64 /usr/bin/true; then
-            sudo /usr/sbin/softwareupdate --install-rosetta --agree-to-license
-          fi
-          /usr/bin/arch -x86_64 /usr/bin/true
-
       - name: Build all target variants
         run: mise run build:go:binary -- --os=${{ matrix.os }} --arch="${{ matrix.arch }}"
         env:
           # Private material is provided by the selected signing environment.
           BIFROEST_DARWIN_CERTIFICATE: ${{ secrets.MACOS_DEVELOPER_ID_CERTIFICATE }}
           BIFROEST_DARWIN_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_DEVELOPER_ID_CERTIFICATE_PASSWORD }}
+          BIFROEST_DARWIN_INSTALLER_CERTIFICATE: ${{ secrets.MACOS_DEVELOPER_ID_INSTALLER_CERTIFICATE }}
+          BIFROEST_DARWIN_INSTALLER_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_DEVELOPER_ID_INSTALLER_CERTIFICATE_PASSWORD }}
           BIFROEST_DARWIN_NOTARY_KEY: ${{ secrets.MACOS_APP_STORE_CONNECT_KEY }}
 
           # Non-secret signer configuration; Go controls actual signing.
           BIFROEST_DARWIN_SIGNING_IDENTITY: ${{ vars.MACOS_SIGNING_IDENTITY }}
+          BIFROEST_DARWIN_INSTALLER_SIGNING_IDENTITY: ${{ vars.MACOS_INSTALLER_SIGNING_IDENTITY }}
           BIFROEST_DARWIN_NOTARY_KEY_ID: ${{ vars.MACOS_APP_STORE_CONNECT_KEY_ID }}
           BIFROEST_DARWIN_NOTARY_ISSUER_ID: ${{ vars.MACOS_APP_STORE_CONNECT_ISSUER_ID }}
           BIFROEST_AZURE_SIGNING_CLIENT_ID: ${{ vars.AZURE_SIGNING_CLIENT_ID }}

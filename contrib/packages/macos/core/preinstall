@@ -1,0 +1,39 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+set -eu
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+export PATH
+root=${2%/}
+uid=$(id -u)
+# Only the running system or a non-privileged home domain is supported.
+if [ "$uid" -eq 0 ]; then
+    [ "$root" = "" ] && [ "${3%/}" = "" ] || exit 1
+else
+    [ "$root" != "" ] || exit 1
+fi
+# Never let a privileged payload traverse user-controlled/symlink directories.
+for relative in Library Library/Engity Library/Engity/Bifroest; do
+    directory="$root/$relative"
+    if [ -e "$directory" ] || [ -L "$directory" ]; then
+        [ -d "$directory" ] && [ ! -L "$directory" ] || exit 1
+        owner=$(stat -f '%u' "$directory")
+        [ "$owner" = "$uid" ] || exit 1
+        if [ "$uid" -eq 0 ]; then
+            mode=$(stat -f '%Lp' "$directory")
+            [ "$((0$mode & 0022))" -eq 0 ] || exit 1
+            permissions=$(/bin/ls -ld "$directory")
+            case "${permissions%% *}" in *+) exit 1 ;; esac
+        fi
+    fi
+done
+if [ "$uid" -eq 0 ] && [ -d "$directory" ]; then
+    # Validate the existing payload tree too: a writable child or a link below
+    # an otherwise safe root must not redirect a privileged package update.
+    unsafe=$(/usr/bin/find -P "$directory" \
+        \( ! \( -type d -o -type f \) -o ! -user root \
+        -o -perm +0022 -o -acl -o \( -type f -links +1 \) \) -print -quit)
+    [ "$unsafe" = "" ] || {
+        echo "Unsafe existing program path: $unsafe" >&2
+        exit 1
+    }
+fi
