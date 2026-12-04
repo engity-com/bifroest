@@ -40,6 +40,14 @@ func TestInternalCommandFactoryHidesEveryNodeIncludingNestedTypedCommands(t *tes
 		}
 	}
 	checkHidden(app)
+	internal, found := app.CommandOfProfile(".internal", ProfileExecutable)
+	require.True(t, found)
+	setup, found := internal.CommandOfProfile("setup", ProfileExecutable)
+	require.True(t, found)
+	nested, found := setup.CommandOfProfile("nested", ProfileExecutable)
+	require.True(t, found)
+	_, found = nested.CommandOfProfile("operation", ProfileExecutable)
+	require.True(t, found, "profile-specific children need profile-specific lookup on every platform")
 
 	local := &cli.ParseOpts{Profiles: []string{ProfileExecutable}}
 	for _, scope := range [][]string{nil, {".internal"}, {".internal", "setup"}} {

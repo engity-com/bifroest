@@ -25,11 +25,13 @@
   </choice>
   <choice id="service" title="Install the system SSH service (system installation only)" start_selected="false"
           enabled="!choices['uninstall'].selected"
+          selected="!choices['uninstall'].selected &amp;&amp; my.choice.selected"
           description="Requires installation for all users and administrator authorization. Keeps existing configuration and SSH host keys. Never disables Apple's Remote Login.">
     <pkg-ref id="com.engity.bifroest.pkg.service"/>
   </choice>
   <choice id="start" title="Enable and start the SSH service" start_selected="true"
           enabled="!choices['uninstall'].selected &amp;&amp; choices['service'].selected"
+          selected="!choices['uninstall'].selected &amp;&amp; my.choice.selected"
           description="Leave unchecked to install the service disabled until configuration has been reviewed. Port 22 must be free on a fresh installation.">
     <pkg-ref id="com.engity.bifroest.pkg.start"/>
   </choice>
@@ -45,6 +47,7 @@
            active="!choices['uninstall'].selected &amp;&amp; choices['service'].selected">service.pkg</pkg-ref>
   <pkg-ref id="com.engity.bifroest.pkg.start" version="@VERSION@"
            active="!choices['uninstall'].selected &amp;&amp; choices['service'].selected &amp;&amp; choices['start'].selected">start.pkg</pkg-ref>
-  <pkg-ref id="com.engity.bifroest.pkg.remove" version="@VERSION@"
-           active="choices['uninstall'].selected">remove.pkg</pkg-ref>
+  <!-- Keep the script-only component available from the beginning. Its choice,
+       not a second initially-false package gate, opts into removal. -->
+  <pkg-ref id="com.engity.bifroest.pkg.remove" version="@VERSION@">remove.pkg</pkg-ref>
 </installer-gui-script>

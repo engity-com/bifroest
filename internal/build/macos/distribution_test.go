@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"encoding/xml"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -31,7 +32,7 @@ type installerComponent struct {
 	File   string `xml:",chardata"`
 }
 
-func TestInstallerRemovalIsExplicitAndEveryPackageIsGatedByTheOperation(t *testing.T) {
+func TestInstallerRemovalIsExplicitAndInstallationPackagesAreGatedByTheOperation(t *testing.T) {
 	raw, err := os.ReadFile("../../../contrib/packages/macos/Distribution.xml")
 	require.NoError(t, err)
 	var distribution struct {
@@ -48,7 +49,9 @@ func TestInstallerRemovalIsExplicitAndEveryPackageIsGatedByTheOperation(t *testi
 	require.Equal(t, "false", choices["uninstall"].StartSelected, "removal must never be the default")
 	require.Equal(t, "!choices['uninstall'].selected", choices["core"].Selected)
 	require.Equal(t, "!choices['uninstall'].selected", choices["service"].Enabled)
+	require.Equal(t, "!choices['uninstall'].selected && my.choice.selected", choices["service"].Selected)
 	require.Equal(t, "!choices['uninstall'].selected && choices['service'].selected", choices["start"].Enabled)
+	require.Equal(t, "!choices['uninstall'].selected && my.choice.selected", choices["start"].Selected)
 	for _, component := range distribution.Components {
 		name := strings.TrimSpace(component.File)
 		switch name {
@@ -59,7 +62,7 @@ func TestInstallerRemovalIsExplicitAndEveryPackageIsGatedByTheOperation(t *testi
 		case "start.pkg":
 			require.Equal(t, "!choices['uninstall'].selected && choices['service'].selected && choices['start'].selected", component.Active)
 		case "remove.pkg":
-			require.Equal(t, "choices['uninstall'].selected", component.Active)
+			require.Empty(t, component.Active, "the removal component must be available before its checkbox is selected")
 		default:
 			t.Fatalf("unexpected component %q", name)
 		}
@@ -84,7 +87,7 @@ func TestInstallerChoiceExpressionsNeverCombineRemovalWithInstallation(t *testin
 	// unattended selections with all installation checkboxes still selected.
 	script := `
 const d = await Bun.stdin.json();
-const evaluate = (expression, choices) => expression === "" || !!Function("choices", "return (" + expression + ")")(choices);
+const evaluate = (expression, choices, choice) => expression === "" || !!Function("choices", "my", "return (" + expression + ")")(choices, { choice });
 const effective = choices => d.Components.filter(p =>
   choices[d.Choices.find(c => c.Package.ID === p.ID).ID].selected &&
   evaluate(p.Active, choices)).map(p => p.File.trim()).sort();
@@ -95,13 +98,25 @@ for (let mask = 0; mask < 16; mask++) {
     if (JSON.stringify(selected) !== '["remove.pkg"]') throw Error("removal mixed with installation: " + JSON.stringify({mask, selected}));
     for (const id of ["core", "service", "start"]) {
       const c = d.Choices.find(c => c.ID === id);
-      if (id === "core" ? evaluate(c.Selected, choices) : evaluate(c.Enabled, choices)) throw Error("installation UI remains active: " + id);
+      if (evaluate(c.Selected, choices, choices[id])) throw Error("installation checkbox remains selected: " + id);
+      if (evaluate(c.Enabled, choices, choices[id])) throw Error("installation UI remains enabled: " + id);
     }
   } else if (selected.includes("remove.pkg")) throw Error("removal without explicit opt-in");
   if (selected.includes("start.pkg") && !selected.includes("service.pkg")) throw Error("start without service");
 }
 const defaults = Object.fromEntries(d.Choices.map(c => [c.ID, { selected: c.StartSelected !== "false" }]));
 if (JSON.stringify(effective(defaults)) !== '["core.pkg"]') throw Error("default must remain program-only installation");
+const removal = d.Components.find(p => p.File.trim() === "remove.pkg");
+if (!evaluate(removal.Active, defaults)) throw Error("the removal component is initially unavailable");
+const changed = {core:{selected:true}, service:{selected:true}, start:{selected:true}, uninstall:{selected:true}};
+for (const id of ["core", "service", "start"]) {
+  const c = d.Choices.find(c => c.ID === id);
+  changed[id].selected = evaluate(c.Selected, changed, changed[id]);
+}
+if (JSON.stringify(effective(changed)) !== '["remove.pkg"]') throw Error("switching from a full install must select only removal");
+changed.uninstall.selected = false;
+changed.core.selected = evaluate(d.Choices.find(c => c.ID === "core").Selected, changed, changed.core);
+if (JSON.stringify(effective(changed)) !== '["core.pkg"]') throw Error("switching back must not restore hidden service selections");
 console.log("16 real XML choice combinations and the default selection passed");
 `
 	command := exec.CommandContext(t.Context(), bun, "--eval", script)
@@ -155,23 +170,77 @@ func testNativeRemovalChoiceWithoutInstalling(t *testing.T, pkg string) {
 	convert.Stdin = bytes.NewReader(output)
 	converted, err := convert.CombinedOutput()
 	require.NoError(t, err, string(converted))
+	actual, err := nativeChoiceAttributes(converted)
+	require.NoError(t, err, string(converted))
+	for attribute, expected := range map[string]int{
+		"uninstall.selected": 1, "core.selected": 0, "service.enabled": 0, "start.enabled": 0,
+	} {
+		value, exists := actual[attribute]
+		require.True(t, exists, "%s missing from native output: %s", attribute, string(converted))
+		require.Equal(t, expected, value, attribute)
+	}
+	for _, attribute := range []string{"service.selected", "start.selected"} {
+		value, exists := actual[attribute]
+		require.True(t, exists, "%s missing from native output: %s", attribute, string(converted))
+		require.Equal(t, 0, value, "disabled installation choices must be deselected")
+	}
+}
+
+func nativeChoiceAttributes(raw []byte) (map[string]int, error) {
 	var attributes []struct {
 		ChoiceIdentifier string `json:"choiceIdentifier"`
 		ChoiceAttribute  string `json:"choiceAttribute"`
 		AttributeSetting any    `json:"attributeSetting"`
 	}
-	require.NoError(t, json.Unmarshal(converted, &attributes))
-	actual := map[string]int{}
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	if err := decoder.Decode(&attributes); err != nil {
+		return nil, err
+	}
+	result := map[string]int{}
 	for _, attribute := range attributes {
-		if value, ok := attribute.AttributeSetting.(float64); ok {
-			actual[attribute.ChoiceIdentifier+"."+attribute.ChoiceAttribute] = int(value)
+		if attribute.ChoiceAttribute == "customLocation" {
+			continue
+		}
+		name := attribute.ChoiceIdentifier + "." + attribute.ChoiceAttribute
+		switch value := attribute.AttributeSetting.(type) {
+		case bool:
+			if value {
+				result[name] = 1
+			} else {
+				result[name] = 0
+			}
+		case json.Number:
+			number, err := value.Int64()
+			if err != nil || number < 0 || number > 1 {
+				return nil, fmt.Errorf("invalid native choice setting %s=%s", name, value)
+			}
+			result[name] = int(number)
+		default:
+			return nil, fmt.Errorf("unexpected native choice setting %s (%T)", name, value)
 		}
 	}
-	for attribute, expected := range map[string]int{
-		"uninstall.selected": 1, "core.selected": 0, "service.enabled": 0, "start.enabled": 0,
-	} {
-		value, exists := actual[attribute]
-		require.True(t, exists, attribute)
-		require.Equal(t, expected, value, attribute)
+	return result, nil
+}
+
+func TestNativeChoiceReportAcceptsBothBooleanAndIntegerSettings(t *testing.T) {
+	// Apple reports selected as integers and enabled/visible as booleans.
+	// Do not drop boolean settings as the previous native test did.
+	actual, err := nativeChoiceAttributes([]byte(`[
+{"choiceIdentifier":"core","choiceAttribute":"selected","attributeSetting":0},
+{"choiceIdentifier":"uninstall","choiceAttribute":"selected","attributeSetting":1},
+{"choiceIdentifier":"service","choiceAttribute":"enabled","attributeSetting":false},
+{"choiceIdentifier":"start","choiceAttribute":"enabled","attributeSetting":false},
+{"choiceIdentifier":"uninstall","choiceAttribute":"visible","attributeSetting":true},
+{"choiceIdentifier":"core","choiceAttribute":"customLocation","attributeSetting":"/"}
+]`))
+	require.NoError(t, err)
+	require.Equal(t, map[string]int{
+		"core.selected": 0, "uninstall.selected": 1,
+		"service.enabled": 0, "start.enabled": 0, "uninstall.visible": 1,
+	}, actual)
+	for _, value := range []string{`2`, `-1`, `0.5`, `"false"`, `null`} {
+		_, err := nativeChoiceAttributes([]byte(`[{"choiceIdentifier":"core","choiceAttribute":"selected","attributeSetting":` + value + `}]`))
+		require.Error(t, err)
 	}
 }

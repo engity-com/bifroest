@@ -36,7 +36,7 @@ func TestInternalWindowsServiceFlagIsPlatformBoundAndAbsentFromHelp(t *testing.T
 func TestInstallerCommandsAreHiddenLocalAndAbsentFromOtherPlatforms(t *testing.T) {
 	app := NewApplication[clibase.NoOptions](nil, "", nil).MustCreate()
 	t.Cleanup(func() { require.NoError(t, app.Close()) })
-	_, found := app.Command("package")
+	_, found := app.CommandOfProfile("package", common.ProfileExecutable)
 	require.False(t, found, "the former public package command must not remain as an alias")
 	internal, found := app.CommandOfProfile(".internal", common.ProfileExecutable)
 	require.Equal(t, runtime.GOOS == "darwin", found)
@@ -50,10 +50,10 @@ func TestInstallerCommandsAreHiddenLocalAndAbsentFromOtherPlatforms(t *testing.T
 			}
 		}
 		checkHidden(internal)
-		setup, found := internal.Command("setup")
+		setup, found := internal.CommandOfProfile("setup", common.ProfileExecutable)
 		require.True(t, found)
 		for _, name := range []string{"postinstall", "uninstall"} {
-			_, found := setup.Command(name)
+			_, found := setup.CommandOfProfile(name, common.ProfileExecutable)
 			require.True(t, found)
 		}
 	}
@@ -89,7 +89,7 @@ func TestInstallerPreparationFlagIsDarwinOnlyAndAbsentFromServiceHelp(t *testing
 		return
 	}
 	require.True(t, found)
-	install, found := service.Command("install")
+	install, found := service.CommandOfProfile("install", common.ProfileExecutable)
 	require.True(t, found)
 	flag, found := install.Flag("prepare-environment")
 	require.Equal(t, runtime.GOOS == "darwin", found)
