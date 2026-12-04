@@ -61,7 +61,7 @@ class DocsDistributionTest(TestCase):
         names = set()
         for variant in manifest['variants']:
             if schema == 1:
-                # Historical manifests predate the optional MSI artifacts.
+                # Historical manifests predate the optional MSI and PKG artifacts.
                 variant.pop('installer', None)
                 variant['sboms'].pop('installer', None)
                 variant['notice'] = variant['archive'].rsplit('.', 1)[0] + '.third-party-notices.txt'
@@ -96,7 +96,7 @@ class DocsDistributionTest(TestCase):
         self.write_manifest(manifest)
         self.assertEqual(manifest, self.module['load_release_manifest']())
         self.assertEqual(14, len(manifest['variants']))
-        self.assertEqual(68, len(manifest['assets']))
+        self.assertEqual(74, len(manifest['assets']))
         self.assertFalse(any('notice' in variant for variant in manifest['variants']))
 
     def test_published_v1_manifests_remain_readable_without_inventing_msi_or_notice_downloads(self):
@@ -105,6 +105,7 @@ class DocsDistributionTest(TestCase):
         self.assertEqual(manifest, self.module['load_release_manifest']())
         table = ''.join(self.macros['compliance_matrix'](packaging=p) for p in ['archive', 'image'])
         self.assertNotIn('.msi', table)
+        self.assertNotIn('.pkg', table)
         self.assertNotIn('.third-party-notices.txt', table)
         for variant in manifest['variants']:
             self.assertIn('/v1.2.3-beta1/' + variant['archive'], table)
@@ -143,7 +144,7 @@ class DocsDistributionTest(TestCase):
                     for link in links:
                         self.assertEqual(link.attrib['title'], link.attrib['aria-label'])
                         self.assertRegex(link.attrib['title'],
-                                         r'^Download Bifröst (Generic|Extended) (MSI installer|ZIP package|TGZ package) for (Linux|macOS|Windows) ' + arch + '$')
+                                         r'^Download Bifröst (Generic|Extended) (MSI installer|PKG installer|ZIP package|TGZ package) for (Linux|macOS|Windows) ' + arch + '$')
                         icon = link.find(SVG + 'svg')
                         self.assertIsNone(icon.find(SVG + 'title'))
                         self.assertEqual('true', icon.attrib['aria-hidden'])
@@ -161,14 +162,14 @@ class DocsDistributionTest(TestCase):
                         self.assertEqual('true', marker.find(SVG + 'svg').attrib['aria-hidden'])
                     children = list(half)
                     icons = [child if child.tag == SVG + 'svg' else child.find(SVG + 'svg') for child in children]
-                    self.assertEqual(32 if target_os == 'windows' else 16, sum(int(icon.attrib['width']) for icon in icons))
+                    self.assertEqual(32 if target_os in ('windows', 'darwin') else 16, sum(int(icon.attrib['width']) for icon in icons))
                     padding = lambda icon: int(icon.attrib['width']) if icon.attrib['data-icon'] == 'empty.svg' else 0
                     self.assertEqual(padding(icons[0]), padding(icons[-1]))
         expected_urls = {
             'https://github.com/engity-com/bifroest/releases/download/v1.2.3-beta1/' + variant[key]
             for variant in manifest['variants'] for key in ('installer', 'archive') if variant.get(key)
         }
-        self.assertEqual(16, len(urls))
+        self.assertEqual(18, len(urls))
         self.assertEqual(expected_urls, set(urls))
         for forbidden in ('/latest/', '.spdx.json', '.cdx.json', 'SPDX', '.github.svg', 'align="middle"', 'ns0:'):
             self.assertNotIn(forbidden, table)
@@ -176,13 +177,54 @@ class DocsDistributionTest(TestCase):
     def test_downloads_can_be_filtered_by_operating_system(self):
         root = rendered_table(self.macros['download_matrix'](os='darwin'))
         self.assertEqual(2, len(root.findall('./tbody/tr')))
-        self.assertEqual(2, len(root.findall('.//a')))
+        self.assertEqual(4, len(root.findall('.//a')))
         self.assertNotIn('bifroest-linux-', ElementTree.tostring(root, encoding='unicode'))
         self.assertEqual(self.macros['download_matrix'](), self.macros['compatibility_matrix'](packaging='archive', downloads=True))
         with self.assertRaisesRegex(ValueError, 'archive packaging'):
             self.macros['compatibility_matrix'](packaging='image', downloads=True)
 
-    def test_package_details_keep_msi_and_zip_sboms_separate(self):
+    def test_local_preview_without_manifest_shows_pkg_before_tgz_for_both_macos_architectures(self):
+        self.assertEqual('', os.environ['RELEASE_MANIFEST_FILE'])
+        self.assertEqual('', os.environ['RELEASE_ASSETS_FILE'])
+        # Exercise the production fallback, not an enriched synthetic manifest.
+        root = rendered_table(self.macros['download_matrix']())
+        rows = {row.find('td/code').text: row for row in root.findall('./tbody/tr')}
+        for arch in ['amd64', 'arm64']:
+            with self.subTest(architecture=arch):
+                cell = rows[arch].findall('td')[2]
+                links = cell.findall('.//a')
+                self.assertEqual(
+                    [f'bifroest-darwin-{arch}-generic.pkg', f'bifroest-darwin-{arch}-generic.tgz'],
+                    [link.attrib['href'].rsplit('/', 1)[-1] for link in links],
+                )
+                self.assertEqual('pkg.svg', links[0].find(SVG + 'svg').attrib['data-icon'])
+        root = rendered_table(self.macros['package_downloads']('darwin'))
+        self.assertEqual(4, len(root.findall('./tbody/tr')))
+        urls = [link.attrib['href'] for link in root.findall('.//a')]
+        for arch in ['amd64', 'arm64']:
+            for suffix in ['.pkg', '.pkg.spdx.json', '.pkg.cdx.json', '.tgz', '.tgz.spdx.json', '.tgz.cdx.json']:
+                self.assertTrue(any(url.endswith(f'/bifroest-darwin-{arch}-generic{suffix}') for url in urls))
+
+    def test_native_macos_pkg_has_its_own_download_and_sbom_row(self):
+        manifest = self.manifest()
+        self.write_manifest(manifest)
+        root = rendered_table(self.macros['package_downloads']('darwin'))
+        self.assertEqual(4, len(root.findall('./tbody/tr')))
+        for arch in ['amd64', 'arm64']:
+            variant = next(v for v in manifest['variants'] if v['os'] == 'darwin' and v['architecture'] == arch)
+            name = variant['installer']
+            link = next(a for a in root.findall('.//a') if a.attrib['href'].endswith('/' + name))
+            self.assertEqual(f'Download Bifröst Generic PKG installer for macOS {arch}', link.attrib['title'])
+            self.assertEqual('pkg.svg', link.find(SVG + 'svg').attrib['data-icon'])
+            self.assertIn(name + '.spdx.json', ElementTree.tostring(root, encoding='unicode'))
+            self.assertIn(name + '.cdx.json', ElementTree.tostring(root, encoding='unicode'))
+        variant['installer'] = variant['installer'].removesuffix('.pkg') + '.msi'
+        manifest['assets'].append({'name': variant['installer']})
+        self.write_manifest(manifest)
+        with self.assertRaisesRegex(Exception, 'invalid installer format'):
+            self.module['load_release_manifest']()
+
+    def test_package_details_keep_each_installer_and_archive_sboms_separate(self):
         manifest = self.manifest()
         self.write_manifest(manifest)
         for target_os in ['windows', 'linux', 'darwin']:
@@ -190,7 +232,7 @@ class DocsDistributionTest(TestCase):
             self.assertEqual(['Architecture', 'Edition', 'Download', 'SBOM'],
                              [cell.text for cell in root.findall('./thead/tr/th')])
             rows = root.findall('./tbody/tr')
-            self.assertEqual({'windows': 4, 'linux': 10, 'darwin': 2}[target_os], len(rows))
+            self.assertEqual({'windows': 4, 'linux': 10, 'darwin': 4}[target_os], len(rows))
             for row in rows:
                 cells = row.findall('td')
                 if len(cells) == 4:
@@ -200,8 +242,11 @@ class DocsDistributionTest(TestCase):
                     download, sbom = cells
                 variant = next(v for v in manifest['variants']
                                if (v['os'], v['architecture'], v['edition']) == (target_os, arch.find('code').text, edition.text.lower()))
-                subject = 'installer' if download.find('a').attrib['href'].endswith('.msi') else 'archive'
-                format = 'MSI installer' if subject == 'installer' else 'ZIP package' if target_os == 'windows' else 'TGZ package'
+                subject = 'installer' if download.find('a').attrib['href'].endswith(('.msi', '.pkg')) else 'archive'
+                if subject == 'installer':
+                    format = 'MSI installer' if target_os == 'windows' else 'PKG installer'
+                else:
+                    format = 'ZIP package' if target_os == 'windows' else 'TGZ package'
                 description = f'Bifröst {edition.text} {format} for {self.module["Os"](target_os).display_name} {arch.find("code").text}'
                 self.assertTrue(download.find('a').attrib['href'].endswith('/' + variant[subject]))
                 self.assertEqual('Download ' + description, download.find('a').attrib['title'])
@@ -211,7 +256,7 @@ class DocsDistributionTest(TestCase):
                     self.assertTrue(link.attrib['href'].endswith('/' + variant['sboms'][subject][key]))
                     self.assertEqual(f'Download {format} SBOM for {description}', link.attrib['title'])
                     self.assertIsNotNone(link.find(SVG + 'svg'))
-                if target_os == 'windows':
+                if target_os in ('windows', 'darwin'):
                     self.assertEqual('2', arch.attrib['rowspan'])
                     self.assertEqual('2', edition.attrib['rowspan'])
 
@@ -329,7 +374,7 @@ class DocsDistributionTest(TestCase):
                         'missing installer asset', 'missing installer SBOM', 'installer SBOM without package', 'invalid installer platform']:
             with self.subTest(failure=failure):
                 manifest = copy.deepcopy(original)
-                windows = next(v for v in manifest['variants'] if v.get('installer'))
+                windows = next(v for v in manifest['variants'] if v['os'] == 'windows' and v.get('installer'))
                 if failure == 'missing archive':
                     del manifest['variants'][0]['archive']
                 elif failure == 'missing SBOM':
@@ -360,8 +405,26 @@ class DocsDistributionTest(TestCase):
         self.write_manifest(manifest)
         table = self.macros['download_matrix']()
         self.assertNotIn('.msi', table)
+        self.assertNotIn('.pkg', table)
         self.assertNotIn('empty.svg', table)
         self.assertNotIn('MSI installer', self.macros['package_downloads']('windows'))
+        self.assertNotIn('PKG installer', self.macros['package_downloads']('darwin'))
+
+    def test_legacy_v2_releases_with_msi_but_without_pkg_do_not_gain_pkg_downloads(self):
+        manifest = self.manifest()
+        removed = set()
+        for variant in manifest['variants']:
+            if variant['os'] == 'darwin':
+                removed.add(variant.pop('installer'))
+                removed.update(variant['sboms'].pop('installer').values())
+        manifest['assets'] = [a for a in manifest['assets'] if a['name'] not in removed]
+        self.write_manifest(manifest)
+        self.assertEqual(manifest, self.module['load_release_manifest']())
+        self.assertNotIn('.pkg', self.macros['download_matrix']())
+        self.assertIn('.msi', self.macros['download_matrix']())
+        table = self.macros['package_downloads']('darwin')
+        self.assertNotIn('PKG installer', table)
+        self.assertEqual(2, len(rendered_table(table).findall('./tbody/tr')))
 
     def test_installation_overview_combines_downloads_and_platform_guides(self):
         page = (ROOT / 'docs/setup/index.md').read_text(encoding='utf-8')
@@ -379,6 +442,17 @@ class DocsDistributionTest(TestCase):
         self.assertNotIn('setup/in-kubernetes.md', navigation)
         self.assertIn('[GitHub Actions](github-actions.md)', page)
         self.assertIn('add the executable to `PATH`', page)
+        self.assertIn('PKG on macOS', page)
+        self.assertIn('MSI on Windows', page)
+
+    def test_native_host_guides_explain_the_installer_and_portable_choices(self):
+        for filename, installer, archive in [('windows', 'MSI', 'ZIP'), ('macos', 'PKG', 'TGZ')]:
+            with self.subTest(platform=filename):
+                page = (ROOT / f'docs/setup/{filename}.md').read_text()
+                self.assertIn(f'## Choose {installer} or {archive}', page)
+                self.assertIn(f'**{installer} installer**', page)
+                self.assertIn(f'## {installer} installation', page)
+                self.assertIn(f'## Manual {archive} installation', page)
 
     def test_platform_guides_include_both_packages_and_installation(self):
         for name, target_os in [('windows', 'windows'), ('linux', 'linux'), ('macos', 'darwin')]:
@@ -402,7 +476,11 @@ class DocsDistributionTest(TestCase):
                 self.assertEqual('Generic', root.find('./h3[@id="generic"]').text)
                 self.assertEqual('Extended', root.find('./h3[@id="extended"]').text)
                 children = list(root)
-                section_ids = ['msi-installation', 'manual-zip-installation'] if name == 'windows' else ['installation']
+                section_ids = {
+                    'windows': ['msi-installation', 'manual-zip-installation'],
+                    'macos': ['installation', 'manual-tgz-installation'],
+                    'linux': ['installation'],
+                }[name]
                 for section_id in section_ids:
                     heading = root.find(f'./h2[@id="{section_id}"]')
                     self.assertIsNotNone(heading)
@@ -413,6 +491,11 @@ class DocsDistributionTest(TestCase):
                     self.assertGreaterEqual(len(steps[0].findall('li')), 5)
                     if section_id != 'msi-installation':
                         self.assertTrue(steps[0].findall('.//pre'), section_id)
+                    if name == 'macos' and section_id == 'installation':
+                        self.assertEqual(
+                            ['updates-and-removal', 'unattended-installation'],
+                            [node.attrib['id'] for node in contents[:next_heading] if node.tag == 'h3'],
+                        )
 
     def test_download_tables_use_only_the_theme_scroll_container(self):
         for filename in ['index', 'windows', 'linux', 'macos', 'docker', 'kubernetes']:

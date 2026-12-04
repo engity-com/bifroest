@@ -26,6 +26,10 @@ func (this *build) binaryBuildStages() buildStages {
 	if this.packageSigning() && runtime.GOOS == "windows" {
 		stages = append(stages, buildStageMSI)
 	}
+	if this.packageSigning() && runtime.GOOS == "darwin" {
+		// Native pkgutil extraction and Syft run here, never in Linux assembly.
+		stages = append(stages, buildStagePKG, buildStageSbom)
+	}
 	return stages
 }
 

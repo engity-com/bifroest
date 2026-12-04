@@ -1,0 +1,5 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+set -eu
+root=${2%/}
+exec "$root/Library/Engity/Bifroest/bifroest" package install

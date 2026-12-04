@@ -109,7 +109,7 @@ Cells show **Generic | Extended** support. macOS hosts run Linux images through 
 
 <<image_downloads()>>
 
-Select an image reference to copy it. If copying is unavailable, the link opens the container package. When supplied by the release manifest, the reference includes the immutable platform digest. SPDX and CycloneDX downloads describe that exact platform image, not an archive, MSI installer or multi-platform index.
+Select an image reference to copy it. If copying is unavailable, the link opens the container package. When supplied by the release manifest, the reference includes the immutable platform digest. SPDX and CycloneDX downloads describe that exact platform image, not an archive, MSI/PKG installer or multi-platform index.
 
 Linux images store license texts and `THIRD_PARTY_NOTICES.txt` in `/usr/share/licenses/bifroest/`; Windows images use `C:\Program Files\Engity\Bifroest\`.
 

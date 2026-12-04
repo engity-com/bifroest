@@ -13,21 +13,24 @@ func TestBinaryJobScopesSigningMaterialOnceAndMapsConfigurationDirectly(t *testi
 	job := readGoJobsWorkflow(t)["binary-host"]
 	step := job.Steps[goJobsStepContaining(t, job, "mise run build:go:binary")]
 	require.Empty(t, step.If, "the same Go invocation handles all platforms")
-	require.Equal(t, "${{ inputs.package-sign && (matrix.os == 'darwin' || matrix.os == 'windows') && "+
+	require.Equal(t, "${{ inputs.package-sign == true && (matrix.os == 'darwin' || matrix.os == 'windows') && "+
 		"format('{0}-signing', matrix.os) || 'build' }}", strings.Join(strings.Fields(job.Environment.Name), " "),
 		"only opted-in native signers select their signing environment; ordinary/Linux builds use build")
 	for environment, secret := range map[string]string{
-		"BIFROEST_DARWIN_CERTIFICATE":          "MACOS_DEVELOPER_ID_CERTIFICATE",
-		"BIFROEST_DARWIN_CERTIFICATE_PASSWORD": "MACOS_DEVELOPER_ID_CERTIFICATE_PASSWORD",
-		"BIFROEST_DARWIN_NOTARY_KEY":           "MACOS_APP_STORE_CONNECT_KEY",
+		"BIFROEST_DARWIN_CERTIFICATE":                    "MACOS_DEVELOPER_ID_CERTIFICATE",
+		"BIFROEST_DARWIN_CERTIFICATE_PASSWORD":           "MACOS_DEVELOPER_ID_CERTIFICATE_PASSWORD",
+		"BIFROEST_DARWIN_INSTALLER_CERTIFICATE":          "MACOS_DEVELOPER_ID_INSTALLER_CERTIFICATE",
+		"BIFROEST_DARWIN_INSTALLER_CERTIFICATE_PASSWORD": "MACOS_DEVELOPER_ID_INSTALLER_CERTIFICATE_PASSWORD",
+		"BIFROEST_DARWIN_NOTARY_KEY":                     "MACOS_APP_STORE_CONNECT_KEY",
 	} {
 		require.Equal(t, "${{ secrets."+secret+" }}", step.Env[environment],
 			"private material comes directly from the selected environment, without per-variable conditions")
 	}
 	for environment, variable := range map[string]string{
-		"BIFROEST_DARWIN_SIGNING_IDENTITY": "MACOS_SIGNING_IDENTITY",
-		"BIFROEST_DARWIN_NOTARY_KEY_ID":    "MACOS_APP_STORE_CONNECT_KEY_ID",
-		"BIFROEST_DARWIN_NOTARY_ISSUER_ID": "MACOS_APP_STORE_CONNECT_ISSUER_ID",
+		"BIFROEST_DARWIN_SIGNING_IDENTITY":           "MACOS_SIGNING_IDENTITY",
+		"BIFROEST_DARWIN_INSTALLER_SIGNING_IDENTITY": "MACOS_INSTALLER_SIGNING_IDENTITY",
+		"BIFROEST_DARWIN_NOTARY_KEY_ID":              "MACOS_APP_STORE_CONNECT_KEY_ID",
+		"BIFROEST_DARWIN_NOTARY_ISSUER_ID":           "MACOS_APP_STORE_CONNECT_ISSUER_ID",
 	} {
 		require.Equal(t, "${{ vars."+variable+" }}", step.Env[environment],
 			"all public metadata comes from variables, not secrets")
@@ -36,6 +39,44 @@ func TestBinaryJobScopesSigningMaterialOnceAndMapsConfigurationDirectly(t *testi
 		require.NotContains(t, value, "matrix.")
 		require.NotContains(t, value, "&&")
 		require.NotContains(t, value, "||")
+	}
+}
+
+func TestSigningEnvironmentOptInIsFalseByDefaultAndExplicitForValidatedReleases(t *testing.T) {
+	raw, err := os.ReadFile("../../.github/workflows/build.yml")
+	require.NoError(t, err)
+	var workflow struct {
+		On struct {
+			WorkflowCall struct {
+				Inputs map[string]struct {
+					Type    string `yaml:"type"`
+					Default any    `yaml:"default"`
+				} `yaml:"inputs"`
+			} `yaml:"workflow_call"`
+		} `yaml:"on"`
+	}
+	require.NoError(t, yaml.Unmarshal(raw, &workflow))
+	request, exists := workflow.On.WorkflowCall.Inputs["package-sign"]
+	require.True(t, exists)
+	require.Equal(t, "boolean", request.Type)
+	require.Equal(t, false, request.Default, "ordinary builds must not select a signing environment")
+
+	pr := readGoJobsWorkflowFile(t, "ci.yml")["build"]
+	require.Equal(t, "${{ needs.evaluate.outputs.package-sign == 'true' }}", pr.With["package-sign"],
+		"PR opt-in must come from the evaluated ci:package-sign policy, not credential availability or artifact publication")
+
+	releaseJobs := readGoJobsWorkflowFile(t, "release.yml")
+	release := releaseJobs["build"]
+	require.Equal(t, "evaluate", release.Needs.Value)
+	require.Equal(t, "true", release.With["package-sign"], "the actual release workflow always requests signing")
+	resolve := releaseJobs["evaluate"].Steps[goJobsStepContaining(t, releaseJobs["evaluate"], "Release ${release_tag} must be published")]
+	require.Contains(t, resolve.Run, `gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${release_tag}"`)
+	require.Contains(t, resolve.Run, `if [[ "${draft}" != false || "${prerelease}" != "${expected_prerelease}" ]]`)
+
+	for name, job := range readGoJobsWorkflow(t) {
+		if name != "binary-host" {
+			require.Empty(t, job.Environment.Name, "only the native binary job may select a signing environment")
+		}
 	}
 }
 

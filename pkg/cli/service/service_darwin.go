@@ -53,11 +53,15 @@ type installOpts struct {
 
 func CreateCommands(_ sys.Version) []cli.CommandRequirementLike {
 	return []cli.CommandRequirementLike{
+		darwinPackageCommands(),
 		cli.NewSimpleCommand("service").
 			WithProfiles(common.ProfileExecutable).
 			WithCommand(cli.NewCommand[installOpts]("install", "Installs the service.").
 				WithProfiles(common.ProfileExecutable).
 				WithHandler(func(ctx context.Context, o installOpts) error {
+					if err := rejectDarwinPackageManagedOperation(); err != nil {
+						return err
+					}
 					c, err := o.GetAbsoluteConfiguration()
 					if err != nil {
 						return err
@@ -68,6 +72,9 @@ func CreateCommands(_ sys.Version) []cli.CommandRequirementLike {
 			WithCommand(cli.NewCommand[opts]("remove", "Removes the service.").
 				WithProfiles(common.ProfileExecutable).
 				WithHandler(func(context.Context, opts) error {
+					if err := rejectDarwinPackageManagedOperation(); err != nil {
+						return err
+					}
 					return (darwinService{}).remove()
 				}),
 			).
@@ -239,6 +246,9 @@ func startDarwinServiceContext(ctx context.Context, configurationFilename string
 	if loaded {
 		_, err = runDarwinServiceCommandContext(ctx, darwinServiceLaunchctl, "kickstart", darwinServiceSystemTarget)
 	} else {
+		if _, err := runDarwinServiceCommandContext(ctx, darwinServiceLaunchctl, "enable", darwinServiceSystemTarget); err != nil {
+			return err
+		}
 		_, err = runDarwinServiceCommandContext(ctx, darwinServiceLaunchctl, "bootstrap", "system", darwinServicePlist)
 	}
 	return err

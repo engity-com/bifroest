@@ -141,7 +141,7 @@ func (this *buildReleaseManifest) create(_ context.Context, artifacts buildArtif
 				return nil, fmt.Errorf("duplicate third-party notice for %s", artifact.Platform)
 			}
 			builder.notice = artifact.name()
-		case buildArtifactTypeArchive, buildArtifactTypeSbom, buildArtifactTypeChart, buildArtifactTypeMSI:
+		case buildArtifactTypeArchive, buildArtifactTypeSbom, buildArtifactTypeChart, buildArtifactTypeMSI, buildArtifactTypePKG:
 			digest, err := sha256File(artifact.filepath)
 			if err != nil {
 				return nil, fmt.Errorf("cannot hash release asset %s: %w", artifact.name(), err)
@@ -196,9 +196,9 @@ func (this *buildReleaseManifest) create(_ context.Context, artifacts buildArtif
 
 			builder := releaseManifestBuilderFor(builders, artifact.Platform)
 			switch artifact.t {
-			case buildArtifactTypeMSI:
-				if builder.installer != "" || !supportsMSI(artifact.Platform) {
-					return nil, fmt.Errorf("invalid or duplicate MSI for %s", artifact.Platform)
+			case buildArtifactTypeMSI, buildArtifactTypePKG:
+				if builder.installer != "" || artifact.t == buildArtifactTypeMSI && !supportsMSI(artifact.Platform) || artifact.t == buildArtifactTypePKG && !supportsPKG(artifact.Platform) {
+					return nil, fmt.Errorf("invalid or duplicate %s for %s", strings.ToUpper(artifact.t.String()), artifact.Platform)
 				}
 				builder.installer = artifact.name()
 				builder.installerDigest = digest
@@ -220,7 +220,7 @@ func (this *buildReleaseManifest) create(_ context.Context, artifacts buildArtif
 				}
 				var target *releaseManifestSbomFiles
 				switch artifact.sbom.subjectType {
-				case buildArtifactTypeMSI:
+				case buildArtifactTypeMSI, buildArtifactTypePKG:
 					target = &builder.installerSboms
 					if builder.installerSubjectName != "" && builder.installerSubjectName != artifact.sbom.subjectName {
 						return nil, fmt.Errorf("installer SBOMs for %s have different subject names", artifact.Platform)
@@ -351,7 +351,11 @@ func (this *buildReleaseManifest) create(_ context.Context, artifacts buildArtif
 		if installerSbomsPresent && builder.installer != builder.installerSubjectName {
 			return nil, fmt.Errorf("installer and SBOM subject name differ for %s", builder.platform)
 		}
-		if installerSbomsPresent && builder.installerMediaType != (&buildArtifact{t: buildArtifactTypeMSI}).mediaType() {
+		installerType := buildArtifactTypeMSI
+		if builder.platform.Os == sys.OsDarwin {
+			installerType = buildArtifactTypePKG
+		}
+		if installerSbomsPresent && builder.installerMediaType != (&buildArtifact{t: installerType}).mediaType() {
 			return nil, fmt.Errorf("installer and SBOM subject media type differ for %s", builder.platform)
 		}
 		if installerSbomsPresent && builder.installerDigest != builder.installerSubjectDigest {

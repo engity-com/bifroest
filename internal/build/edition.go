@@ -17,8 +17,8 @@ func DoesEditionSupportBinaryFor(e sys.Edition, o sys.Os, a sys.Arch, assumedOs 
 	}
 
 	if o == sys.OsDarwin {
-		// Apple Silicon can also execute Intel binaries under Rosetta. The build
-		// still executes and validates each output; Intel cannot execute ARM.
+		// Apple Silicon also cross-compiles Intel binaries without Rosetta.
+		// Both outputs are inspected; only ARM binaries get an execution check.
 		return e == sys.EditionGeneric && assumedOs == o &&
 			(assumedArch == a || (assumedArch == sys.ArchArm64 && a == sys.ArchAmd64))
 	}

@@ -108,7 +108,8 @@ jobs:
       ref: ${{ needs.evaluate.outputs.release_tag }}
       commit: ${{ needs.evaluate.outputs.commit }}
       lint_reuse: true
-      package-sign: ${{ needs.evaluate.outputs.package-sign == 'true' }}
+      # evaluate already requires an existing, published release (also on manual reruns).
+      package-sign: true
 
   documentation:
     name: "Documentation"

@@ -65,7 +65,7 @@ func (this *build) buildMatrices() (buildEnvironmentMatrices, error) {
 		case sys.OsDarwin:
 			switch p.Arch {
 			case sys.ArchAmd64, sys.ArchArm64:
-				// Validate Intel under Rosetta and ARM natively on the same host.
+				// Build both on Apple Silicon; execute only ARM, inspect Intel statically.
 				entry.Runner = "macos-15"
 			default:
 				return result, fmt.Errorf("no Darwin runner configured for %s", p)

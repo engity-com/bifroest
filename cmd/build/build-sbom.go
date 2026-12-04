@@ -25,6 +25,7 @@ import (
 
 	"github.com/engity-com/bifroest"
 	bib "github.com/engity-com/bifroest/internal/build"
+	macpackage "github.com/engity-com/bifroest/internal/build/macos"
 	windowspackage "github.com/engity-com/bifroest/internal/build/windows"
 	"github.com/engity-com/bifroest/pkg/common"
 )
@@ -60,7 +61,7 @@ func (this *buildSbom) create(ctx context.Context, artifacts buildArtifacts) (bu
 		}
 	}
 	sources := slices.Collect(artifacts.filter(func(artifact *buildArtifact) bool {
-		return artifact.t == buildArtifactTypeArchive || artifact.t == buildArtifactTypeImage || artifact.t == buildArtifactTypeMSI
+		return artifact.t == buildArtifactTypeArchive || artifact.t == buildArtifactTypeImage || artifact.t == buildArtifactTypeMSI || artifact.t == buildArtifactTypePKG
 	}))
 	created, err := createBuildArtifactsInParallel(ctx, sources, this.createForArtifact)
 	if err != nil {
@@ -70,12 +71,31 @@ func (this *buildSbom) create(ctx context.Context, artifacts buildArtifacts) (bu
 }
 
 func (this *buildSbom) createForArtifact(ctx context.Context, source *buildArtifact) (_ buildArtifacts, rErr error) {
+	if source.t == buildArtifactTypePKG && this.reuseCIPackages() {
+		if err := verifyPKGHandoff(source); err != nil {
+			return nil, err
+		}
+		digest, err := sha256File(source.filepath)
+		if err != nil {
+			return nil, err
+		}
+		var result buildArtifacts
+		for _, format := range []struct{ name, suffix string }{{"spdx-2.3", ".spdx.json"}, {"cyclonedx-1.6", ".cdx.json"}} {
+			a, err := this.newBuildFileArtifact(ctx, source.Platform, buildArtifactTypeSbom, source.name()+format.suffix)
+			if err != nil {
+				return nil, err
+			}
+			a.sbom = &buildArtifactSbom{format: format.name, subjectType: source.t, subjectName: source.name(), subjectMediaType: source.mediaType(), subjectDigest: digest}
+			result = append(result, a)
+		}
+		return result, nil
+	}
 	if source.thirdPartyLicenseInventory == nil {
 		return nil, fmt.Errorf("SBOM source %v has no third-party license inventory", source)
 	}
 	sourceReference, sourceName, subjectDigest, cleanup, err := this.sourceFor(ctx, source)
 	if err != nil {
-		if this.local && errors.Is(err, windowspackage.ErrUnavailable) {
+		if this.local && (errors.Is(err, windowspackage.ErrUnavailable) || errors.Is(err, macpackage.ErrUnavailable)) {
 			log.With("artifact", source).With("stage", buildStageSbom).WithError(err).Warn("SBOM generation skipped")
 			return nil, nil
 		}
@@ -156,11 +176,39 @@ func (this *buildSbom) createForArtifact(ctx context.Context, source *buildArtif
 		}
 	}
 	l.With("duration", time.Since(start).Truncate(time.Millisecond)).Info("SBOMs built")
+	if source.t == buildArtifactTypePKG {
+		if err := savePKGHandoff(source); err != nil {
+			return nil, err
+		}
+	}
 	return result, nil
 }
 
 func (this *buildSbom) sourceFor(ctx context.Context, artifact *buildArtifact) (reference, name, digest string, cleanup func() error, rErr error) {
 	cleanup = func() error { return nil }
+	if artifact.t == buildArtifactTypePKG {
+		digest, err := sha256File(artifact.filepath)
+		if err != nil {
+			return "", "", "", cleanup, err
+		}
+		directory, err := gos.MkdirTemp("", "bifroest-sbom-pkg-")
+		if err != nil {
+			return "", "", "", cleanup, err
+		}
+		cleanup = func() error { return gos.RemoveAll(directory) }
+		expanded := filepath.Join(directory, "expanded")
+		if err := macpackage.Extract(ctx, artifact.filepath, expanded); err != nil {
+			_ = cleanup()
+			return "", "", "", func() error { return nil }, err
+		}
+		binary := filepath.Join(expanded, "core.pkg", "Payload", filepath.FromSlash(macpackage.BinaryPath))
+		if err := validateDarwinMachO(&buildArtifact{Platform: artifact.Platform, filepath: binary}); err != nil {
+			_ = cleanup()
+			return "", "", "", func() error { return nil }, fmt.Errorf("PKG has no matching Mach-O payload: %w", err)
+		}
+		// Include payload, installer scripts and distribution metadata in the scan.
+		return "dir:" + expanded, artifact.name(), digest, cleanup, nil
+	}
 	if artifact.t == buildArtifactTypeMSI {
 		digest, err := sha256File(artifact.filepath)
 		if err != nil {
@@ -269,7 +317,7 @@ func normalizeSbom(filename string, platform bib.Platform, artifactType buildArt
 				continue
 			}
 			rootFound = true
-			if artifactType == buildArtifactTypeMSI {
+			if artifactType == buildArtifactTypeMSI || artifactType == buildArtifactTypePKG {
 				pkg["primaryPackagePurpose"] = "FILE"
 				pkg["checksums"] = []map[string]string{{
 					"algorithm": "SHA256", "checksumValue": strings.TrimPrefix(subjectDigest, "sha256:"),
@@ -325,7 +373,7 @@ func normalizeSbom(filename string, platform bib.Platform, artifactType buildArt
 		if !ok {
 			return fmt.Errorf("generated CycloneDX SBOM %q has no metadata component", filename)
 		}
-		if artifactType == buildArtifactTypeMSI {
+		if artifactType == buildArtifactTypeMSI || artifactType == buildArtifactTypePKG {
 			component["type"] = "file"
 		}
 		oldRef, _ := component["bom-ref"].(string)

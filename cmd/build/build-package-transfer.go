@@ -243,10 +243,14 @@ func (this *build) validatePreparedPackageArtifacts(plan preparedPackages) error
 				return fmt.Errorf("duplicate prepared archive for %s", entry.Platform)
 			}
 			archives[entry.Platform.String()] = true
-		case buildArtifactTypeMSI:
+		case buildArtifactTypeMSI, buildArtifactTypePKG:
 			p := bib.Platform(entry.Platform)
-			if !supportsMSI(&p) || installers[p.String()] || entry.Filename != p.FilenamePrefix(this.prefix)+".msi" {
-				return fmt.Errorf("invalid or duplicate prepared MSI for %s", p)
+			extension, supported := ".msi", supportsMSI(&p)
+			if entry.Type == buildArtifactTypePKG {
+				extension, supported = ".pkg", supportsPKG(&p)
+			}
+			if !supported || installers[p.String()] || entry.Filename != p.FilenamePrefix(this.prefix)+extension {
+				return fmt.Errorf("invalid or duplicate prepared %s for %s", strings.ToUpper(entry.Type.String()), p)
 			}
 			installers[p.String()] = true
 		}
@@ -254,6 +258,9 @@ func (this *build) validatePreparedPackageArtifacts(plan preparedPackages) error
 	for p := range this.distributablePlatforms(this.testing) {
 		if plan.Stages.contains(buildStageMSI) && supportsMSI(p) && !installers[p.String()] {
 			return fmt.Errorf("missing prepared MSI for %s", p)
+		}
+		if plan.Stages.contains(buildStagePKG) && supportsPKG(p) && !installers[p.String()] {
+			return fmt.Errorf("missing prepared PKG for %s", p)
 		}
 		if plan.Stages.contains(buildStageArchive) && !archives[p.String()] {
 			return fmt.Errorf("missing prepared archive for %s", p)
@@ -263,10 +270,14 @@ func (this *build) validatePreparedPackageArtifacts(plan preparedPackages) error
 		}
 		if plan.Stages.contains(buildStageSbom) && installers[p.String()] {
 			for _, suffix := range []string{".spdx.json", ".cdx.json"} {
-				name := p.FilenamePrefix(this.prefix) + ".msi" + suffix
+				extension := ".msi"
+				if supportsPKG(p) {
+					extension = ".pkg"
+				}
+				name := p.FilenamePrefix(this.prefix) + extension + suffix
 				entry, exists := fileEntries[name]
 				if !exists || entry.Type != buildArtifactTypeSbom || entry.Platform != preparedPackagePlatform(*p) {
-					return fmt.Errorf("missing or invalid prepared MSI SBOM %s", name)
+					return fmt.Errorf("missing or invalid prepared %s SBOM %s", strings.ToUpper(extension[1:]), name)
 				}
 			}
 		}
