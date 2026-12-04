@@ -26,7 +26,7 @@ No Extended edition is distributed for macOS; use Generic.
 | **PKG installer** | You want a native setup wizard, user or system installation, and optional system SSH service installation. The same package supports unattended deployment with Apple's `installer` tool. |
 | **TGZ archive**   | You want to extract the files yourself, choose how to run Bifröst, and manage its service manually.                                                                                       |
 
-Unlike Windows MSI, PKG does not provide an Apps-style removal entry. A script for [uninstalling](#updates-and-removal) is included in the program directory.
+Unlike Windows MSI, PKG does not provide an Apps-style removal entry. To [uninstall](#updates-and-removal), reopen the PKG or use the script included in the program directory.
 
 ## Packages and SBOMs {: #packages}
 
@@ -71,7 +71,9 @@ Use the SBOMs on the same row as your download: a PKG installer and a TGZ archiv
 
 To update, install the newer PKG in the **same scope**. Existing configuration and service settings are preserved.
 
-To uninstall a system PKG installation:
+To remove Bifröst graphically, reopen the PKG, choose the **same scope**, and select **Uninstall Bifröst** in the installation-type choices. Installation and removal cannot run together.
+
+Alternatively, run the included script. For a system installation:
 
 ```sh
 sudo /Library/Engity/Bifroest/uninstall

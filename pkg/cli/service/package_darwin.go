@@ -175,8 +175,20 @@ func installPreparedDarwinPackageService(start bool) error {
 		if err != nil {
 			return err
 		}
-		f, err := os.OpenFile(conf, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0640)
+		f, err := os.OpenFile(conf, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 		if err != nil {
+			return err
+		}
+		// BSD files can inherit the existing directory's group. Normalize only
+		// this newly created file, never an administrator's existing files.
+		if err := f.Chown(0, 0); err != nil {
+			_ = f.Close()
+			_ = os.Remove(conf)
+			return err
+		}
+		if err := f.Chmod(0640); err != nil {
+			_ = f.Close()
+			_ = os.Remove(conf)
 			return err
 		}
 		_, writeErr := f.Write(raw)
@@ -252,6 +264,11 @@ func ensureDarwinPackageMarker() (bool, error) {
 		return false, validateDarwinPackageMarker()
 	}
 	if err != nil {
+		return false, err
+	}
+	if err := f.Chown(0, 0); err != nil {
+		_ = f.Close()
+		_ = os.Remove(darwinPackageMarker)
 		return false, err
 	}
 	_, writeErr := f.WriteString("com.engity.bifroest.pkg.core\n")
@@ -344,7 +361,10 @@ func uninstallDarwinPackage() error {
 		return err
 	}
 	_ = os.Remove(directory)
-	for _, id := range []string{"core", "service", "start"} {
+	// A script-only GUI removal records its own remove receipt after this
+	// command finishes. Do not spawn delayed cleanup to race Installer's receipt
+	// transaction; a later standalone uninstall can forget an older action receipt.
+	for _, id := range []string{"core", "service", "start", "remove"} {
 		args := []string{"--forget", "com.engity.bifroest.pkg." + id}
 		if !system {
 			u, err := user.LookupId(fmt.Sprint(os.Geteuid()))

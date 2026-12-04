@@ -364,8 +364,10 @@ func ensureSecureDarwinServiceDirectory(path string, mode gos.FileMode) error {
 	if info.Mode().Perm()&0700 != mode&0700 {
 		return fmt.Errorf("service directory owner permissions are too restrictive: %s", path)
 	}
-	if err := gos.Chmod(path, info.Mode().Perm()&mode); err != nil {
-		return err
+	if permissions := info.Mode().Perm() & mode; permissions != info.Mode().Perm() {
+		if err := gos.Chmod(path, permissions); err != nil {
+			return err
+		}
 	}
 	return validateDarwinServicePathAncestors(path)
 }
@@ -422,8 +424,8 @@ func validateDarwinServiceOwnershipAndModeWithGroup(path string, info gos.FileIn
 	if !ok {
 		return fmt.Errorf("cannot inspect ownership of %s", path)
 	}
-	if stat.Uid != 0 || requireWheel && stat.Gid != 0 || info.Mode().Perm()&forbidden != 0 {
-		return fmt.Errorf("%s has insecure ownership or permissions", path)
+	if !darwinServiceOwnershipAndModeSecure(stat.Uid, stat.Gid, info.Mode(), forbidden, requireWheel) {
+		return fmt.Errorf("%s has insecure ownership or permissions (uid=%d, gid=%d, mode=%04o)", path, stat.Uid, stat.Gid, info.Mode().Perm())
 	}
 	if err := validateDarwinServiceNoAcl(path); err != nil {
 		return err
@@ -492,7 +494,8 @@ func acquireDarwinServiceLock() (*darwinServiceLock, error) {
 	if err := syscall.Fstat(fd, &stat); err != nil {
 		return fail(err)
 	}
-	if stat.Mode&syscall.S_IFMT != syscall.S_IFREG || stat.Uid != 0 || stat.Gid != 0 || stat.Mode&0077 != 0 {
+	if stat.Mode&syscall.S_IFMT != syscall.S_IFREG ||
+		!darwinServiceOwnershipAndModeSecure(stat.Uid, stat.Gid, gos.FileMode(stat.Mode), 0077, true) {
 		return fail(fmt.Errorf("service lock has insecure type, ownership or permissions: %s", darwinServiceLockPath))
 	}
 	if err := validateDarwinServiceNoAcl(darwinServiceLockPath); err != nil {

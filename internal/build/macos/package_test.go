@@ -28,9 +28,9 @@ func TestNativePackageConstructionNeverInstallsOrRebuilds(t *testing.T) {
 				calls = append(calls, append([]string{tool}, args...))
 				return nil
 			}))
-			require.Len(t, calls, 4)
+			require.Len(t, calls, 5)
 			for i, call := range calls {
-				if i < 3 {
+				if i < 4 {
 					require.Equal(t, "pkgbuild", call[0])
 				} else {
 					require.Equal(t, "productbuild", call[0])
@@ -42,6 +42,9 @@ func TestNativePackageConstructionNeverInstallsOrRebuilds(t *testing.T) {
 			require.Contains(t, calls[0], "recommended", "native Installer maps ownership to the selected domain")
 			require.Contains(t, calls[1], "com.engity.bifroest.pkg.service")
 			require.Contains(t, calls[2], "com.engity.bifroest.pkg.start")
+			require.Contains(t, calls[3], "com.engity.bifroest.pkg.remove")
+			require.Contains(t, calls[3], "--nopayload")
+			require.NotContains(t, calls[3], "--root")
 			raw, err := os.ReadFile(filepath.Join(r.Stage, "Distribution.xml"))
 			require.NoError(t, err)
 			require.NotContains(t, string(raw), "@VERSION@")
@@ -172,9 +175,14 @@ func TestNativeUnsignedPKGConstructionAndExpansionWithoutInstallation(t *testing
 	require.FileExists(t, filepath.Join(expanded, "core.pkg", "Payload", filepath.FromSlash(BinaryPath)))
 	require.FileExists(t, filepath.Join(expanded, "service.pkg", "Scripts", "postinstall"))
 	require.FileExists(t, filepath.Join(expanded, "start.pkg", "Scripts", "postinstall"))
+	require.FileExists(t, filepath.Join(expanded, "remove.pkg", "Scripts", "postinstall"))
+	require.NoFileExists(t, filepath.Join(expanded, "remove.pkg", "Payload", filepath.FromSlash(BinaryPath)))
 	expected, err := os.ReadFile("../../../contrib/packages/macos/Background.png")
 	require.NoError(t, err)
 	actual, err := os.ReadFile(filepath.Join(expanded, "Resources", "Background.png"))
 	require.NoError(t, err)
 	require.Equal(t, expected, actual, "the native PKG must contain the artwork before signing")
+	t.Run("read-only-removal-choice", func(t *testing.T) {
+		testNativeRemovalChoiceWithoutInstalling(t, output)
+	})
 }

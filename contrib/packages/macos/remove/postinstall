@@ -1,0 +1,59 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+set -eu
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+export PATH
+
+fail() {
+    echo "$*" >&2
+    exit 1
+}
+
+root=${2%/}
+uid=$(/usr/bin/id -u)
+if [ "$uid" -eq 0 ]; then
+    [ "$root" = "" ] && [ "${3%/}" = "" ] ||
+        fail "System removal is supported only on the running system."
+else
+    case "$root" in
+        /*) ;;
+        *) fail "User removal requires the selected home installation." ;;
+    esac
+fi
+
+check_path() {
+    path=$1
+    [ ! -L "$path" ] || fail "Refusing a symlink in the installed program path: $path"
+    if [ "$2" = directory ]; then
+        [ -d "$path" ] || fail "No Bifroest installation in the selected scope: $path"
+    else
+        [ -f "$path" ] || fail "Missing installed uninstall file: $path"
+    fi
+    owner=$(/usr/bin/stat -f '%u' "$path")
+    [ "$owner" = "$uid" ] || fail "Unexpected owner of installed uninstall path: $path"
+    mode=$(/usr/bin/stat -f '%Lp' "$path")
+    [ "$((0$mode & 0022))" -eq 0 ] || fail "Writable installed uninstall path: $path"
+    if [ "$uid" -eq 0 ]; then
+        permissions=$(/bin/ls -ld "$path")
+        case "${permissions%% *}" in
+            *+) fail "ACL on privileged uninstall path: $path" ;;
+        esac
+    fi
+}
+
+# Do not execute an existing script/binary as root until its ancestors and the
+# exact files we use have been checked. Unknown user-added files are not walked
+# or removed here; the installed uninstaller validates its own file inventory.
+for relative in Library Library/Engity Library/Engity/Bifroest; do
+    check_path "$root/$relative" directory
+done
+directory="$root/Library/Engity/Bifroest"
+for name in bifroest uninstall package-files.json; do
+    check_path "$directory/$name" file
+done
+[ -x "$directory/bifroest" ] && [ -x "$directory/uninstall" ] ||
+    fail "The installed program and uninstaller must be executable."
+
+# Use the installed wrapper so an older installation can invoke its matching
+# internal command. No new program payload is installed during removal.
+exec "$directory/uninstall"

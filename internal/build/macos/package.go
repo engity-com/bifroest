@@ -80,7 +80,7 @@ func compile(ctx context.Context, r BuildRequest, invoke func(context.Context, s
 		"--install-location", "/", "--ownership", "recommended", core); err != nil {
 		return err
 	}
-	for _, name := range []string{"service", "start"} {
+	for _, name := range []string{"service", "start", "remove"} {
 		if err := invoke(ctx, "pkgbuild", "--nopayload", "--scripts", filepath.Join(r.Source, name),
 			"--identifier", "com.engity.bifroest.pkg."+name, "--version", r.Version,
 			"--install-location", "/",
