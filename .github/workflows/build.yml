@@ -60,7 +60,7 @@ jobs:
           ref: ${{ inputs.commit || inputs.ref }}
 
       - name: Install MISE
-        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with: &mise-options
           version: 2026.10.17
           # Go is the only global installer prerequisite; other tools are task-owned.
@@ -117,7 +117,7 @@ jobs:
           ref: ${{ inputs.commit || inputs.ref }}
 
       - name: Install MISE
-        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with: *mise-options
 
       - name: Cache Go
@@ -197,7 +197,7 @@ jobs:
           ref: ${{ inputs.commit || inputs.ref }}
 
       - name: Install MISE
-        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with: *mise-options
 
       - name: Cache Go modules for browser proof helpers
@@ -251,7 +251,7 @@ jobs:
           ref: ${{ inputs.commit || inputs.ref }}
 
       - name: Install MISE
-        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with: *mise-options
 
       - name: Reuse static core Go builds without new shard snapshots
@@ -315,7 +315,7 @@ jobs:
           ref: ${{ inputs.commit || inputs.ref }}
 
       - name: Install MISE
-        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with: *mise-options
 
       - name: Cache Go
@@ -381,7 +381,7 @@ jobs:
           ref: ${{ inputs.commit || inputs.ref }}
 
       - name: Install MISE
-        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with: *mise-options
 
       - name: Cache Go
@@ -434,7 +434,7 @@ jobs:
           ref: ${{ inputs.commit || inputs.ref }}
 
       - name: Install MISE
-        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with: *mise-options
 
       - name: Cache Go
@@ -480,7 +480,7 @@ jobs:
           ref: ${{ inputs.commit || inputs.ref }}
 
       - name: Install MISE
-        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with: *mise-options
 
       - name: Cache Go
@@ -530,7 +530,7 @@ jobs:
           ref: ${{ inputs.commit || inputs.ref }}
 
       - name: Install MISE
-        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with: *mise-options
 
       - name: Cache Go
@@ -601,7 +601,7 @@ jobs:
           ref: ${{ inputs.commit || inputs.ref }}
 
       - name: Install MISE
-        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with: *mise-options
 
       - name: Cache Go
@@ -656,7 +656,7 @@ jobs:
           ref: ${{ inputs.commit || inputs.ref }}
 
       - name: Install MISE
-        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with: *mise-options
 
       - name: Cache Go
@@ -700,7 +700,7 @@ jobs:
           ref: ${{ inputs.commit || inputs.ref }}
 
       - name: Install MISE
-        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with: *mise-options
 
       - name: Cache Go
@@ -781,7 +781,7 @@ jobs:
         run: git config --global --add safe.directory "$(pwd)"
 
       - name: Install MISE
-        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with: *mise-options
 
       - name: Cache Go
@@ -847,7 +847,7 @@ jobs:
           restore-keys: images-dependencies
 
       - name: Install MISE
-        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with: *mise-options
 
       - name: Cache Go
@@ -970,7 +970,7 @@ jobs:
 
       - name: Install MISE
         if: *finalize-packages
-        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with: *mise-options
 
       - name: Cache Go
