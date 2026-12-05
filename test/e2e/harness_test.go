@@ -26,7 +26,7 @@ import (
 )
 
 const (
-	alpineImage         = "docker.io/library/alpine:latest@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf"
+	alpineImage         = "docker.io/library/alpine:latest@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc"
 	echoPort            = 31001
 	reversePort         = 31002
 	flowLabel           = "org.engity.bifroest/flow"
