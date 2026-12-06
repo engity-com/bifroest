@@ -15,6 +15,7 @@ import (
 	cforever "github.com/engity-com/bifroest/pkg/cli/forever"
 	cid "github.com/engity-com/bifroest/pkg/cli/id"
 	cimp "github.com/engity-com/bifroest/pkg/cli/imp"
+	cinternal "github.com/engity-com/bifroest/pkg/cli/internal"
 	ckey "github.com/engity-com/bifroest/pkg/cli/key"
 	cmetrics "github.com/engity-com/bifroest/pkg/cli/metrics"
 	crecording "github.com/engity-com/bifroest/pkg/cli/recording"
@@ -49,6 +50,7 @@ func NewApplication[O any](version sys.Version, description string, run common.S
 		WithCommand(cexec.CreateCommands()...).
 		WithCommand(cforever.CreateCommands()...).
 		WithCommand(cimp.CreateCommands(version)...).
+		WithCommand(cinternal.CreateCommands()...).
 		WithCommand(ckey.CreateCommands()...).
 		WithCommand(cmetrics.CreateCommands()...).
 		WithCommand(cid.CreateCommands()...).

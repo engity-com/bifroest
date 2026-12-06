@@ -6,6 +6,8 @@ description: Remove the Bifröst Windows service or macOS LaunchDaemon.
 
 Removes an installed Bifröst service from the Windows Service Control Manager or macOS `launchd`. On macOS, configuration, state, keys, recordings and logs are preserved.
 
+On macOS this also works for a PKG-managed service. The installed program stays available, and later PKG updates do not recreate the service unless service installation is explicitly selected again.
+
 ## Syntax
 
 <<cli_syntax("service remove")>>

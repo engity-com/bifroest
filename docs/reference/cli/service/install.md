@@ -6,6 +6,8 @@ description: Install Bifröst as a Windows service or macOS LaunchDaemon.
 
 Installs Bifröst as an automatically started Windows service or macOS LaunchDaemon. On macOS, Bifröst copies its current executable to `/Library/PrivilegedHelperTools/com.engity.bifroest` and creates `/Library/LaunchDaemons/com.engity.bifroest.plist` directly from the CLI.
 
+This also works after PKG installation. Installing from `/Library/Engity/Bifroest/bifroest` associates the service with that package for future updates and removal. Explicitly installing from another executable makes the service manually managed; PKG updates do not adopt it.
+
 ```shell
 bifroest service install --start=false
 ```

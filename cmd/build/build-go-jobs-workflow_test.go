@@ -32,6 +32,7 @@ type goJobsWorkflowJob struct {
 	RunsOn          string            `yaml:"runs-on"`
 	ContinueOnError bool              `yaml:"continue-on-error"`
 	Permissions     map[string]string `yaml:"permissions"`
+	Secrets         map[string]string `yaml:"secrets"`
 	Env             map[string]string `yaml:"env"`
 	With            map[string]string `yaml:"with"`
 	Environment     struct {

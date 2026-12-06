@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -24,7 +25,7 @@ func testReleaseDescriptionSource() releaseDescriptionSource {
 		SchemaVersion: 2, Project: "owner/repository", Version: "v1.2.3-beta1", Registry: "ghcr.io/owner/repository",
 		ManifestAsset: releaseManifestFilename, ChecksumAsset: "bifroest-checksums.txt",
 	}
-	for _, platform := range []string{"linux/amd64/generic", "linux/amd64/extended", "linux/arm64/generic", "darwin/arm64/generic", "windows/amd64/generic"} {
+	for _, platform := range []string{"linux/amd64/generic", "linux/amd64/extended", "linux/arm64/generic", "darwin/arm64/generic", "windows/amd64/generic", "darwin/amd64/generic"} {
 		parts := strings.Split(platform, "/")
 		name := "bifroest-" + strings.ReplaceAll(platform, "/", "-")
 		archive := name + ".tgz"
@@ -35,8 +36,12 @@ func testReleaseDescriptionSource() releaseDescriptionSource {
 			Sboms: releaseManifestVariantSboms{Archive: &releaseManifestSbomFiles{Spdx: archive + ".spdx.json", CycloneDx: archive + ".cdx.json"}},
 		}
 		names := []string{archive, variant.Sboms.Archive.Spdx, variant.Sboms.Archive.CycloneDx}
-		if parts[0] == "windows" {
-			variant.Installer = name + ".msi"
+		if parts[0] == "windows" || parts[0] == "darwin" {
+			extension := ".msi"
+			if parts[0] == "darwin" {
+				extension = ".pkg"
+			}
+			variant.Installer = name + extension
 			variant.Sboms.Installer = &releaseManifestSbomFiles{Spdx: variant.Installer + ".spdx.json", CycloneDx: variant.Installer + ".cdx.json"}
 			names = append(names, variant.Installer, variant.Sboms.Installer.Spdx, variant.Sboms.Installer.CycloneDx)
 		}
@@ -82,6 +87,10 @@ func TestReleaseDescriptionRendersOnePackageMatrixWithoutSBOMLinks(t *testing.T)
 	require.NotContains(t, fragment, "colspan")
 	require.Contains(t, fragment, "Generic | Extended")
 	require.Contains(t, fragment, `title="Download Bifröst Generic MSI installer for Windows amd64"`)
+	for _, arch := range []string{"amd64", "arm64"} {
+		require.Contains(t, fragment, `title="Download Bifröst Generic PKG installer for macOS `+arch+`"`)
+		require.Contains(t, fragment, `title="Download Bifröst Generic TGZ package for macOS `+arch+`"`)
+	}
 	require.Contains(t, fragment, `title="Download Bifröst Generic ZIP package for Windows amd64"`)
 	require.Contains(t, fragment, `title="Download Bifröst Extended TGZ package for Linux amd64"`)
 	require.Contains(t, fragment, `title="Bifröst is not available as Extended edition on Windows amd64"`)
@@ -163,12 +172,12 @@ func TestReleaseDescriptionTablesUseGitHubCompatibleIconsAndAlignment(t *testing
 	require.Equal(t, [][][]string{
 		{
 			{"tgz.github.svg", "separator.svg", "tgz.github.svg"},
-			{"unavailable.svg", "separator.svg", "unavailable.svg"},
+			{"pkg.github.svg", "tgz.github.svg", "separator.svg", "empty.svg", "unavailable.svg", "empty.svg"},
 			{"msi.github.svg", "zip.github.svg", "separator.svg", "empty.svg", "unavailable.svg", "empty.svg"},
 		},
 		{
 			{"tgz.github.svg", "separator.svg", "unavailable.svg"},
-			{"tgz.github.svg", "separator.svg", "unavailable.svg"},
+			{"pkg.github.svg", "tgz.github.svg", "separator.svg", "empty.svg", "unavailable.svg", "empty.svg"},
 			{"empty.svg", "unavailable.svg", "empty.svg", "separator.svg", "empty.svg", "unavailable.svg", "empty.svg"},
 		},
 	}, actual)
@@ -202,10 +211,10 @@ func TestReleaseDescriptionTablesUseGitHubCompatibleIconsAndAlignment(t *testing
 			require.Equal(t, "picture", node.Parent.Data)
 			require.Equal(t, "true", attributes["aria-hidden"])
 		default:
-			require.Contains(t, []string{"msi.github.svg", "zip.github.svg", "tgz.github.svg"}, filename)
+			require.Contains(t, []string{"msi.github.svg", "pkg.github.svg", "zip.github.svg", "tgz.github.svg"}, filename)
 			require.Equal(t, "a", node.Parent.Data)
 			link := releaseDescriptionTestAttributes(node.Parent)
-			require.Regexp(t, `^Download Bifröst (Generic|Extended) (MSI installer|ZIP package|TGZ package) for (Linux|macOS|Windows) (amd64|arm64)$`, link["title"])
+			require.Regexp(t, `^Download Bifröst (Generic|Extended) (MSI installer|PKG installer|ZIP package|TGZ package) for (Linux|macOS|Windows) (amd64|arm64)$`, link["title"])
 			require.Equal(t, link["title"], link["aria-label"])
 			require.Equal(t, link["title"], attributes["title"])
 			require.NotEmpty(t, attributes["alt"])
@@ -244,7 +253,7 @@ func releaseDescriptionTestAttributes(node *html.Node) map[string]string {
 }
 
 func TestReleaseDescriptionPackageFormats(t *testing.T) {
-	for _, name := range []string{"a.tgz", "a.tar.gz", "a.zip", "a.msi", "a.deb", "a.rpm"} {
+	for _, name := range []string{"a.tgz", "a.tar.gz", "a.zip", "a.msi", "a.pkg", "a.deb", "a.rpm"} {
 		t.Run(name, func(t *testing.T) {
 			filename, format, err := releaseDescriptionPackageIcon(name)
 			require.NoError(t, err)
@@ -260,12 +269,15 @@ func TestReleaseDescriptionPackageFormats(t *testing.T) {
 
 func TestReleaseDescriptionUsesOnlyTheRequiredSlotsAndIsOrderIndependent(t *testing.T) {
 	source := testReleaseDescriptionSource()
-	source.Manifest.Variants[4].Installer = ""
-	source.Manifest.Variants[4].Sboms.Installer = nil
+	for i := range source.Manifest.Variants {
+		source.Manifest.Variants[i].Installer = ""
+		source.Manifest.Variants[i].Sboms.Installer = nil
+	}
 	first, err := newReleaseDescriptionView(source)
 	require.NoError(t, err)
 	require.NotContains(t, string(first.DownloadTable), "empty.svg")
 	require.NotContains(t, string(first.DownloadTable), "msi.github.svg")
+	require.NotContains(t, string(first.DownloadTable), "pkg.github.svg")
 
 	for left, right := 0, len(source.Manifest.Variants)-1; left < right; left, right = left+1, right-1 {
 		source.Manifest.Variants[left], source.Manifest.Variants[right] = source.Manifest.Variants[right], source.Manifest.Variants[left]
@@ -273,6 +285,38 @@ func TestReleaseDescriptionUsesOnlyTheRequiredSlotsAndIsOrderIndependent(t *test
 	second, err := newReleaseDescriptionView(source)
 	require.NoError(t, err)
 	require.Equal(t, first, second)
+}
+
+func TestReleaseDescriptionDoesNotInventPKGsForHistoricalManifests(t *testing.T) {
+	for _, schema := range []int{1, 2} {
+		t.Run(strconv.Itoa(schema), func(t *testing.T) {
+			source := testReleaseDescriptionSource()
+			source.Manifest.SchemaVersion = schema
+			removed := map[string]bool{}
+			for i := range source.Manifest.Variants {
+				v := &source.Manifest.Variants[i]
+				if v.Os != "darwin" {
+					continue
+				}
+				for _, name := range []string{v.Installer, v.Sboms.Installer.Spdx, v.Sboms.Installer.CycloneDx} {
+					removed[name] = true
+				}
+				v.Installer, v.Sboms.Installer = "", nil
+			}
+			source.Manifest.Assets = slices.DeleteFunc(source.Manifest.Assets, func(a releaseManifestAsset) bool { return removed[a.Name] })
+			source.Release.Assets = slices.DeleteFunc(source.Release.Assets, func(a *github.ReleaseAsset) bool { return removed[a.GetName()] })
+			require.NoError(t, validateReleaseDescriptionSource(source, "owner/repository", source.Manifest.Version))
+			view, err := newReleaseDescriptionView(source)
+			require.NoError(t, err)
+			fragment := renderReleaseDescription(view)
+			require.NotContains(t, fragment, ".pkg")
+			require.NotContains(t, fragment, "pkg.github.svg")
+			require.Contains(t, fragment, "MSI installer for Windows amd64")
+			for _, arch := range []string{"amd64", "arm64"} {
+				require.Contains(t, fragment, "bifroest-darwin-"+arch+"-generic.tgz")
+			}
+		})
+	}
 }
 
 func TestReleaseDescriptionDoesNotInventDownloadsForMissingArchitectures(t *testing.T) {
@@ -348,6 +392,8 @@ func TestReleaseDescriptionManifestValidation(t *testing.T) {
 		{"installer without SBOM", func(s *releaseDescriptionSource) { s.Manifest.Variants[4].Sboms.Installer = nil }},
 		{"SBOM without installer", func(s *releaseDescriptionSource) { s.Manifest.Variants[4].Installer = "" }},
 		{"unknown installer", func(s *releaseDescriptionSource) { s.Manifest.Variants[4].Installer = "missing.msi" }},
+		{"PKG without SBOM", func(s *releaseDescriptionSource) { s.Manifest.Variants[3].Sboms.Installer = nil }},
+		{"PKG with wrong format", func(s *releaseDescriptionSource) { s.Manifest.Variants[3].Installer = s.Manifest.Variants[4].Installer }},
 		{"invalid installer platform", func(s *releaseDescriptionSource) { s.Manifest.Variants[4].Os = "darwin" }},
 		{"duplicate variant", func(s *releaseDescriptionSource) {
 			s.Manifest.Variants = append(s.Manifest.Variants, s.Manifest.Variants[0])
@@ -458,6 +504,10 @@ func TestReleaseDescriptionPreviewIsReadOnlyAndPaginatesAssets(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, strings.HasPrefix(string(body), "Manual notes\n\n"))
 	require.True(t, strings.HasSuffix(string(body), "\n\nMore notes"))
+	require.Contains(t, string(body), "pkg.github.svg")
+	for _, arch := range []string{"amd64", "arm64"} {
+		require.Contains(t, string(body), "/releases/download/v1.2.3-beta1/bifroest-darwin-"+arch+"-generic.pkg")
+	}
 }
 
 func TestReleaseDescriptionUpdateReReadsManualNotesAndOnlyPatchesBody(t *testing.T) {
@@ -474,6 +524,9 @@ func TestReleaseDescriptionUpdateReReadsManualNotesAndOnlyPatchesBody(t *testing
 	require.True(t, strings.HasPrefix(body, "New manual notes\n"))
 	require.True(t, strings.HasSuffix(body, "\nKeep this footer"))
 	require.NotContains(t, body, "Manual notes\n\n")
+	for _, arch := range []string{"amd64", "arm64"} {
+		require.Contains(t, body, "PKG installer for macOS "+arch)
+	}
 	api.Unlock()
 	require.NoError(t, options.run(t.Context(), true))
 	api.Lock()
@@ -530,6 +583,7 @@ func TestReleaseDescriptionSnapshotAndCLIWorkWithoutCredentialsOrNetwork(t *test
 	body, err := os.ReadFile(filepath.Join(output, "release-notes.md"))
 	require.NoError(t, err)
 	require.True(t, strings.HasPrefix(string(body), "My own notes\n"))
+	require.Contains(t, string(body), "pkg.github.svg")
 	loaded, err := readReleaseDescriptionSnapshot(output)
 	require.NoError(t, err)
 	require.NoError(t, validateReleaseDescriptionSource(loaded, "owner/repository", source.Manifest.Version))

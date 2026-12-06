@@ -44,6 +44,7 @@ func newBuild(b *base) *build {
 	result.binary = newBuildBinary(result)
 	result.archive = newBuildArchive(result)
 	result.msi = newBuildMSI(result)
+	result.pkg = newBuildPKG(result)
 	result.image = newBuildImage(result)
 	result.chart = newBuildChart(result)
 	result.sbom = newBuildSbom(result)
@@ -57,6 +58,7 @@ type build struct {
 	binary          *buildBinary
 	archive         *buildArchive
 	msi             *buildMSI
+	pkg             *buildPKG
 	image           *buildImage
 	chart           *buildChart
 	sbom            *buildSbom
@@ -127,6 +129,7 @@ func (this *build) attach(cmd *kingpin.CmdClause) {
 	this.binary.attach(cmd)
 	this.archive.attach(cmd)
 	this.msi.attach(cmd)
+	this.pkg.attach(cmd)
 	this.image.attach(cmd)
 	this.sbom.attach(cmd)
 	this.digest.attach(cmd)
@@ -501,9 +504,19 @@ func (this *build) buildSingle(ctx context.Context, p *bib.Platform) (_ buildArt
 		l.With("stage", buildStageBinary).Info("build binary skipped")
 	}
 
-	// Sign before any package consumes the executable; reuse the normal metadata
-	// writer so existing-binary handoffs retain all their integrity checks.
+	// Both native platforms sign here, after compilation and before any package
+	// consumes the executable. Metadata records the final signed binary bytes.
 	signExisting := this.binary.sign && !this.reuseCIPackages()
+	resignedDarwin := false
+	if ba != nil && p.Os == sys.OsDarwin && !this.reuseCIPackages() &&
+		(this.binaryMode != binaryUseExisting || signExisting && runtime.GOOS == "darwin") {
+		if err := this.binary.prepareDarwinBinary(ctx, ba); err != nil {
+			return fail(err)
+		}
+		resignedDarwin = signExisting
+	} else if ba != nil && p.Os == sys.OsDarwin && signExisting {
+		l.Warn("Darwin signing skipped: requires a native macOS host")
+	}
 	if ba != nil && p.Os == sys.OsWindows && !this.reuseCIPackages() {
 		if this.binary.sign {
 			if err := validateWindowsPE(ba); err != nil {
@@ -514,7 +527,7 @@ func (this *build) buildSingle(ctx context.Context, p *bib.Platform) (_ buildArt
 			return fail(err)
 		}
 	}
-	if ba != nil && (this.binaryMode != binaryUseExisting || (signExisting && p.Os == sys.OsWindows)) {
+	if ba != nil && (this.binaryMode != binaryUseExisting || (signExisting && p.Os == sys.OsWindows) || resignedDarwin) {
 		if err := this.binary.save(ba, notice); err != nil {
 			return fail(err)
 		}
@@ -535,6 +548,17 @@ func (this *build) buildSingle(ctx context.Context, p *bib.Platform) (_ buildArt
 		}
 	}
 
+	// Like MSI, construct/sign the native PKG before archives and inventories.
+	if ba != nil && stages.contains(buildStagePKG) && supportsPKG(p) {
+		installer, err := this.pkg.create(ctx, ba)
+		if err != nil {
+			return fail(err)
+		}
+		if installer != nil {
+			artifacts = append(artifacts, installer)
+		}
+	}
+
 	if ba != nil && stages.contains(buildStageArchive) {
 		// Packaging existing binaries defers compression to the bounded batch
 		// after loading binaries and creating images. Compilation stays serial.
@@ -548,7 +572,6 @@ func (this *build) buildSingle(ctx context.Context, p *bib.Platform) (_ buildArt
 	} else {
 		l.With("stage", buildStageArchive).Info("build archive skipped")
 	}
-
 	if ba != nil && stages.contains(buildStageImage) && ba.IsImageSupported() {
 		aas, err := this.image.create(ctx, ba)
 		if err != nil {
@@ -733,6 +756,9 @@ func (this *build) resolveStages(ctx context.Context) (buildStages, error) {
 		return v, nil
 	}
 	defaultStages := allBuildStageVariants.filter(func(stage buildStage) bool {
+		if stage == buildStagePKG {
+			return this.pkg.enabled || this.packageSigning()
+		}
 		return stage != buildStageMSI || this.msi.enabled || this.packageSigning()
 	})
 

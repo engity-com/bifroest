@@ -281,7 +281,7 @@ run = "go run ./cmd/build build"
 
 [tasks."build:go:binary"]
 extends = "windows-build"
-tools = { go = "{{ vars.tool_version_go }}", go_licenses = "{{ vars.tool_version_go_licenses }}" }
+tools = { go = "{{ vars.tool_version_go }}", go_licenses = "{{ vars.tool_version_go_licenses }}", syft = { version = "{{ vars.tool_version_syft }}", os = ["macos"] } }
 run = "go run ./cmd/build build-binary --log.colorMode=always"
 
 [tasks."build:go:binary:single"]
