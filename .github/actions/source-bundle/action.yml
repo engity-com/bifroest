@@ -46,7 +46,9 @@ runs:
         [[ "$BUNDLE_EPOCH" =~ ^[0-9]+$ ]]
         [[ "$SEVENZIP_VERSION" =~ ^[0-9]+(\.[0-9]+)+$ ]]
         bundle="$RUNNER_TEMP/bifroest-source-bundle/$BUNDLE_FILE"
-        printf '%s  %s\n' "$BUNDLE_SHA256" "$bundle" | sha256sum --check -
+        checksum=(sha256sum)
+        if [[ "${RUNNER_OS:-}" == macOS ]]; then checksum=(shasum -a 256); fi
+        printf '%s  %s\n' "$BUNDLE_SHA256" "$bundle" | "${checksum[@]}" --check -
         case "$PROFILE/$RUNNER_OS" in
           all/*) excludes="" ;;
           backend/*) excludes="$EXCLUDES_BACKEND" ;;

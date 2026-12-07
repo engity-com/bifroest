@@ -9,6 +9,36 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+func TestSigningLabelHasItsOwnOptionalWorkflowWithoutWeakeningPolicy(t *testing.T) {
+	raw, err := os.ReadFile("../../.github/workflows/package-sign.yml")
+	require.NoError(t, err)
+	var workflow struct {
+		On struct {
+			PullRequest struct {
+				Types []string `yaml:"types"`
+			} `yaml:"pull_request"`
+		} `yaml:"on"`
+		Jobs map[string]struct {
+			If          string            `yaml:"if"`
+			Uses        string            `yaml:"uses"`
+			Secrets     string            `yaml:"secrets"`
+			Permissions map[string]string `yaml:"permissions"`
+		} `yaml:"jobs"`
+	}
+	require.NoError(t, yaml.Unmarshal(raw, &workflow))
+	require.Equal(t, []string{"labeled"}, workflow.On.PullRequest.Types)
+	require.Len(t, workflow.Jobs, 1)
+	job := workflow.Jobs["sign"]
+	require.Equal(t, "./.github/workflows/ci.yml", job.Uses)
+	require.Equal(t, "inherit", job.Secrets)
+	require.Equal(t, "github.event.label.name == 'ci:package-sign' && "+
+		"github.event.pull_request.draft == false && "+
+		"github.event.pull_request.head.repo.full_name == github.repository", strings.Join(strings.Fields(job.If), " "))
+	require.Equal(t, map[string]string{
+		"contents": "write", "pull-requests": "read", "packages": "write", "id-token": "write",
+	}, job.Permissions)
+}
+
 func TestBinaryJobScopesSigningMaterialOnceAndMapsConfigurationDirectly(t *testing.T) {
 	job := readGoJobsWorkflow(t)["binary-host"]
 	step := job.Steps[goJobsStepContaining(t, job, "mise run build:go:binary")]

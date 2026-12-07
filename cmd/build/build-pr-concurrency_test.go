@@ -40,7 +40,7 @@ func TestPRWorkflowConcurrencyCancelsOnlySamePRAndWorkflow(t *testing.T) {
 		file   string
 		events []string
 	}{
-		{"ci.yml", []string{"pull_request"}},
+		{"ci.yml", []string{"pull_request", "workflow_call"}},
 		{"codeql.yml", []string{"push", "pull_request", "schedule"}},
 		{"e2e.yml", []string{"pull_request", "schedule", "workflow_dispatch"}},
 		{"nanoserver.yml", []string{"pull_request", "workflow_dispatch"}},
@@ -66,8 +66,7 @@ func TestPRWorkflowConcurrencyCancelsOnlySamePRAndWorkflow(t *testing.T) {
 			require.NotNil(t, workflow.Concurrency, "cancel the entire stale run, not individual matrix jobs")
 			group := "${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}"
 			if test.file == "ci.yml" {
-				require.Contains(t, trigger.Types, "labeled")
-				group = "${{ github.workflow }}-${{ github.event_name }}-${{ github.event.action == 'labeled' && github.event.label.name != 'ci:package-sign' && github.run_id || github.event.pull_request.number || github.run_id }}"
+				require.NotContains(t, trigger.Types, "labeled", "ordinary labels must not create skipped CI runs")
 			}
 			require.Equal(t,
 				group,

@@ -11,17 +11,19 @@ on:
       - reopened
       - synchronize
       - ready_for_review
-      - labeled
+  workflow_call:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.action == 'labeled' && github.event.label.name != 'ci:package-sign' && github.run_id || github.event.pull_request.number || github.run_id }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   files-changed:
     name: Detect file changes
     runs-on: ubuntu-latest
-    if: github.event.action != 'labeled' || github.event.label.name == 'ci:package-sign'
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       go: ${{ steps.changes.outputs.go }}
       docs: ${{ steps.changes.outputs.docs }}
@@ -39,7 +41,6 @@ jobs:
   evaluate:
     name: Evaluate
     runs-on: ubuntu-latest
-    if: github.event.action != 'labeled' || github.event.label.name == 'ci:package-sign'
     outputs:
       commit: "${{ steps.refs.outputs.commit }}"
       version: "${{ steps.refs.outputs.version }}"
@@ -85,7 +86,6 @@ jobs:
   biome:
     name: Biome
     runs-on: ubuntu-latest
-    if: github.event.action != 'labeled' || github.event.label.name == 'ci:package-sign'
     permissions:
       contents: read
     steps:

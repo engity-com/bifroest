@@ -29,7 +29,8 @@ func assertSourceConsumer(t *testing.T, job goJobsWorkflowJob) {
 		case "Verify snapshot bootstrap action":
 			verified = i
 			require.Equal(t, "${{ fromJSON(needs.source-bundle.outputs.metadata).bootstrap-sha256 }}", step.Env["BOOTSTRAP_SHA256"])
-			require.Contains(t, step.Run, "sha256sum --check")
+			require.Contains(t, step.Run, "sha256sum")
+			require.Contains(t, step.Run, "--check -")
 			require.Contains(t, step.Run, ".github/actions/source-bundle/action.yml")
 		case sourceBundleExtractionStepName:
 			extract = i
@@ -158,9 +159,11 @@ func TestSourceBundleActionOwnsTheVerifiedStreamingRestore(t *testing.T) {
 	require.Contains(t, extract.Run, `--exclude-from="$exclude_file"`)
 	require.NotContains(t, extract.Run, "--exclude=")
 	unpack := strings.Index(extract.Run, `"$sevenzip" x -so`)
-	verify := strings.Index(extract.Run, "sha256sum --check")
+	verify := strings.Index(extract.Run, `"${checksum[@]}" --check -`)
 	require.NotEqual(t, -1, verify)
 	require.Greater(t, unpack, verify)
+	require.Contains(t, extract.Run, `checksum=(sha256sum)`)
+	require.Contains(t, extract.Run, `if [[ "${RUNNER_OS:-}" == macOS ]]; then checksum=(shasum -a 256); fi`)
 	require.Contains(t, extract.Run, "Linux|macOS) sevenzip=7zz")
 	require.Contains(t, extract.Run, "Windows) sevenzip=7z")
 	require.Equal(t, "${{ fromJSON(inputs.bundle).sha256 }}", extract.Env["BUNDLE_SHA256"])
@@ -176,6 +179,23 @@ func TestSourceBundleActionOwnsTheVerifiedStreamingRestore(t *testing.T) {
 	require.True(t, found)
 	require.Equal(t, ".github/actions/source-bundle/action.yml", upload.With["path"])
 	require.Equal(t, "true", upload.With["include-hidden-files"])
+}
+
+func TestMacOSSourceBootstrapsUseTheNativeChecksumTool(t *testing.T) {
+	for file, names := range map[string][]string{
+		"build.yml": {"test-host", "lint-go-host", "test-policy", "binary-host"},
+		"e2e.yml":   {"darwin"},
+	} {
+		jobs := readGoJobsWorkflowFile(t, file)
+		for _, name := range names {
+			t.Run(file+"/"+name, func(t *testing.T) {
+				step := jobs[name].Steps[goJobsStepContaining(t, jobs[name], `"${checksum[@]}" --check -`)]
+				require.Equal(t, "Verify snapshot bootstrap action", step.Name)
+				require.Contains(t, step.Run, `checksum=(sha256sum)`)
+				require.Contains(t, step.Run, `if [[ "${RUNNER_OS:-}" == macOS ]]; then checksum=(shasum -a 256); fi`)
+			})
+		}
+	}
 }
 
 func TestSourceBootstrapRejectsMissingOrChangedActionCode(t *testing.T) {

@@ -322,7 +322,9 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]]
-          printf '%s  .github/actions/source-bundle/action.yml\n' "$BOOTSTRAP_SHA256" | sha256sum --check -
+          checksum=(sha256sum)
+          if [[ "${RUNNER_OS:-}" == macOS ]]; then checksum=(shasum -a 256); fi
+          printf '%s  .github/actions/source-bundle/action.yml\n' "$BOOTSTRAP_SHA256" | "${checksum[@]}" --check -
       - name: Verify and selectively extract source bundle
         uses: ./.github/actions/source-bundle
         with:
