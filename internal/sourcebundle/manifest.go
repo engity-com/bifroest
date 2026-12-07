@@ -158,26 +158,18 @@ func (m *Manifest) VerifyInputs(root fs.FS, names []string) error {
 	return nil
 }
 
-// Included is shared by the archive extractor and its profile tests. Browser
-// source fingerprints, the shared favicon and the root Go package's embedded
-// download icons remain necessary; never exclude all web/, docs/ or vendor/.
+// Included is shared by the archive extractor and CI's generated exclusions.
+// All profiles preserve project sources, including documentation and test
+// vectors. Only generated frontend dependency packs are profile-specific.
 func Included(name, profile string) bool {
 	switch profile {
-	case "all":
+	case "all", "frontend":
 		return true
-	case "frontend":
-		return !strings.HasPrefix(name, "docs/") || sharedDocumentation(name)
 	case "backend":
-		return (!strings.HasPrefix(name, "docs/") || sharedDocumentation(name)) &&
-			!strings.HasPrefix(name, "offline/frontend/")
+		return !strings.HasPrefix(name, "offline/frontend/")
 	default:
 		return false
 	}
-}
-
-func sharedDocumentation(name string) bool {
-	return name == "docs/assets/favicon.svg" ||
-		strings.HasPrefix(name, "docs/assets/downloads/") && strings.HasSuffix(name, ".svg")
 }
 
 func IncludedForHost(name, profile, host string) bool {

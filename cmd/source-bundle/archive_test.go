@@ -27,11 +27,18 @@ func testBundle(t *testing.T) (string, *sourcebundle.Manifest, []inputFile) {
 		"go.mod": "module example.org/project\n", "vendor/example.org/LICENSE": "original copyright\n",
 		"web/src/main.ts": "export {};\n", "offline/frontend/linux.pack": "local package data",
 		"docs/index.md": "# Docs\n", "docs/assets/favicon.svg": "<svg/>\n",
-		"docs/assets/downloads/tgz.svg":         "<svg/>\n",
-		"cmd/source-bundle/templates/build.sh":  "#!/bin/sh\n",
-		"cmd/source-bundle/templates/build.cmd": "@echo off\n",
-		"cmd/source-bundle/templates/build.ps1": "# PowerShell\n",
-		"source-bundle.md":                      "# Offline build\n",
+		"docs/.theme/marcos/main.py":                                    "# Documentation theme\n",
+		"docs/guides/evidence.md":                                       "# Evidence\n",
+		"docs/setup/kubernetes.md":                                      "# Kubernetes\n",
+		"docs/assets/audit-format-vectors/v1/manifest.json":             "{}\n",
+		"docs/assets/audit-format-vectors/v1/baudit-v1.baudit":          "\x00\x01audit evidence\xff",
+		"docs/assets/recording-format-vectors/cast-v3.cast":             "{\"version\":3}\n",
+		"docs/assets/recording-format-vectors/native-v1/bcast-v1.bcast": "\x00\x01recording evidence\xff",
+		"docs/assets/downloads/tgz.svg":                                 "<svg/>\n",
+		"cmd/source-bundle/templates/build.sh":                          "#!/bin/sh\n",
+		"cmd/source-bundle/templates/build.cmd":                         "@echo off\n",
+		"cmd/source-bundle/templates/build.ps1":                         "# PowerShell\n",
+		"source-bundle.md":                                              "# Offline build\n",
 	} {
 		filename := filepath.Join(root, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(filename), 0755); err != nil {
@@ -124,9 +131,20 @@ func TestArchiveIsReproducibleAndProfilesSkipWrites(t *testing.T) {
 				t.Fatal("source bundle must not depend on a Git checkout")
 			}
 			for _, file := range files {
-				_, err := os.Stat(filepath.Join(output, filepath.FromSlash(file.name)))
+				extracted := filepath.Join(output, filepath.FromSlash(file.name))
+				_, err := os.Stat(extracted)
 				if sourcebundle.Included(file.name, profile) != (err == nil) {
 					t.Fatalf("unexpected extraction of %s: %v", file.name, err)
+				}
+				if !strings.HasPrefix(file.name, "offline/frontend/") {
+					actual, err := os.ReadFile(extracted)
+					if err != nil {
+						t.Fatalf("project input must be retained in every profile: %s: %v", file.name, err)
+					}
+					expected, err := os.ReadFile(file.source)
+					if err != nil || !bytes.Equal(actual, expected) {
+						t.Fatalf("project input changed during extraction: %s: %v", file.name, err)
+					}
 				}
 			}
 			for name, mode := range map[string]uint32{"build.sh": 0755, "build.cmd": 0644, "build.ps1": 0644} {

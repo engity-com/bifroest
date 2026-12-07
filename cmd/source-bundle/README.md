@@ -29,7 +29,7 @@ go run ./cmd/source-bundle verify --root EMPTY_DIRECTORY --profile backend
 | `frontend` | Sources, vendor tree and current host's Bun pack |
 | `backend` | Sources and vendor tree, without frontend packs |
 
-Profiles are defined in [internal/sourcebundle](../../internal/sourcebundle/). Override the frontend host with `--host linux`, `--host darwin` or `--host win32`.
+All profiles retain project sources, including documentation and test vectors; only generated frontend dependency packs are filtered. Profiles are defined in [internal/sourcebundle](../../internal/sourcebundle/). Override the frontend host with `--host linux`, `--host darwin` or `--host win32`.
 
 ## Test
 

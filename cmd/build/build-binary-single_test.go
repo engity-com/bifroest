@@ -95,7 +95,7 @@ func TestSingleBinaryRevisionWorksWithoutGit(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, revision, actual)
 	_, err = singleBinaryRevision(t.Context(), "")
-	require.ErrorContains(t, err, "provide --revision")
+	require.ErrorContains(t, err, "requires Git or an offline source bundle")
 	for _, value := range []string{"main", "abc123", strings.Repeat("A", 40), revision + "\n"} {
 		_, err := singleBinaryRevision(t.Context(), value)
 		require.ErrorContains(t, err, "invalid source revision")
