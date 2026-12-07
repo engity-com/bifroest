@@ -23,12 +23,25 @@ run = [
 
 [tasks."install:go"]
 tools = { go = "{{ vars.tool_version_go }}" }
-run = "go mod download"
+run = "go run ./cmd/source-bundle verify-go"
 
 [tasks."install:web"]
 tools = { bun = "{{ vars.tool_version_bun }}" }
 dir = "web"
-run = "bun install --frozen-lockfile --ignore-scripts"
+run = "bun --no-install scripts/install.ts"
+
+[tasks."build:source-bundle"]
+description = "Prepare a complete, licensed, reproducible offline .tzst source bundle."
+tools = { go = "{{ vars.tool_version_go }}", bun = "{{ vars.tool_version_bun }}" }
+env = { GOCACHE = "{{config_root}}/.cache/source-bundle/tool/build", GOMODCACHE = "{{config_root}}/.cache/source-bundle/tool/modules", GOENV = "off", GOWORK = "off", GOTOOLCHAIN = "local", GOOS = "", GOARCH = "", CGO_ENABLED = "0" }
+raw_args = true
+run = "go run -mod=readonly ./cmd/source-bundle prepare"
+
+[tasks."test:source-bundle"]
+description = "Test the isolated bundle tool, extraction profiles and SDK-only metadata."
+tools = { go = "{{ vars.tool_version_go }}" }
+env = { GOCACHE = "{{config_root}}/.cache/source-bundle/tool/build", GOMODCACHE = "{{config_root}}/.cache/source-bundle/tool/modules", GOENV = "off", GOWORK = "off", GOTOOLCHAIN = "local", GOOS = "", GOARCH = "", CGO_ENABLED = "0" }
+run = "go test -mod=readonly ./cmd/source-bundle ./internal/sourcebundle ./internal/toolcatalog"
 
 [tasks."install:web:browser"]
 tools = { bun = "{{ vars.tool_version_bun }}" }
@@ -289,10 +302,11 @@ description = "Build exactly one complete, unsigned binary; GOOS/GOARCH default 
 # Install host tools, even when the caller requests a cross-compiled binary.
 tools = { go = "{{ vars.tool_version_go }}", go_licenses = { version = "{{ vars.tool_version_go_licenses }}", install_env = { GOOS = "", GOARCH = "", GOARM = "", GOARM64 = "", GOAMD64 = "", GO386 = "", GORISCV64 = "", CGO_ENABLED = "0", GOENV = "off", GOWORK = "off", GOTOOLCHAIN = "local" } }, bun = "{{ vars.tool_version_bun }}" }
 raw_args = true
-run = "bun web/scripts/build-single.ts"
+env = { BIFROEST_TARGET_GOOS = "{{env.GOOS | default(value='')}}", BIFROEST_TARGET_GOARCH = "{{env.GOARCH | default(value='')}}", BIFROEST_TARGET_GOARM = "{{env.GOARM | default(value='')}}", GOOS = "", GOARCH = "", GOARM = "", GOARM64 = "", GOAMD64 = "", GO386 = "", GORISCV64 = "", CGO_ENABLED = "0", GOENV = "off", GOWORK = "off", GOTOOLCHAIN = "local" }
+run = "go run -buildvcs=false ./cmd/build-single"
 
 [tasks."test:build:single"]
-description = "Build native/cross binaries from an archive with vendored dependencies and no MISE tool installation (Linux)."
+description = "Consume BIFROEST_TEST_SOURCE_BUNDLE plus SHA256 from fresh caches for native/cross builds (Linux)."
 tools = { go = "{{ vars.tool_version_go }}", go_licenses = { version = "{{ vars.tool_version_go_licenses }}", install_env = { GOOS = "", GOARCH = "", GOARM = "", GOARM64 = "", GOAMD64 = "", GO386 = "", GORISCV64 = "", CGO_ENABLED = "0", GOENV = "off", GOWORK = "off", GOTOOLCHAIN = "local" } }, bun = "{{ vars.tool_version_bun }}" }
 env = { CGO_ENABLED = "0", BIFROEST_TEST_SINGLE_BUILD = "1" }
 run = "go test -count=1 -timeout=15m -run '^TestSingleBinaryIntegration$' ./cmd/build"
@@ -423,8 +437,11 @@ run = "gotestsum tool slowest"
 [tasks."test:go:native"]
 description = "Run the full core suite with the pinned WebCrypto runtime."
 tools = { go = "{{ vars.tool_version_go }}", gotestsum = "{{ vars.tool_version_gotestsum }}", bun = "{{ vars.tool_version_bun }}", helm = "{{ vars.tool_version_helm }}" }
-dir = "web"
-run = "bun scripts/native-go-tests.ts"
+env.BIFROEST_TEST_BUN = "bun"
+run = [
+    "bun --no-install web/scripts/native-go-tests.ts",
+    { task = "test:go" }
+]
 
 [tasks."test:go:windows-local"]
 tools = { go = "{{ vars.tool_version_go }}" }

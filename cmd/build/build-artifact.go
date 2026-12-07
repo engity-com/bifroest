@@ -51,6 +51,8 @@ func (this *buildArtifact) mediaType() string {
 		return "application/x-msi"
 	case buildArtifactTypePKG:
 		return "application/vnd.apple.installer+xml"
+	case buildArtifactTypeSourceBundle:
+		return "application/tar+zstd"
 	case buildArtifactTypeArchive, buildArtifactTypeChart:
 		switch strings.ToLower(path.Ext(this.name())) {
 		case ".tgz":
@@ -110,6 +112,7 @@ const (
 	buildArtifactTypeChart
 	buildArtifactTypeMSI
 	buildArtifactTypePKG
+	buildArtifactTypeSourceBundle
 )
 
 func (this buildArtifactType) String() string {
@@ -122,7 +125,7 @@ func (this buildArtifactType) String() string {
 
 func (this buildArtifactType) canBePublished() bool {
 	switch this {
-	case buildArtifactTypeArchive, buildArtifactTypeSbom, buildArtifactTypeManifest, buildArtifactTypeDigest, buildArtifactTypeChart, buildArtifactTypeMSI, buildArtifactTypePKG:
+	case buildArtifactTypeArchive, buildArtifactTypeSbom, buildArtifactTypeManifest, buildArtifactTypeDigest, buildArtifactTypeChart, buildArtifactTypeMSI, buildArtifactTypePKG, buildArtifactTypeSourceBundle:
 		return true
 	default:
 		return false
@@ -142,6 +145,7 @@ var (
 		buildArtifactTypeChart:         "chart",
 		buildArtifactTypeMSI:           "msi",
 		buildArtifactTypePKG:           "pkg",
+		buildArtifactTypeSourceBundle:  "sourceBundle",
 	}
 )
 

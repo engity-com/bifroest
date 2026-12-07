@@ -12,11 +12,14 @@ on:
       - .github/workflows/build.yml
       - cmd/bifroest/**
       - cmd/build/**
+      - cmd/build-single/**
+      - cmd/source-bundle/**
       - docs/reference/environment/local.md
       - go.mod
       - go.sum
       - internal/build/**
       - internal/conpty/**
+      - internal/sourcebundle/**
       - mise.toml
       - mise.tools.yaml
       - pkg/configuration/**
@@ -41,8 +44,13 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  source-bundle:
+    name: Prepare shared source input
+    uses: ./.github/workflows/source-bundle.yml
+
   windows-local:
     name: Windows local in Nano Server and Server Core ${{ matrix.windows }}
+    needs: source-bundle
     strategy:
       fail-fast: false
       matrix:
@@ -55,10 +63,24 @@ jobs:
       BIFROEST_TEST_NANOSERVER_VERSION: ${{ matrix.windows }}
       BIFROEST_TEST_CONPTY_CLIENT_PROGRESS: "1"
     steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Download snapshot bootstrap action
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          persist-credentials: false
+          name: source-bundle-action
+          path: .github/actions/source-bundle
+      - name: Verify snapshot bootstrap action
+        shell: bash
+        env:
+          BOOTSTRAP_SHA256: ${{ fromJSON(needs.source-bundle.outputs.metadata).bootstrap-sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          printf '%s  .github/actions/source-bundle/action.yml\n' "$BOOTSTRAP_SHA256" | sha256sum --check -
+      - name: Verify and selectively extract source bundle
+        uses: ./.github/actions/source-bundle
+        with:
+          bundle: ${{ needs.source-bundle.outputs.metadata }}
+          profile: frontend
 
       - name: Install MISE
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0

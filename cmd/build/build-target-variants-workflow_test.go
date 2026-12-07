@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/alecthomas/kingpin/v2"
 	"github.com/echocat/slf4g/sdk/testlog"
 	"github.com/stretchr/testify/require"
 
@@ -295,7 +294,14 @@ func TestBinaryTargetJobsPrepareOnceAndUploadAllVariantsWithoutBypassingFailures
 				counts["dependencies"]++
 			case step.Run == "mise run ci:write-build-epoch":
 				counts["epoch"]++
+			case step.Uses == "./.github/actions/source-bundle":
+				counts["sources"]++
+				require.Less(t, i, build)
 			case strings.HasPrefix(step.Uses, "actions/download-artifact@"):
+				if step.With["name"] == "source-bundle-action" {
+					counts["bootstrap"]++
+					continue
+				}
 				counts["assets"]++
 				require.Equal(t, "browser-assets", step.With["name"])
 			case strings.Contains(step.Run, "mise run build:go:binary"):
@@ -308,7 +314,7 @@ func TestBinaryTargetJobsPrepareOnceAndUploadAllVariantsWithoutBypassingFailures
 				require.Equal(t, "error", step.With["if-no-files-found"])
 			}
 		}
-		expected := map[string]int{"checkout": 1, "mise": 1, "dependencies": 1, "epoch": 1, "assets": 1, "build": 1, "upload": 1}
+		expected := map[string]int{"bootstrap": 1, "sources": 1, "mise": 1, "dependencies": 1, "epoch": 1, "assets": 1, "build": 1, "upload": 1}
 		require.Equal(t, expected, counts)
 	}
 	packageJob := jobs["assemble"]
@@ -446,11 +452,10 @@ func TestBinaryTargetCLIFailsWhenOneEditionCannotCompile(t *testing.T) {
 	build, bc := testReleaseManifestBuild(t)
 	bc.revision = manifest.Revision
 	build.buildContextP.Store(bc)
-	app := kingpin.New("build", "test")
-	build.init(t.Context(), app)
+	t.Setenv("GITHUB_TOKEN", "offline-test-not-a-credential")
 	// No edition filter: the real CLI selects Extended + Generic and propagates
 	// the first compiler error rather than treating the target as successful.
-	_, err = app.Parse([]string{"build-binary", "--os=linux", "--arch=amd64"})
+	err = runBuildCLI(t.Context(), build.base, []string{"build-binary", "--os=linux", "--arch=amd64"})
 	require.ErrorContains(t, err, "cannot build linux/amd64/extended")
 	require.ErrorContains(t, err, "Go command failed with 23")
 	files, err := filepath.Glob(filepath.Join(build.dest, "*", "*.binary-build.json"))

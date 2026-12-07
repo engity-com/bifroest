@@ -13,7 +13,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/alecthomas/kingpin/v2"
 	"github.com/google/go-github/v65/github"
 
 	"github.com/engity-com/bifroest/pkg/common"
@@ -27,33 +26,6 @@ type releaseDescriptionOptions struct {
 	output     string
 	snapshot   string
 	bodyFile   string
-}
-
-func initReleaseDescription(ctx context.Context, app *kingpin.Application, repository *repo) {
-	command := app.Command("release-description", "Preview or update the managed release artifact section.")
-	command.Flag("githubToken", "Optional for public previews; required for updates. Also accepts GH_TOKEN.").Envar("GITHUB_TOKEN").StringVar(&repository.githubToken)
-	command.Flag("owner", "GitHub repository owner.").Default(defaultOwner).SetValue(&repository.owner)
-	command.Flag("repo", "GitHub repository name.").Default(defaultRepo).SetValue(&repository.name)
-	for _, name := range []string{"preview", "update"} {
-		options := &releaseDescriptionOptions{repository: repository}
-		help := "Generate local HTML, Markdown and an offline snapshot; never edit GitHub."
-		if name == "update" {
-			help = "Update only the managed artifact section of a published GitHub Release."
-		}
-		entry := command.Command(name, help)
-		entry.Arg("version", "Exact release version, with or without the leading v.").Required().StringVar(&options.tag)
-		if name == "preview" {
-			entry.Flag("output", "Preview directory; defaults to var/release-preview/<tag>.").StringVar(&options.output)
-			entry.Flag("snapshot", "Read release.json and the manifest from a previous preview, without network access.").StringVar(&options.snapshot)
-			entry.Flag("body-file", "Use a local Markdown description instead of the published body; preview only.").StringVar(&options.bodyFile)
-		}
-		entry.Action(func(*kingpin.ParseContext) error {
-			if repository.githubToken == "" {
-				repository.githubToken = os.Getenv("GH_TOKEN")
-			}
-			return options.run(ctx, name == "update")
-		})
-	}
 }
 
 func (this *releaseDescriptionOptions) run(ctx context.Context, update bool) error {

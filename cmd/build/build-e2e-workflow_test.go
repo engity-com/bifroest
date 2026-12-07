@@ -88,7 +88,7 @@ func TestE2ERuntimesSharePreparationWithoutHidingFailures(t *testing.T) {
 			}
 			require.Equal(t, []string{"docker", "podman"}, runtimes, "both runtimes must execute exactly once in order")
 			require.Equal(t, []string{"docker", "podman"}, diagnostics, "runtime logs must not overwrite each other")
-			for _, setup := range []string{"Install Podman", "Checkout code", "Install MISE", "Install dependencies", "cache", "Upload failure diagnostics"} {
+			for _, setup := range []string{"Install Podman", "Download snapshot bootstrap action", "Verify snapshot bootstrap action", sourceBundleExtractionStepName, "Install MISE", "Install dependencies", "cache", "Upload failure diagnostics"} {
 				require.Equal(t, 1, counts[setup], "shared step: %s", setup)
 			}
 			browser := "Prepare shared browser E2E"

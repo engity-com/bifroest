@@ -3,10 +3,9 @@ import { createHash } from 'node:crypto';
 import { appendFileSync, copyFileSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { browserGoLicenses } from './go-licenses.ts';
-import { toolVersion } from './tool-versions.ts';
+import { type BrowserGoLicenseModule, buildCommand } from './build-command.ts';
 
-const version = `go${toolVersion('go')}`;
+const version = `go${buildCommand<string>('tool-versions', ['--name=go'])}`;
 // Reviewed runtime content, independent of the compiler version pin. A real
 // upstream runtime/license change still requires review, never a blind bypass.
 const runtimeHash = '0c949f4996f9a89698e4b5c586de32249c3b69b7baadb64d220073cc04acba14';
@@ -54,7 +53,11 @@ export function buildBrowserKey(output: URL): void {
     if (statSync(target).size > 8 << 20) {
         throw new Error('Browser key WASM exceeds public asset bound');
     }
-    const inventory = browserGoLicenses(cwd, './cmd/browser-key');
+    const inventory = buildCommand<BrowserGoLicenseModule[]>(
+        'browser-licenses',
+        ['--package=./cmd/browser-key'],
+        cwd,
+    );
     const modules = inventory.map(({ module }) => module);
     const license = readFileSync(
         join(cwd, 'cmd/build/third-party-licenses/BSD-3-Clause-Go-1.27.4.txt'),

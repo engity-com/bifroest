@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/alecthomas/kingpin/v2"
 	"github.com/echocat/slf4g"
 
 	bib "github.com/engity-com/bifroest/internal/build"
@@ -24,8 +23,6 @@ func newBuildDigest(b *build) *buildDigest {
 type buildDigest struct {
 	*build
 }
-
-func (this *buildDigest) attach(_ *kingpin.CmdClause) {}
 
 func (this *buildDigest) create(_ context.Context, as buildArtifacts) (_ buildArtifacts, rErr error) {
 	if len(as) == 0 {

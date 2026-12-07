@@ -5,52 +5,36 @@ description: Bifröst is licensed under Apache License Version 2.0
 
 # License
 
-Bifröst's own source code is licensed under the Apache License, Version 2.0,
-unless a file's license metadata says otherwise. Third-party code and data keep
-their respective licenses; the Apache-2.0 license does not replace those terms.
+Bifröst's own source code is licensed under the Apache License, Version 2.0, unless file-level metadata states otherwise. Third-party code and data retain their own licenses.
+
+## Source tree
+
+The repository follows [REUSE](https://reuse.software/spec/). [REUSE.toml](<<asset_url("REUSE.toml")>>), file headers and [LICENSES/](<<asset_url("LICENSES/")>>) record copyright and license metadata for tracked files; `reuse lint` checks this information.
+
+## Release artifacts
+
+Packages and container images include the project license, applicable third-party license texts and an artifact-specific `THIRD_PARTY_NOTICES.txt`. Download matching SPDX and CycloneDX SBOMs from the [installation pages](../setup/index.md#checksums-licenses-and-sboms). These inventories are not signatures.
+
+Image inventories also cover base-image packages. Their license metadata does not imply Go-policy approval; unknown conclusions remain `NOASSERTION`.
+
+## Embedded browser components
+
+The embedded browser's third-party license texts and notices are included in the release artifacts.
+
+## Go dependencies
+
+Modules linked into each executable must satisfy the [Go license policy](<<asset_url("internal/build/licensing/third-party-license-policy.json")>>). Unclassified licenses require manual review and fail the build until a reviewed decision is recorded.
+
+## Offline source bundle
+
+The bundle additionally includes Go/Bun build and test dependencies and optional native variants. Original license, copyright and NOTICE evidence is retained in `offline/licenses/`, with an SPDX inventory at `offline/source-bundle.spdx.json`. Inclusion does not imply product-policy approval, and REUSE annotations do not override upstream licenses.
+
+Missing primary npm license texts stop preparation; reviewed supplements are described in the [supplement guide](<<asset_url("web/licenses/README.md")>>).
 
 ## Apache License 2.0
 
-!!! note
-    This is a copy of the original license file which can be found <<asset_link("LICENSE", "here")>>.
+Original license: <<asset_link("LICENSE", "LICENSE")>>.
 
 <pre>
 --8<-- "LICENSE"
 </pre>
-
-## Source tree
-
-The repository follows the [REUSE Specification](https://reuse.software/spec/). [REUSE.toml](https://github.com/engity-com/bifroest/blob/main/REUSE.toml), file headers and the license texts in [LICENSES/](https://github.com/engity-com/bifroest/blob/main/LICENSES/) provide machine-readable copyright and license information for every tracked file. Pull requests and releases run `reuse lint`, and a failed check blocks the corresponding operation.
-
-## Go dependencies
-
-Every release build scans the Go modules actually linked into each Bifröst
-binary. The machine-readable policy in
-[third-party-license-policy.json](https://github.com/engity-com/bifroest/blob/main/cmd/build/third-party-license-policy.json) distinguishes:
-
-* license identifiers that are approved for automatic use;
-* license identifiers explicitly rejected by a reviewed policy decision; and
-* license identifiers that require manual review.
-
-The policy currently approves Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC and
-MIT. It does not globally reject a license identifier. Every unclassified
-license requires manual review and fails the build until a reviewed decision is
-recorded. This avoids treating an unknown license as implicitly approved or
-rejected.
-
-## Release artifacts
-
-Release archives and container images include the project license, applicable license texts and an artifact-specific `THIRD_PARTY_NOTICES.txt`. Companion SPDX 2.3 and CycloneDX 1.6 SBOMs identify the components found in each archive or image. The release manifest relates archives, images and SBOM downloads to their platform, edition and digest; see the [compliance artifacts](../setup/index.md#checksums-licenses-and-sboms) for the current release.
-
-The Go dependency policy applies to modules linked into the Bifröst executable.
-Container image SBOMs additionally inventory packages inherited from the pinned
-base image. Their reported license metadata is preserved without inferring a
-Bifröst policy approval; `NOASSERTION` remains where upstream package metadata
-does not provide a conclusion.
-
-The documentation build toolchain is not embedded in or distributed with
-Bifröst artifacts and is therefore outside this artifact license policy.
-
-## Embedded browser components
-
-The browser includes third-party components under their respective licenses. Their license texts and notices are included with the release.

@@ -17,7 +17,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/alecthomas/kingpin/v2"
 	log "github.com/echocat/slf4g"
 	"github.com/google/go-containerregistry/pkg/v1/empty"
 	"github.com/google/go-containerregistry/pkg/v1/layout"
@@ -50,8 +49,6 @@ type buildArtifactSbom struct {
 	subjectPlatform  string
 	subjectDigest    string
 }
-
-func (this *buildSbom) attach(_ *kingpin.CmdClause) {}
 
 func (this *buildSbom) create(ctx context.Context, artifacts buildArtifacts) (buildArtifacts, error) {
 	if this.local {

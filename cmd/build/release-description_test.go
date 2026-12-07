@@ -14,7 +14,6 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/alecthomas/kingpin/v2"
 	"github.com/google/go-github/v65/github"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/net/html"
@@ -575,10 +574,9 @@ func TestReleaseDescriptionSnapshotAndCLIWorkWithoutCredentialsOrNetwork(t *test
 	require.NoError(t, os.WriteFile(bodyFile, []byte("My own notes\n"+releaseArtifactsPlaceholder), 0644))
 	output := t.TempDir()
 	t.Chdir(t.TempDir()) // Embedded canonical icons must not depend on the checkout.
-	app := kingpin.New("build", "test")
-	repository := newRepo(&base{})
-	initReleaseDescription(context.Background(), app, repository)
-	_, err = app.Parse([]string{"release-description", "--owner", "owner", "--repo", "repository", "preview", "v1.2.3-beta1", "--snapshot", snapshot, "--body-file", bodyFile, "--output", output})
+	b := newBase()
+	repository := b.repo
+	err = runBuildCLI(context.Background(), b, []string{"release-description", "--owner", "owner", "--repo", "repository", "preview", "v1.2.3-beta1", "--snapshot", snapshot, "--body-file", bodyFile, "--output", output})
 	require.NoError(t, err)
 	body, err := os.ReadFile(filepath.Join(output, "release-notes.md"))
 	require.NoError(t, err)

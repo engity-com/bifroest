@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/alecthomas/kingpin/v2"
 	"github.com/echocat/slf4g"
 	"github.com/google/go-github/v65/github"
 
@@ -29,29 +28,6 @@ type repoPrs struct {
 }
 
 func (this *repoPrs) Validate() error { return nil }
-
-func (this *repoPrs) init(ctx context.Context, app *kingpin.Application) {
-	app.Flag("label-test-publish", "").
-		Default(this.testPublishLabel).
-		StringVar(&this.testPublishLabel)
-
-	var eventAction string
-	var prNumber uint
-	var label string
-
-	cmdIu := app.Command("inspect-pr-action", "")
-	cmdIu.Arg("eventAction", "").
-		Required().
-		StringVar(&eventAction)
-	cmdIu.Arg("prNumber", "").
-		Required().
-		UintVar(&prNumber)
-	cmdIu.Arg("label", "").
-		StringVar(&label)
-	cmdIu.Action(func(*kingpin.ParseContext) error {
-		return this.inspectAction(ctx, eventAction, prNumber, label)
-	})
-}
 
 func (this *repoPrs) inspectAction(ctx context.Context, eventAction string, prNumber uint, label string) error {
 	if prNumber == 0 {

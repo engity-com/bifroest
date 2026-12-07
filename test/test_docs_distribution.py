@@ -1,7 +1,12 @@
 import copy
+import hashlib
+import io
 import json
 import os
 import re
+import shutil
+import subprocess
+import tarfile
 from pathlib import Path
 from runpy import run_path
 from tempfile import TemporaryDirectory
@@ -58,6 +63,8 @@ class DocsDistributionTest(TestCase):
     def manifest(self, schema=2):
         manifest = self.module['fallback_release_manifest']()
         manifest['schemaVersion'] = schema
+        if schema == 1:
+            manifest.pop('sourceBundle', None)
         names = set()
         for variant in manifest['variants']:
             if schema == 1:
@@ -71,6 +78,8 @@ class DocsDistributionTest(TestCase):
                 names.add(variant['installer'])
             for subject in variant['sboms'].values():
                 names.update(subject.values())
+        if manifest.get('sourceBundle'):
+            names.add(manifest['sourceBundle'])
         manifest['assets'] = [{'name': name} for name in sorted(names)]
         return manifest
 
@@ -88,18 +97,18 @@ class DocsDistributionTest(TestCase):
         page = (ROOT / 'docs' / filename).read_text(encoding='utf-8')
         return self.render_source(page)
 
-    def render_source(self, source):
+    def render_source(self, source, macros=None):
         return jinja2.Environment(
             variable_start_string='<<', variable_end_string='>>',
             block_start_string='<%', block_end_string='%>', undefined=jinja2.StrictUndefined,
-        ).from_string(source).render(**self.macros)
+        ).from_string(source).render(**(self.macros if macros is None else macros))
 
     def test_manifest_without_notice_assets_matches_the_published_inventory(self):
         manifest = self.manifest()
         self.write_manifest(manifest)
         self.assertEqual(manifest, self.module['load_release_manifest']())
         self.assertEqual(14, len(manifest['variants']))
-        self.assertEqual(74, len(manifest['assets']))
+        self.assertEqual(75, len(manifest['assets']))
         self.assertFalse(any('notice' in variant for variant in manifest['variants']))
 
     def test_published_v1_manifests_remain_readable_without_inventing_msi_or_notice_downloads(self):
@@ -125,7 +134,7 @@ class DocsDistributionTest(TestCase):
         self.write_manifest(manifest)
         table = self.macros['download_matrix']()
         root = rendered_table(table)
-        rows = root.findall('./tbody/tr')
+        rows = [row for row in root.findall('./tbody/tr') if row.find('td/code') is not None]
         self.assertEqual(['Architecture', 'Linux', 'macOS', 'Windows'],
                          [cell.text for cell in root.findall('./thead/tr/th')])
         self.assertEqual(['386', 'amd64', 'armv6', 'armv7', 'arm64', 'riscv64'],
@@ -179,8 +188,8 @@ class DocsDistributionTest(TestCase):
 
     def test_downloads_can_be_filtered_by_operating_system(self):
         root = rendered_table(self.macros['download_matrix'](os='darwin'))
-        self.assertEqual(2, len(root.findall('./tbody/tr')))
-        self.assertEqual(4, len(root.findall('.//a')))
+        self.assertEqual(3, len(root.findall('./tbody/tr')))
+        self.assertEqual(5, len(root.findall('.//a')))
         self.assertNotIn('bifroest-linux-', ElementTree.tostring(root, encoding='unicode'))
         self.assertEqual(self.macros['download_matrix'](), self.macros['compatibility_matrix'](packaging='archive', downloads=True))
         with self.assertRaisesRegex(ValueError, 'archive packaging'):
@@ -191,7 +200,7 @@ class DocsDistributionTest(TestCase):
         self.assertEqual('', os.environ['RELEASE_ASSETS_FILE'])
         # Exercise the production fallback, not an enriched synthetic manifest.
         root = rendered_table(self.macros['download_matrix']())
-        rows = {row.find('td/code').text: row for row in root.findall('./tbody/tr')}
+        rows = {row.find('td/code').text: row for row in root.findall('./tbody/tr') if row.find('td/code') is not None}
         for arch in ['amd64', 'arm64']:
             with self.subTest(architecture=arch):
                 cell = rows[arch].findall('td')[2]
@@ -279,7 +288,7 @@ class DocsDistributionTest(TestCase):
             )
 
     def test_inline_icons_leave_tooltips_and_accessible_names_to_the_wrapper(self):
-        for macro in ['download_matrix', 'package_downloads', 'image_downloads']:
+        for macro in ['download_matrix', 'package_downloads', 'image_downloads', 'source_downloads']:
             with self.subTest(macro=macro):
                 root = rendered_table(self.macros[macro]())
                 for icon in root.findall('.//' + SVG + 'svg'):
@@ -297,13 +306,13 @@ class DocsDistributionTest(TestCase):
         self.write_manifest(manifest)
         downloads = []
         references = []
-        for macro in ['package_downloads', 'image_downloads']:
+        for macro in ['package_downloads', 'image_downloads', 'source_downloads']:
             root = rendered_table(self.macros[macro]())
             for link in root.findall('.//a'):
                 if 'data-reference' in link.attrib:
                     references.append(link.attrib['data-reference'])
                     self.assertIn('navigator.clipboard.writeText', link.attrib['onclick'])
-                else:
+                elif not link.attrib['href'].endswith('/' + manifest['checksumAsset']):
                     downloads.append(link.attrib['href'].rsplit('/', 1)[-1])
         self.assertEqual(10, len(references))
         self.assertCountEqual([asset['name'] for asset in manifest['assets']], downloads)
@@ -583,7 +592,7 @@ class DocsDistributionTest(TestCase):
                         )
 
     def test_download_tables_use_only_the_theme_scroll_container(self):
-        for filename in ['index', 'windows', 'linux', 'macos', 'docker', 'kubernetes']:
+        for filename in ['index', 'windows', 'linux', 'macos', 'docker', 'kubernetes', 'source-builds']:
             self.assertNotIn('distribution-scroll', (ROOT / f'docs/setup/{filename}.md').read_text())
         self.assertNotIn('.distribution-scroll', (ROOT / 'docs/assets/extra.css').read_text())
 
@@ -617,6 +626,215 @@ class DocsDistributionTest(TestCase):
         with self.assertRaisesRegex(Exception, 'chart version'):
             self.module['load_release_manifest']()
 
+    def test_source_download_links_and_commands_use_the_manifest_asset_and_release_checksum(self):
+        manifest = self.manifest()
+        previous = manifest['sourceBundle']
+        manifest['sourceBundle'] = 'bifroest-custom-source-bundle.tzst'
+        next(asset for asset in manifest['assets'] if asset['name'] == previous)['name'] = manifest['sourceBundle']
+        manifest['checksumAsset'] = 'custom-checksums.txt'
+        self.write_manifest(manifest)
+        root = rendered_table(self.macros['source_downloads']())
+        self.assertEqual('p', root.tag)
+        links = root.findall('.//a')
+        self.assertEqual([
+            'https://github.com/engity-com/bifroest/releases/download/v1.2.3-beta1/bifroest-custom-source-bundle.tzst',
+            'https://github.com/engity-com/bifroest/releases/download/v1.2.3-beta1/custom-checksums.txt',
+        ], [link.attrib['href'] for link in links])
+        self.assertEqual('the source archive', links[0].text)
+        self.assertEqual("the release's SHA-256 checksums", links[1].text)
+        page = self.render_page('setup/source-builds.md')
+        self.assertNotIn('<table', page)
+        self.assertNotIn('<<bundle.', page)
+        for link in links:
+            self.assertIn("'" + link.attrib['href'] + "'", page)
+        self.assertEqual(3, page.count("archive = '" + manifest['sourceBundle'] + "'") +
+                         page.count("archive='" + manifest['sourceBundle'] + "'"))
+
+    def test_download_matrix_has_one_universal_source_bundle_row(self):
+        manifest = self.manifest()
+        self.write_manifest(manifest)
+        for target_os, columns in [(None, 3), ('linux', 1), ('darwin', 1), ('windows', 1)]:
+            with self.subTest(platform=target_os):
+                root = rendered_table(self.macros['download_matrix'](target_os))
+                rows = root.findall('./tbody/tr[@data-kind="source-bundle"]')
+                self.assertEqual(1, len(rows))
+                row = rows[0]
+                self.assertEqual('Source', row.find('th').text)
+                self.assertEqual(str(columns), row.find('td').attrib['colspan'])
+                self.assertEqual(1, len(row.findall('.//a')))
+                download = row.find('.//a')
+                self.assertTrue(download.attrib['href'].endswith('/' + manifest['sourceBundle']))
+                self.assertIn('all platforms', download.attrib['aria-label'])
+                self.assertEqual('source.svg', download.find(SVG + 'svg').attrib['data-icon'])
+
+    def source_command_fixture(self):
+        if not shutil.which('zstd'):
+            self.skipTest('zstd is required to exercise source archive extraction')
+        manifest = self.manifest()
+        self.write_manifest(manifest)
+        archive = self.directory / manifest['sourceBundle']
+        tar = self.directory / 'fixture.tar'
+        content = b'verified source contents\n'
+        with tarfile.open(tar, 'w') as stream:
+            member = tarfile.TarInfo('verified-source.txt')
+            member.size = len(content)
+            stream.addfile(member, io.BytesIO(content))
+        subprocess.run(['zstd', '-q', str(tar), '-o', str(archive)], check=True)
+        digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+        checksums = self.directory / 'fixture-checksums.txt'
+        checksums.write_text(f'{"f" * 64}  unrelated-release-asset.zip\n{digest}  {archive.name}\n')
+        environment = dict(os.environ, BIFROEST_TEST_ARCHIVE=str(archive),
+                           BIFROEST_TEST_CHECKSUMS=str(checksums))
+        commands = re.findall(r'```(?:sh|powershell)\n(.*?)```',
+                              self.render_page('setup/source-builds.md'), re.DOTALL)
+        self.assertEqual(3, len(commands))
+        return commands, environment, checksums
+
+    def run_source_command_cases(self, commands, environment, checksums, invoke):
+        original = checksums.read_text()
+        for case in ['valid', 'mismatch', 'missing', 'download-failed', 'existing-directory']:
+            with self.subTest(case=case):
+                directory = self.directory / ('caller with spaces-' + case)
+                directory.mkdir()
+                bundle_directory = directory / 'bifroest-source'
+                checksums.write_text(original)
+                if case == 'mismatch':
+                    lines = original.splitlines()
+                    lines[-1] = '0' * 64 + lines[-1][64:]
+                    checksums.write_text('\n'.join(lines) + '\n')
+                elif case == 'missing':
+                    checksums.write_text(original.splitlines()[0] + '\n')
+                elif case == 'existing-directory':
+                    bundle_directory.mkdir()
+                    (bundle_directory / 'keep.txt').write_text('existing user data')
+                result = invoke(commands, directory, dict(environment, BIFROEST_TEST_DOWNLOAD_FAIL=str(
+                    int(case == 'download-failed'))))
+                extracted = bundle_directory / 'source/verified-source.txt'
+                if case == 'valid':
+                    self.assertEqual(0, result.returncode, result.stdout)
+                    self.assertEqual('verified source contents\n', extracted.read_text())
+                else:
+                    self.assertNotEqual(0, result.returncode, result.stdout)
+                    self.assertFalse((bundle_directory / 'source').exists(), result.stdout)
+                if case == 'existing-directory':
+                    self.assertEqual(['keep.txt'], sorted(p.name for p in bundle_directory.iterdir()))
+                    self.assertEqual('existing user data', (bundle_directory / 'keep.txt').read_text())
+
+    def check_posix_source_commands(self, platform, checksum_tool):
+        for tool in ['sh', 'tar', checksum_tool]:
+            if not shutil.which(tool):
+                self.skipTest(f'{tool} is required for the {platform} command example')
+        commands, environment, checksums = self.source_command_fixture()
+        bin = self.directory / 'provided tools'
+        bin.mkdir()
+        curl = bin / 'curl'
+        curl.write_text("""#!/bin/sh
+set -eu
+if [ "$BIFROEST_TEST_DOWNLOAD_FAIL" = 1 ]; then exit 22; fi
+case "$3" in
+    checksums.txt) cp "$BIFROEST_TEST_CHECKSUMS" "$3" ;;
+    *) cp "$BIFROEST_TEST_ARCHIVE" "$3" ;;
+esac
+""")
+        curl.chmod(0o755)
+        environment['PATH'] = str(bin) + os.pathsep + environment['PATH']
+        self.run_source_command_cases(commands[platform], environment, checksums,
+                                      lambda script, cwd, env: subprocess.run(
+                                          ['sh', '-c', script], cwd=cwd, env=env, text=True,
+                                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=30))
+
+    def test_linux_source_commands_verify_and_extract_or_fail_closed(self):
+        self.check_posix_source_commands(0, 'sha256sum')
+
+    def test_macos_source_commands_verify_and_extract_or_fail_closed(self):
+        self.check_posix_source_commands(1, 'shasum')
+
+    def test_powershell_source_commands_verify_and_extract_or_fail_closed(self):
+        powershell = shutil.which('pwsh') or (shutil.which('powershell.exe') if os.name == 'nt' else None)
+        sevenzip = shutil.which('7zz') or shutil.which('7z')
+        if not powershell or not sevenzip:
+            self.skipTest('native PowerShell and 7-Zip are required for the Windows example')
+        probe = subprocess.run([powershell, '-NoLogo', '-NoProfile', '-Command', 'exit 0'],
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=30)
+        if probe.returncode:
+            self.skipTest('native PowerShell is not configured')
+        commands, environment, checksums = self.source_command_fixture()
+        environment['BIFROEST_TEST_7ZIP'] = sevenzip
+        prefix = """
+function Invoke-WebRequest {
+    param([switch]$UseBasicParsing, [string]$Uri, [string]$OutFile)
+    if ($env:BIFROEST_TEST_DOWNLOAD_FAIL -eq '1') { throw 'Simulated download failure' }
+    $source = if ($OutFile -eq 'checksums.txt') { $env:BIFROEST_TEST_CHECKSUMS } else { $env:BIFROEST_TEST_ARCHIVE }
+    Copy-Item -LiteralPath $source -Destination $OutFile
+}
+function 7z { & $env:BIFROEST_TEST_7ZIP @args }
+$before = (Get-Location).Path
+try {
+"""
+        script = self.directory / 'download example.ps1'
+        script.write_text(prefix + commands[2] + """
+}
+finally {
+    if ((Get-Location).Path -cne $before) { throw 'Caller directory was not restored' }
+}
+""")
+        self.run_source_command_cases(commands[2], environment, checksums,
+                                      lambda _, cwd, env: subprocess.run(
+                                          [powershell, '-NoLogo', '-NoProfile', '-File', str(script)],
+                                          cwd=cwd, env=env, text=True, stdout=subprocess.PIPE,
+                                          stderr=subprocess.STDOUT, timeout=30))
+
+    def test_source_download_inventory_rejects_missing_or_invalid_assets(self):
+        for invalid in [None, '', '../bundle.tzst', 'bifroest-v1.2.3-source-bundle.zip', 42]:
+            with self.subTest(asset=invalid):
+                manifest = self.manifest()
+                manifest['sourceBundle'] = invalid
+                self.write_manifest(manifest)
+                with self.assertRaisesRegex(Exception, 'invalid source bundle'):
+                    self.macros['source_downloads']()
+        manifest = self.manifest()
+        manifest['assets'] = [asset for asset in manifest['assets'] if asset['name'] != manifest['sourceBundle']]
+        self.write_manifest(manifest)
+        with self.assertRaisesRegex(Exception, 'unknown assets'):
+            self.macros['source_downloads']()
+        manifest = self.manifest()
+        published = {asset['name'] for asset in manifest['assets']} | {manifest['manifestAsset'], manifest['checksumAsset']}
+        self.write_manifest(manifest, published - {manifest['sourceBundle']})
+        with self.assertRaisesRegex(Exception, 'release is missing assets'):
+            self.macros['source_downloads']()
+
+    def test_legacy_releases_without_source_bundles_do_not_gain_source_downloads(self):
+        for schema in [1, 2]:
+            with self.subTest(schema=schema):
+                manifest = self.manifest(schema)
+                name = manifest.pop('sourceBundle', None)
+                manifest['assets'] = [asset for asset in manifest['assets'] if asset['name'] != name]
+                self.write_manifest(manifest)
+                page = self.render_page('setup/source-builds.md')
+                self.assertIn('No source bundle is published for this release.', page)
+                self.assertNotIn('.tzst', page)
+                self.assertNotIn('data-kind="source_downloads"', page)
+                self.assertNotIn('### Linux', page)
+                self.assertNotIn('data-kind="source-bundle"', self.macros['download_matrix']())
+
+    def test_source_download_preview_handles_versioned_and_latest_pages(self):
+        table = self.macros['source_downloads']()
+        self.assertIn('/download/v1.2.3-beta1/bifroest-v1.2.3-beta1-source-bundle.tzst', table)
+        with patch.dict(os.environ, {'VERSION': ''}):
+            module = run_path(str(ROOT / 'docs/.theme/marcos/main.py'))
+            environment = MacroEnvironment()
+            module['define_env'](environment)
+            table = environment.macros['source_downloads']()
+            self.assertIn('Choose a release', table)
+            self.assertIn('(https://github.com/engity-com/bifroest/releases/latest)', table)
+            self.assertNotIn('bifroest-latest-source-bundle', table)
+            preview = self.render_source((ROOT / 'docs/setup/source-builds.md').read_text(), environment.macros)
+            self.assertNotIn('### Linux', preview)
+            manifest = self.manifest()
+            self.write_manifest(manifest)
+            table = environment.macros['source_downloads']()
+            self.assertIn('/latest/download/bifroest-v1.2.3-beta1-source-bundle.tzst', table)
+
     def test_windows_guide_distinguishes_msi_and_manual_service_ownership(self):
         page = (ROOT / 'docs/setup/windows.md').read_text()
         for text in ['Only for me', 'For all users', 'leave it disabled', 'program files only',
@@ -630,7 +848,7 @@ class DocsDistributionTest(TestCase):
         guide = (ROOT / 'docs/community/contributing.md').read_text(encoding='utf-8')
         guide = re.sub(r'^---\n.*?\n---\n', '', guide, count=1, flags=re.DOTALL)
         guide = guide.replace('<<asset_link("CLA.md", "Contributor License Agreement")>>', '[Contributor License Agreement](CLA.md)')
-        guide = guide.replace('(../setup/upgrade.md)', '(docs/setup/upgrade.md)')
+        guide = guide.replace('(../setup/', '(docs/setup/')
         self.assertEqual(root.strip(), guide.strip())
 
     def test_release_process_addresses_contributors_not_release_operators(self):

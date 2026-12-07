@@ -13,7 +13,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/alecthomas/kingpin/v2"
 	"github.com/echocat/slf4g"
 
 	bib "github.com/engity-com/bifroest/internal/build"
@@ -26,13 +25,6 @@ func newBuildMSI(b *build) *buildMSI { return &buildMSI{build: b} }
 type buildMSI struct {
 	*build
 	enabled, useExisting bool
-}
-
-func (this *buildMSI) attach(cmd *kingpin.CmdClause) {
-	cmd.Flag("windows.msi", "Include native Windows MSI artifacts.").
-		Envar("BIFROEST_WINDOWS_MSI").BoolVar(&this.enabled)
-	cmd.Flag("windows.msi.use-existing", "Load MSI artifacts from the same-run Windows packaging handoff instead of compiling them.").
-		Envar("BIFROEST_WINDOWS_MSI_USE_EXISTING").BoolVar(&this.useExisting)
 }
 
 func supportsMSI(p *bib.Platform) bool {

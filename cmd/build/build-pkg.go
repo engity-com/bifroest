@@ -12,7 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/alecthomas/kingpin/v2"
 	"github.com/echocat/slf4g"
 
 	bib "github.com/engity-com/bifroest/internal/build"
@@ -27,17 +26,6 @@ type buildPKG struct {
 	*build
 	enabled                         bool
 	identity, certificate, password string
-}
-
-func (this *buildPKG) attach(cmd *kingpin.CmdClause) {
-	cmd.Flag("darwin.pkg", "Include native macOS PKG installers.").
-		Envar("BIFROEST_DARWIN_PKG").BoolVar(&this.enabled)
-	cmd.Flag("darwin.installer.identity", "Developer ID Installer identity.").
-		Envar("BIFROEST_DARWIN_INSTALLER_SIGNING_IDENTITY").StringVar(&this.identity)
-	cmd.Flag("darwin.installer.certificate", "Base64-encoded Developer ID Installer PKCS#12.").
-		Envar(darwinInstallerCertificateEnvironment).StringVar(&this.certificate)
-	cmd.Flag("darwin.installer.password", "Password of the Developer ID Installer PKCS#12.").
-		Envar(darwinInstallerPasswordEnvironment).StringVar(&this.password)
 }
 
 func supportsPKG(p *bib.Platform) bool {

@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/BurntSushi/toml"
-	"github.com/alecthomas/kingpin/v2"
 	"github.com/stretchr/testify/require"
 
 	bib "github.com/engity-com/bifroest/internal/build"
@@ -68,9 +67,7 @@ func TestSingleBinaryHasNoGitHubOrReleaseCommandTree(t *testing.T) {
 		{"--edition=generic,extended"},
 	} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
-			app := kingpin.New("build", "test")
-			initSingleBinary(t.Context(), app, newBase().build)
-			_, err := app.Parse(append([]string{"build-binary-single"}, args...))
+			err := runBuildCLI(t.Context(), newBase(), append([]string{"build-binary-single"}, args...))
 			require.Error(t, err)
 			require.NotContains(t, err.Error(), "required flag --githubToken")
 			require.NotContains(t, err.Error(), "cannot find required tool")
@@ -175,7 +172,7 @@ func TestSingleBinaryMiseTaskCannotEnterTheReleaseGraph(t *testing.T) {
 	_, err = toml.Decode(string(raw), &configuration)
 	require.NoError(t, err)
 	task := configuration.Tasks["build:go:binary:single"]
-	require.Equal(t, "bun web/scripts/build-single.ts", task.Run)
+	require.Equal(t, "go run -buildvcs=false ./cmd/build-single", task.Run)
 	require.True(t, task.RawArgs)
 	require.Empty(t, task.Depends, "the single build owns only its necessary frontend/compiler steps")
 	require.Equal(t, map[string]any{

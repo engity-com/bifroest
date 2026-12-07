@@ -3,6 +3,8 @@ package main
 import (
 	"archive/tar"
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"io"
 	"log"
@@ -217,6 +219,11 @@ func testPreparedPackageBuild(t *testing.T, publish bool) (*build, buildArtifact
 	chart, err := b.chart.create(t.Context(), false)
 	require.NoError(t, err)
 	artifacts := buildArtifacts{chart}
+	source := testReleaseManifestFile(t, bc, &bib.Platform{}, buildArtifactTypeSourceBundle,
+		"bifroest-"+bc.version.String()+"-source-bundle.tzst", "exact immutable source archive", nil)
+	digest := sha256.Sum256([]byte("exact immutable source archive"))
+	t.Setenv("BIFROEST_SOURCE_BUNDLE_SHA256", hex.EncodeToString(digest[:]))
+	artifacts = append(artifacts, source)
 	indexes := make(map[sys.Edition][]mutate.IndexAddendum)
 	platformCount := 0
 	for p := range b.distributablePlatforms(false) {

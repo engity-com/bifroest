@@ -2,14 +2,14 @@
 
 // SPDX-License-Identifier: Apache-2.0
 
-package main
+package fileutil
 
 import (
 	"os"
 	"path/filepath"
 )
 
-func replaceFileAtomically(from, to string) error {
+func Replace(from, to string) error {
 	if err := os.Rename(from, to); err != nil {
 		return err
 	}

@@ -12,3 +12,6 @@ docs/versions-v2.json
 docs/release.json
 docs/**/release.json
 AGENTS.md
+/vendor/
+/offline/
+/source-bundle.json

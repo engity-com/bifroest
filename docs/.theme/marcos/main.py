@@ -270,6 +270,11 @@ def load_release_manifest() -> dict:
         referenced.add(chart['asset'])
         if chart.get('version') != manifest.get('version', '').removeprefix('v'):
             raise Exception("release chart version does not match the application")
+    if 'sourceBundle' in manifest:
+        source_bundle = manifest['sourceBundle']
+        if not isinstance(source_bundle, str) or re.fullmatch(r'bifroest-[A-Za-z0-9._-]+-source-bundle\.tzst', source_bundle) is None:
+            raise Exception("release manifest has an invalid source bundle")
+        referenced.add(source_bundle)
     missing_inventory = referenced - asset_names
     if missing_inventory:
         raise Exception(f"release manifest references unknown assets: {sorted(missing_inventory)}")
@@ -375,7 +380,7 @@ def fallback_release_manifest() -> dict:
                     }
                     variant['image'] = {'tag': f"{repo_container_uri}:{tag}"}
                 variants.append(variant)
-    return {
+    result = {
         'schemaVersion': 2,
         'project': repo,
         'version': release,
@@ -384,6 +389,9 @@ def fallback_release_manifest() -> dict:
         'assets': [],
         'variants': variants,
     }
+    if release != 'latest':
+        result['sourceBundle'] = f'bifroest-{release}-source-bundle.tzst'
+    return result
 
 
 def resolve_container_image_reference(image: dict, registry: str) -> tuple[str, str | None]:
@@ -729,6 +737,31 @@ def define_env(env: MacrosPlugin):
         label = f'Download the Bifröst Helm chart for {chart["version"]}'
         return f'[{label}]({release_asset_url(chart["asset"])})'
 
+    @env.macro
+    def source_bundle_download() -> dict | None:
+        manifest = load_release_manifest()
+        name = manifest.get('sourceBundle')
+        if not name:
+            return None
+        return {
+            'name': name,
+            'url': release_asset_url(name),
+            'checksum_url': release_asset_url(manifest['checksumAsset']),
+        }
+
+    @env.macro
+    def source_downloads() -> str:
+        bundle = source_bundle_download()
+        if bundle:
+            return (f'Download and verify [the source archive]({bundle["url"]}) using '
+                    f"[the release's SHA-256 checksums]({bundle['checksum_url']}). "
+                    'The snippets below do both before extracting anything.')
+        if pos.getenv('RELEASE_MANIFEST_FILE'):
+            return f'No source bundle is published for this release. Browse [the release page]({release_url()}).'
+        # A local, unversioned preview cannot know the versioned asset filename.
+        # Published documentation always takes its exact name from the manifest.
+        return f'[Choose a release]({release_url()}) to get its source bundle and exact download commands.'
+
     def inline_download_icon(filename: str, width: int = 16) -> str:
         root = ElementTree.fromstring((download_icons / filename).read_text(encoding='utf-8'))
         # Inline icons inherit the actual page/link colour, not the OS theme.
@@ -818,6 +851,14 @@ def define_env(env: MacrosPlugin):
                 result += ('<td align="center"><span class="distribution-editions">'
                            + inline_download_icon('separator.svg').join(halves) + '</span></td>')
             result += '</tr>'
+        bundle = source_bundle_download()
+        if bundle:
+            result += (
+                '<tr data-kind="source-bundle"><th scope="row">Source</th>'
+                f'<td colspan="{len(oses)}" align="center">'
+                + icon_link('source.svg', 'Download complete TZST source bundle (all platforms)', bundle['url'])
+                + ' All platforms</td></tr>'
+            )
         return result + '</tbody></table>'
 
     def sbom_links(variant: dict, subject: str, description: str) -> str:

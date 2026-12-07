@@ -16,12 +16,12 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/alecthomas/kingpin/v2"
 	"github.com/echocat/slf4g"
 
 	bib "github.com/engity-com/bifroest/internal/build"
 	buildbinary "github.com/engity-com/bifroest/internal/build/binary"
 	"github.com/engity-com/bifroest/internal/build/signing"
+	"github.com/engity-com/bifroest/internal/sourcebundle"
 	"github.com/engity-com/bifroest/pkg/common"
 	"github.com/engity-com/bifroest/pkg/sys"
 )
@@ -90,86 +90,6 @@ const (
 	binaryBuildOnly
 	binaryUseExisting
 )
-
-func (this *build) attach(cmd *kingpin.CmdClause) {
-	cmd.Flag("vendor", "").
-		Envar("BIFROEST_VENDOR").
-		PlaceHolder("<name>").
-		StringVar(&this.vendor)
-	cmd.Flag("dest", "").
-		Default(this.dest).
-		PlaceHolder("<path>").
-		StringVar(&this.dest)
-	cmd.Flag("prefix", "").
-		PlaceHolder("<prefix>").
-		Default(this.prefix).
-		StringVar(&this.prefix)
-	cmd.Flag("stages", "").
-		PlaceHolder("<" + strings.Join(allBuildStageVariants.Strings(), "|") + ">[,...]").
-		SetValue(&this.rawStages)
-	cmd.Flag("os", "").
-		PlaceHolder("<" + strings.Join(sys.AllOsVariants().Strings(), "|") + ">[,...]").
-		Default(this.oses.String()).
-		SetValue(&this.oses)
-	cmd.Flag("arch", "").
-		PlaceHolder("<" + strings.Join(sys.AllArchVariants().Strings(), "|") + ">[,...]").
-		Default(this.archs.String()).
-		SetValue(&this.archs)
-	cmd.Flag("edition", "").
-		PlaceHolder("<" + strings.Join(sys.AllEditionVariants().Strings(), "|") + ">[,...]").
-		Default(this.editions.String()).
-		SetValue(&this.editions)
-	cmd.Flag("testing", "").
-		BoolVar(&this.testing)
-	cmd.Flag("wslBuildDistribution", "").
-		PlaceHolder("<distroName>").
-		Default(this.wslBuildDistribution).
-		StringVar(&this.wslBuildDistribution)
-
-	this.binary.attach(cmd)
-	this.archive.attach(cmd)
-	this.msi.attach(cmd)
-	this.pkg.attach(cmd)
-	this.image.attach(cmd)
-	this.sbom.attach(cmd)
-	this.digest.attach(cmd)
-}
-
-func (this *build) init(ctx context.Context, app *kingpin.Application) {
-	attach := this.attach
-	attach(app.Command("evaluate-environment", "").
-		Action(func(*kingpin.ParseContext) error {
-			return this.evaluateEnvironment(ctx)
-		}))
-
-	attach(app.Command("build-binary", "").
-		Action(func(*kingpin.ParseContext) error {
-			if len(this.rawStages) > 0 {
-				return errors.New("build-binary does not accept --stages")
-			}
-			this.binaryMode = binaryBuildOnly
-			this.rawStages = this.binaryBuildStages()
-			return this.runBuild(ctx)
-		}))
-
-	attach(app.Command("package-binaries", "").
-		Action(func(*kingpin.ParseContext) error {
-			this.binaryMode = binaryUseExisting
-			return this.runBuild(ctx)
-		}))
-
-	attach(app.Command("prepare-packages", "Package existing binaries without publishing").
-		Action(func(*kingpin.ParseContext) error {
-			this.binaryMode = binaryUseExisting
-			this.preparePackages = true
-			return this.runBuild(ctx)
-		}))
-
-	attach(app.Command("publish-packages", "Verify and publish previously prepared packages without rebuilding").
-		Action(func(*kingpin.ParseContext) error {
-			return this.publishPreparedPackages(ctx)
-		}))
-}
 
 func (this *build) runBuild(ctx context.Context) (rErr error) {
 	if this.packageSigning() {
@@ -413,6 +333,15 @@ func (this *build) buildAll(ctx context.Context, forTesting bool) (_ buildArtifa
 	}
 
 	if stages.contains(buildStageDigest) {
+		if stages.contains(buildStageArchive) {
+			source, err := this.stageSourceBundle(ctx)
+			if err != nil {
+				return nil, err
+			}
+			if source != nil {
+				artifacts = append(artifacts, source)
+			}
+		}
 		updated, err := this.releaseManifest.create(ctx, artifacts, stages.contains(buildStagePublish))
 		if err != nil {
 			return nil, err
@@ -650,6 +579,13 @@ func (this *build) resolveTime() (time.Time, error) {
 			return *v, nil
 		}
 		v := time.Now()
+		if _, err := gos.Stat(sourcebundle.Filename); err == nil {
+			snapshot, err := sourcebundle.Read(gos.DirFS("."))
+			if err != nil {
+				return time.Time{}, err
+			}
+			v = time.Unix(snapshot.SourceDateEpoch, 0).UTC()
+		}
 		if raw := gos.Getenv("SOURCE_DATE_EPOCH"); raw != "" {
 			seconds, err := strconv.ParseInt(raw, 10, 64)
 			if err != nil || seconds < 0 {

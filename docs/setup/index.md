@@ -29,7 +29,7 @@ Packages for **<<release_name()>>**.
 
 <<download_matrix()>>
 
-Each cell shows **Generic | Extended**, with all available package formats on each side. An empty circle means that edition is not available. Hover or focus an icon for its description.
+Platform cells show **Generic | Extended**, with all available package formats on each side. An empty circle means that edition is not available. When available, the **Source** row links the complete offline source bundle for all platforms; see the [build instructions](source-builds.md). Hover or focus an icon for its description.
 
 For native setup, choose **PKG on macOS** or **MSI on Windows**. Portable **TGZ** and **ZIP** archives remain available for manual installation. Only formats listed in that release's manifest are shown; older releases may not include an installer.
 

@@ -14,19 +14,21 @@ import (
 )
 
 type goJobsWorkflowStep struct {
-	Name            string            `yaml:"name"`
-	Uses            string            `yaml:"uses"`
-	Run             string            `yaml:"run"`
-	If              string            `yaml:"if"`
-	Shell           string            `yaml:"shell"`
-	TimeoutMinutes  int               `yaml:"timeout-minutes"`
-	ContinueOnError bool              `yaml:"continue-on-error"`
-	With            map[string]string `yaml:"with"`
-	Env             map[string]string `yaml:"env"`
+	Name             string            `yaml:"name"`
+	Uses             string            `yaml:"uses"`
+	Run              string            `yaml:"run"`
+	If               string            `yaml:"if"`
+	Shell            string            `yaml:"shell"`
+	WorkingDirectory string            `yaml:"working-directory"`
+	TimeoutMinutes   int               `yaml:"timeout-minutes"`
+	ContinueOnError  bool              `yaml:"continue-on-error"`
+	With             map[string]string `yaml:"with"`
+	Env              map[string]string `yaml:"env"`
 }
 
 type goJobsWorkflowJob struct {
 	Name            string            `yaml:"name"`
+	Uses            string            `yaml:"uses"`
 	Needs           yaml.Node         `yaml:"needs"`
 	If              string            `yaml:"if"`
 	RunsOn          string            `yaml:"runs-on"`
@@ -82,7 +84,7 @@ func TestGoWorkflowTestsRaceAndLintRunIndependently(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			job, found := jobs[name]
 			require.True(t, found)
-			require.Zero(t, job.Needs.Kind, "checks must use independent runners, not wait for one another")
+			require.Equal(t, "source-bundle", job.Needs.Value, "checks wait only for sources, not one another")
 			require.False(t, job.ContinueOnError)
 			permissions := map[string]string{"contents": "read"}
 			if check.native {
@@ -126,11 +128,10 @@ func TestGoWorkflowTestsRaceAndLintRunIndependently(t *testing.T) {
 				if check.native {
 					require.NotEqual(t, "0", step.Env["CGO_ENABLED"])
 				}
-				if strings.HasPrefix(step.Uses, "actions/checkout@") && step.With["path"] == "" {
+				if step.Name == sourceBundleExtractionStepName {
 					checkout = i
-					require.Equal(t, "${{ inputs.commit || inputs.ref }}", step.With["ref"])
-					require.Equal(t, "false", step.With["persist-credentials"])
 				}
+				require.False(t, strings.HasPrefix(step.Uses, "actions/checkout@"))
 				if strings.Contains(step.Run, "mise run install:go") {
 					dependencies = i
 					require.Equal(t, jobs["test-host"].Steps[goJobsStepContaining(t, jobs["test-host"], "mise run install:go")], step)
@@ -158,13 +159,13 @@ func TestGoWorkflowRaceRetainsPreparedContainerAndAsciinema(t *testing.T) {
 	require.Equal(t, normal.Container, race.Container)
 	require.Equal(t, normal.Strategy, race.Strategy)
 	require.Equal(t, normal.Env, race.Env)
-	for _, fragment := range []string{"git config --global --add safe.directory", "mise run install:go", "sha256sum --check -"} {
+	for _, fragment := range []string{"git config --global --add safe.directory", "mise run install:go", "ASCIINEMA_VERSION"} {
 		normalStep := normal.Steps[goJobsStepContaining(t, normal, fragment)]
 		raceIndex := goJobsStepContaining(t, race, fragment)
 		require.Equal(t, normalStep, race.Steps[raceIndex], "normal and race tests need identical native preparation")
 		require.Less(t, raceIndex, goJobsStepContaining(t, race, "mise run test:go:race"))
 	}
-	asciinema := race.Steps[goJobsStepContaining(t, race, "sha256sum --check -")]
+	asciinema := race.Steps[goJobsStepContaining(t, race, "ASCIINEMA_VERSION")]
 	require.Equal(t, "3.2.1", asciinema.Env["ASCIINEMA_VERSION"])
 	require.Equal(t, "bec9781bc8f297a9d3d74ff60205599507f2abba1183578b8b2f22be4c999214", asciinema.Env["ASCIINEMA_SHA256"])
 	require.Contains(t, asciinema.Run, `test "$("$RUNNER_TEMP/asciinema" --version)" = "asciinema ${ASCIINEMA_VERSION}"`)
@@ -185,9 +186,9 @@ func TestGoWorkflowIntegrationsReuseTheExistingStaticLinuxJob(t *testing.T) {
 	require.Equal(t, "ubuntu-latest", job.RunsOn)
 	require.Equal(t, "0", job.Env["CGO_ENABLED"])
 	require.Equal(t, map[string]string{"contents": "read"}, job.Permissions)
-	var needs string
+	var needs []string
 	require.NoError(t, job.Needs.Decode(&needs))
-	require.Equal(t, "browser", needs)
+	require.ElementsMatch(t, []string{"source-bundle", "browser"}, needs)
 	core := goJobsStepContaining(t, job, "mise run test:go:native")
 	helm := goJobsStepContaining(t, job, "mise run test:tls:helm")
 	kubernetes := goJobsStepContaining(t, job, "mise run --skip-deps test:e2e:kubernetes:tls")
@@ -297,6 +298,7 @@ func TestTLSIntegrationTasksUsePinnedToolsAndFocusedSelection(t *testing.T) {
 func TestGoWorkflowPackageGateRequiresAllChecksButAllowsReleaseLintSkip(t *testing.T) {
 	job := readGoJobsWorkflow(t)["package"]
 	mandatory := map[string]string{
+		"source-bundle":    "SOURCE_BUNDLE_RESULT",
 		"assemble":         "ASSEMBLE_RESULT",
 		"browser":          "BROWSER_RESULT",
 		"test-static":      "TEST_STATIC_RESULT",
@@ -509,6 +511,11 @@ func requireGoWorkflowSourceCache(t *testing.T, job goJobsWorkflowJob, sourceRef
 			require.Empty(t, step.With["sparse-checkout"])
 			require.Equal(t, condition, step.If)
 			require.False(t, step.ContinueOnError)
+		}
+		if step.Name == sourceBundleExtractionStepName {
+			require.Equal(t, -1, source, "one immutable source input owns tasks, versions, scripts and local actions")
+			source = i
+			require.Equal(t, condition, step.If)
 		}
 		if strings.HasPrefix(step.Uses, "jdx/mise-action@") {
 			require.Equal(t, condition, step.If)

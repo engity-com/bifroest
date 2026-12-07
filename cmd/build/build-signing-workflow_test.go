@@ -67,7 +67,9 @@ func TestSigningEnvironmentOptInIsFalseByDefaultAndExplicitForValidatedReleases(
 
 	releaseJobs := readGoJobsWorkflowFile(t, "release.yml")
 	release := releaseJobs["build"]
-	require.Equal(t, "evaluate", release.Needs.Value)
+	var releaseNeeds []string
+	require.NoError(t, release.Needs.Decode(&releaseNeeds))
+	require.ElementsMatch(t, []string{"evaluate", "source-bundle"}, releaseNeeds)
 	require.Equal(t, "true", release.With["package-sign"], "the actual release workflow always requests signing")
 	resolve := releaseJobs["evaluate"].Steps[goJobsStepContaining(t, releaseJobs["evaluate"], "Release ${release_tag} must be published")]
 	require.Contains(t, resolve.Run, `gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${release_tag}"`)

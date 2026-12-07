@@ -3,7 +3,7 @@ import { appendFileSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { browserGoToolchain } from './browser-key.ts';
-import { browserGoLicenses } from './go-licenses.ts';
+import { type BrowserGoLicenseModule, buildCommand } from './build-command.ts';
 
 export function buildBrowserTransfer(output: URL): void {
     const { cwd, go, version, runtimeHash, runtimeSource } = browserGoToolchain(output);
@@ -19,7 +19,11 @@ export function buildBrowserTransfer(output: URL): void {
     if (statSync(target).size > 8 << 20) {
         throw new Error('Browser transfer WASM exceeds the unchanged public asset limit');
     }
-    const modules = browserGoLicenses(cwd, './cmd/browser-transfer');
+    const modules = buildCommand<BrowserGoLicenseModule[]>(
+        'browser-licenses',
+        ['--package=./cmd/browser-transfer'],
+        cwd,
+    );
     const project = readFileSync(join(cwd, 'LICENSES/Apache-2.0.txt'), 'utf8');
     const standard = readFileSync(
         join(cwd, 'cmd/build/third-party-licenses/BSD-3-Clause-Go-1.27.4.txt'),

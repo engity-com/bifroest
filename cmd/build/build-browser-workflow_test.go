@@ -52,7 +52,7 @@ func TestBrowserReleaseWorkflowBuildsOnceBeforeAllBinaryJobs(t *testing.T) {
 	require.Less(t, strings.Index(joined, "run build:web"), strings.Index(joined, "run test:web:release"))
 	for _, name := range []string{"test-static", "test-browser"} {
 		test := workflow.Jobs[name]
-		require.Equal(t, "browser", test.Needs)
+		require.Equal(t, []any{"source-bundle", "browser"}, test.Needs)
 		require.Equal(t, "0", test.Env["CGO_ENABLED"])
 		downloads := 0
 		for _, step := range test.Steps {
@@ -64,7 +64,7 @@ func TestBrowserReleaseWorkflowBuildsOnceBeforeAllBinaryJobs(t *testing.T) {
 		require.Equal(t, 1, downloads)
 	}
 	web := workflow.Jobs["test-web"]
-	require.Empty(t, web.Needs, "source validation need not wait for release assets")
+	require.Equal(t, "source-bundle", web.Needs, "source validation waits only for its immutable sources")
 	var webCommands []string
 	for _, step := range web.Steps {
 		if command, ok := step["run"].(string); ok {
@@ -76,7 +76,7 @@ func TestBrowserReleaseWorkflowBuildsOnceBeforeAllBinaryJobs(t *testing.T) {
 	}
 	for _, name := range []string{"binary-host", "binary-container"} {
 		binary := workflow.Jobs[name]
-		require.Equal(t, "browser", binary.Needs)
+		require.Equal(t, []any{"source-bundle", "browser"}, binary.Needs)
 		download, compile := -1, -1
 		for index, step := range binary.Steps {
 			if with, ok := step["with"].(map[string]any); ok && with["name"] == "browser-assets" {

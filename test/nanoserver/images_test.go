@@ -79,7 +79,7 @@ func TestWindowsContainerWorkflowRunsBothReleasesIndependently(t *testing.T) {
 		} `yaml:"jobs"`
 	}
 	require.NoError(t, yaml.Unmarshal(raw, &workflow))
-	require.Len(t, workflow.Jobs, 1, "client observations use the existing Windows job, not a separate probe")
+	require.Len(t, workflow.Jobs, 2, "one source preparation plus the existing Windows job, not a separate client probe")
 	job, exists := workflow.Jobs["windows-local"]
 	require.True(t, exists)
 	require.Equal(t, []string{"2022", "2025"}, job.Strategy.Matrix.Windows)

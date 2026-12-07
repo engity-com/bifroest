@@ -6,7 +6,6 @@ import (
 	"iter"
 	"slices"
 
-	"github.com/alecthomas/kingpin/v2"
 	"github.com/echocat/slf4g"
 	"github.com/google/go-github/v65/github"
 )
@@ -20,8 +19,6 @@ func newRepoPackages(r *repo) *repoPackages {
 type repoPackages struct {
 	*repo
 }
-
-func (this *repoPackages) init(_ context.Context, _ *kingpin.Application) {}
 
 func (this *repoPackages) deleteVersionsWithTags(ctx context.Context, tags ...string) error {
 	del := func(sub string) error {

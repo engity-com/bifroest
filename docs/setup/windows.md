@@ -94,6 +94,10 @@ Do not use these service-install/remove commands for an MSI-managed installation
 
 6. **Check or remove the installation if needed.** Inspect Windows Event Viewer if login fails. To remove this manually installed service, run `& 'C:\Program Files\Engity\Bifroest\bifroest.exe' service remove` and restart the previous SSH server.
 
+## Install from source {: #install-from-source}
+
+Follow [Building Bifröst from source](source-builds.md) to build your own executable from the offline source bundle.
+
 ## Next steps
 
 * [Configure local-account authentication](../reference/authorization/local.md).

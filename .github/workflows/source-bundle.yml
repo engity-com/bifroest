@@ -1,0 +1,120 @@
+name: Prepare source bundle
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        default: ""
+      commit:
+        type: string
+        default: ""
+      version:
+        type: string
+        default: development
+      lint_reuse:
+        type: boolean
+        default: false
+    outputs:
+      metadata:
+        value: ${{ jobs.bundle.outputs.metadata }}
+      filename:
+        value: ${{ jobs.bundle.outputs.filename }}
+      sha256:
+        value: ${{ jobs.bundle.outputs.sha256 }}
+      revision:
+        value: ${{ jobs.bundle.outputs.revision }}
+      epoch:
+        value: ${{ jobs.bundle.outputs.epoch }}
+      sevenzip-version:
+        value: ${{ jobs.bundle.outputs.sevenzip-version }}
+      excludes-backend:
+        value: ${{ jobs.bundle.outputs.excludes-backend }}
+      excludes-frontend-linux:
+        value: ${{ jobs.bundle.outputs.excludes-frontend-linux }}
+      excludes-frontend-darwin:
+        value: ${{ jobs.bundle.outputs.excludes-frontend-darwin }}
+      excludes-frontend-win32:
+        value: ${{ jobs.bundle.outputs.excludes-frontend-win32 }}
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    name: Bundle sources, dependencies and license evidence
+    runs-on: ubuntu-latest
+    outputs:
+      metadata: ${{ steps.bundle.outputs.metadata }}
+      filename: ${{ steps.bundle.outputs.filename }}
+      sha256: ${{ steps.bundle.outputs.sha256 }}
+      revision: ${{ steps.bundle.outputs.revision }}
+      epoch: ${{ steps.bundle.outputs.epoch }}
+      sevenzip-version: ${{ steps.bundle.outputs.sevenzip-version }}
+      excludes-backend: ${{ steps.bundle.outputs.excludes-backend }}
+      excludes-frontend-linux: ${{ steps.bundle.outputs.excludes-frontend-linux }}
+      excludes-frontend-darwin: ${{ steps.bundle.outputs.excludes-frontend-darwin }}
+      excludes-frontend-win32: ${{ steps.bundle.outputs.excludes-frontend-win32 }}
+    steps:
+      - name: Checkout the exact source revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ inputs.commit || inputs.ref }}
+
+      - name: Install MISE
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: 2026.10.17
+          cache_save_post: true
+          cache_key: source-bundle-tools-v1-{{platform}}-{{version}}-{{file_hash}}-${{ hashFiles('mise.tools.yaml') }}
+
+      - name: Cache only the small Go bundle tool
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .cache/source-bundle/tool
+          key: source-bundle-tool-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('mise.tools.yaml', 'go.mod', 'go.sum', 'cmd/source-bundle/**', 'internal/sourcebundle/**', 'internal/toolcatalog/**') }}
+          restore-keys: |
+            source-bundle-tool-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('mise.tools.yaml', 'go.mod', 'go.sum') }}-
+
+      - name: Cache dependency acquisition separately
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: .cache/source-bundle/dependencies
+          key: source-bundle-dependencies-v1-${{ runner.os }}-${{ hashFiles('go.sum', 'web/bun.lock', 'mise.tools.yaml') }}
+
+      - name: Test bundle creation and safe selective extraction
+        run: mise run test:source-bundle
+
+      - name: Lint project license annotations before adding third-party sources
+        if: inputs.lint_reuse
+        run: mise run lint:reuse
+
+      - name: Prepare the immutable source bundle
+        id: bundle
+        env:
+          BUNDLE_VERSION: ${{ inputs.version }}
+          GITHUB_TOKEN: ""
+          GH_TOKEN: ""
+        run: mise run build:source-bundle -- --version "$BUNDLE_VERSION"
+
+      - name: Upload the exact archive without a ZIP wrapper
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          path: var/dist/${{ steps.bundle.outputs.filename }}
+          archive: false
+          retention-days: 7
+          if-no-files-found: error
+
+      # Bootstrap code is a same-run build artifact, not another source archive
+      # or an action fetched from a mutable branch. Consumers check the manifest's
+      # file digest before using it as a local composite action.
+      - name: Upload the snapshot's bootstrap action
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: source-bundle-action
+          path: .github/actions/source-bundle/action.yml
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: error

@@ -72,7 +72,7 @@ func TestGoCacheActionUsesPinnedCachesAndCompatibleRollingBuildKeys(t *testing.T
 	require.NotContains(t, detect.Run, "mise exec")
 	require.NotContains(t, detect.Run, "${{", "inputs must be passed as data, not interpolated into shell commands")
 	modules, build := action.Runs.Steps[1], action.Runs.Steps[2]
-	require.Empty(t, modules.If, "module caching remains enabled without the build-cache opt-in")
+	require.Equal(t, "${{ hashFiles('source-bundle.json') == '' }}", modules.If, "vendored snapshots must not restore the acquisition cache")
 	require.Equal(t, "${{ inputs.build-cache == 'true' }}", build.If, "only an explicit true may restore and save build results")
 	for _, step := range action.Runs.Steps[1:3] {
 		require.Equal(t, "actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9", step.Uses)

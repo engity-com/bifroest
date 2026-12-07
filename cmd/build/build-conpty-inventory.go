@@ -1,12 +1,11 @@
 package main
 
 import (
-	"bytes"
 	"fmt"
 	"io"
 	"io/fs"
-	"os"
 
+	"github.com/engity-com/bifroest/internal/build/licensing"
 	"github.com/engity-com/bifroest/internal/conpty"
 	"github.com/engity-com/bifroest/pkg/sys"
 )
@@ -15,35 +14,7 @@ func appendConptyNotices(artifact *buildArtifact, source fs.FS, target io.Writer
 	if artifact.Os != sys.OsWindows {
 		return nil
 	}
-	if decision := policy.licenseDecision("MIT"); decision != thirdPartyLicenseAllowed {
-		return fmt.Errorf("ConPTY license MIT is %s under the release license policy", decision)
-	}
-	binary, err := os.ReadFile(artifact.filepath)
-	if err != nil {
-		return err
-	}
-	for _, payload := range conpty.Payloads {
-		raw, err := fs.ReadFile(source, payload.Filename())
-		if err != nil {
-			return err
-		}
-		if err := payload.Verify(raw); err != nil {
-			return err
-		}
-		if !bytes.Contains(binary, raw) {
-			return fmt.Errorf("built Windows binary does not embed pinned ConPTY %s", payload.Arch)
-		}
-	}
-	if _, err := fmt.Fprintf(target, "\n%s %s (interface DLL subset; inbox console host)\nSource NuGet package: %s\nSource package SHA256: %s (not a shipped DLL digest)\n", conpty.Name, conpty.Version, conpty.PackageURL, conpty.PackageSHA256); err != nil {
-		return err
-	}
-	for _, payload := range conpty.Payloads {
-		if _, err := fmt.Fprintf(target, "Embedded %s: SHA256 %s\n", payload.Filename(), payload.SHA256); err != nil {
-			return err
-		}
-	}
-	_, err = fmt.Fprintln(target, conpty.License)
-	return err
+	return licensing.AppendConpty(target, artifact.filepath, source, policy.Policy)
 }
 
 func enrichConptySbom(document map[string]any, format, subjectName string, inventory *thirdPartyLicenseInventory) error {

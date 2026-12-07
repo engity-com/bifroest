@@ -67,7 +67,7 @@ func TestKubernetesBrowserE2ERunsSequentiallyWithBothKindProvidersWithoutSkip(t 
 	}
 	require.NoError(t, yaml.Unmarshal(raw, &workflow))
 	job := workflow.Jobs["kind"]
-	require.Equal(t, "files-changed", job.Needs)
+	require.Equal(t, []any{"files-changed", "source-bundle"}, job.Needs)
 	require.Equal(t, "always() && (github.event_name != 'pull_request' || needs.files-changed.outputs.go == 'true')", job.If)
 	require.Equal(t, "docker", job.Env["BIFROEST_E2E_RUNTIME"])
 	require.Equal(t, "docker", job.Env["KIND_EXPERIMENTAL_PROVIDER"])

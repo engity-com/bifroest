@@ -156,6 +156,7 @@ nav:
           - Linux: setup/linux.md
           - macOS: setup/macos.md
           - Windows: setup/windows.md
+          - Build from source: setup/source-builds.md
       - Operations and availability: setup/operations.md
       - Upgrade notes: setup/upgrade.md
       - Security and trust: security.md

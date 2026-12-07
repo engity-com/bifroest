@@ -18,7 +18,7 @@ SBOMS = {
     'spdx.svg': ('SPDX', 'SPDX'),
     'cyclonedx.svg': ('CDX', 'CycloneDX'),
 }
-LINKED_FILES = set(PACKAGES) | set(SBOMS)
+LINKED_FILES = set(PACKAGES) | set(SBOMS) | {'source.svg'}
 FILES = LINKED_FILES | {'unavailable.svg'}
 VARIANTS = {
     '': ('black', 'white'),
@@ -90,6 +90,13 @@ class DownloadIconsTest(TestCase):
                     styles = root.findall(SVG + 'style')
                     self.assertEqual(1, len(styles))
                     self.assertEqual(expected, ''.join(styles[0].text.split()))
+
+    def test_source_bundle_has_code_brackets_and_vector_src_lettering(self):
+        root = ElementTree.parse(ICONS / 'source.svg').getroot()
+        self.assertEqual('SRC source bundle', root.find(SVG + 'title').text)
+        self.assertIsNotNone(root.find(f'{SVG}g[@class="bundle"]'))
+        self.assertEqual(3, len(root.find(f'{SVG}g[@class="format"]')))
+        self.assertIn('code brackets', root.find(SVG + 'desc').text)
 
     def test_github_variants_change_only_external_image_colours(self):
         for filename in LINKED_FILES:

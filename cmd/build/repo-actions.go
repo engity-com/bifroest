@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"iter"
 
-	"github.com/alecthomas/kingpin/v2"
 	"github.com/google/go-github/v65/github"
 )
 
@@ -21,12 +20,6 @@ type repoActions struct {
 	*repo
 
 	workflowFilenameCi string
-}
-
-func (this *repoActions) init(_ context.Context, app *kingpin.Application) {
-	app.Flag("workflow-filename-ci", "").
-		Default(this.workflowFilenameCi).
-		StringVar(&this.workflowFilenameCi)
 }
 
 func (this *repoActions) ciWorkflow(ctx context.Context) (*repoWorkflow, error) {

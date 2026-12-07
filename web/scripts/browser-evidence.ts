@@ -3,7 +3,7 @@ import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { browserGoToolchain } from './browser-key.ts';
-import { browserGoLicenses } from './go-licenses.ts';
+import { type BrowserGoLicenseModule, buildCommand } from './build-command.ts';
 
 export function buildBrowserEvidence(output: URL): void {
     const { cwd, go, version, runtimeHash, runtimeSource } = browserGoToolchain(output);
@@ -20,7 +20,11 @@ export function buildBrowserEvidence(output: URL): void {
         throw new Error('Compressed browser evidence exceeds the unchanged asset bound');
     }
     writeFileSync(new URL('browser-evidence.wasm.gz', output), compressed);
-    const entries = browserGoLicenses(cwd, './cmd/browser-evidence');
+    const entries = buildCommand<BrowserGoLicenseModule[]>(
+        'browser-licenses',
+        ['--package=./cmd/browser-evidence'],
+        cwd,
+    );
     const notices = [
         `Bifröst client-only evidence bridge/core: Apache-2.0\n${readFileSync(join(cwd, 'LICENSES/Apache-2.0.txt'), 'utf8')}`,
         `${version} runtime/standard library: BSD-3-Clause\n${readFileSync(join(cwd, 'cmd/build/third-party-licenses/BSD-3-Clause-Go-1.27.4.txt'), 'utf8')}`,

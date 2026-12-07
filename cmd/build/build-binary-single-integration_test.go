@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"debug/buildinfo"
 	"os"
 	osexec "os/exec"
@@ -13,52 +12,71 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/engity-com/bifroest/internal/build/browser"
+	"github.com/engity-com/bifroest/internal/sourcebundle"
 	"github.com/engity-com/bifroest/pkg/sys"
 )
 
-// Supply all three pinned tools and node_modules before running this opt-in.
-// Running the task under `unshare -Urn` additionally proves network isolation.
+// Provide the exact archive/digest and pinned tools. Running the task in a
+// network namespace additionally proves OS-level isolation, not just disabled
+// Go/Bun download paths. No checkout, module vendoring or global node_modules
+// are inputs to the consumer fixture.
 func TestSingleBinaryIntegration(t *testing.T) {
 	if os.Getenv("BIFROEST_TEST_SINGLE_BUILD") != "1" {
-		t.Skip("run mise run test:build:single to exercise full native/cross builds")
+		t.Skip("run mise run test:build:single with BIFROEST_TEST_SOURCE_BUNDLE and its SHA256")
 	}
 	if runtime.GOOS != "linux" {
-		t.Skip("the archive/vendor/network-isolation fixture is Linux-specific")
+		t.Skip("the network-isolation fixture is Linux-specific")
 	}
+	archive := os.Getenv("BIFROEST_TEST_SOURCE_BUNDLE")
+	digest := os.Getenv("BIFROEST_TEST_SOURCE_BUNDLE_SHA256")
+	require.NotEmpty(t, archive, "provide the prepared source archive, not a checkout")
+	require.Len(t, digest, 64)
+	archive, err := filepath.Abs(archive)
+	require.NoError(t, err)
 	root, err := filepath.Abs("../..")
 	require.NoError(t, err)
-	directory := t.TempDir()
-	source := filepath.Join(directory, "source")
-	files, err := osexec.CommandContext(t.Context(), "git", "-C", root, "ls-files", "-z", "--cached", "--others", "--exclude-standard").Output()
+	base := filepath.Join(root, ".cache", "source-bundle")
+	require.NoError(t, os.MkdirAll(base, 0755))
+	directory, err := os.MkdirTemp(base, "single-integration-")
 	require.NoError(t, err)
-	for _, name := range bytes.Split(files, []byte{0}) {
-		if len(name) == 0 {
-			continue
-		}
-		from := filepath.Join(root, string(name))
-		info, err := os.Stat(from)
-		require.NoError(t, err)
-		require.True(t, info.Mode().IsRegular(), from)
-		raw, err := os.ReadFile(from)
-		require.NoError(t, err)
-		to := filepath.Join(source, string(name))
-		require.NoError(t, os.MkdirAll(filepath.Dir(to), 0755))
-		require.NoError(t, os.WriteFile(to, raw, info.Mode().Perm()))
+	t.Cleanup(func() { _ = os.RemoveAll(directory) })
+	source := filepath.Join(directory, "source")
+	extract := osexec.CommandContext(t.Context(), "go", "run", "-buildvcs=false", "./cmd/source-bundle",
+		"extract", "--archive", archive, "--sha256", digest, "--output", source, "--profile", "frontend")
+	extract.Dir = root
+	output, err := extract.CombinedOutput()
+	require.NoError(t, err, string(output))
+	snapshot, err := sourcebundle.Read(os.DirFS(source))
+	require.NoError(t, err)
+	require.NoDirExists(t, filepath.Join(source, ".git"))
+	for _, name := range []string{"build.sh", "build.cmd", "build.ps1", "source-bundle.md"} {
+		require.NoError(t, snapshot.VerifyFile(os.DirFS(source), name))
 	}
-	require.NoError(t, os.Symlink(filepath.Join(root, "web", "node_modules"), filepath.Join(source, "web", "node_modules")))
-	_, err = os.Stat(filepath.Join(source, ".git"))
-	require.ErrorIs(t, err, os.ErrNotExist)
+	for name, mode := range map[string]uint32{"build.sh": 0755, "build.cmd": 0644, "build.ps1": 0644} {
+		templateName := "cmd/source-bundle/templates/" + name
+		require.NoError(t, snapshot.VerifyFile(os.DirFS(source), templateName))
+		entry, found := snapshot.Find(name)
+		require.True(t, found)
+		template, found := snapshot.Find(templateName)
+		require.True(t, found)
+		require.Equal(t, template.SHA256, entry.SHA256, "root script must match its frozen template")
+		require.Equal(t, template.Size, entry.Size)
+		require.Equal(t, mode, entry.Mode)
+	}
+	script, err := os.Stat(filepath.Join(source, "build.sh"))
+	require.NoError(t, err)
+	require.NotZero(t, script.Mode()&0111, "the archived shell entry must be executable")
+	require.NoDirExists(t, filepath.Join(source, "node_modules"))
+	require.NoFileExists(t, filepath.Join(source, "offline", "frontend", "darwin.pack"))
+	require.NoFileExists(t, filepath.Join(source, "offline", "frontend", "win32.pack"))
 
 	environment := sys.EnvVars{}
 	environment.Add(os.Environ()...)
-	environment.SetCanonical("GOENV", "off", "GOWORK", "off", "CGO_ENABLED", "0", "GOTOOLCHAIN", "local", "GOPROXY", "off", "GOSUMDB", "off", "GOFLAGS", "-mod=readonly")
-	vendor := osexec.CommandContext(t.Context(), "go", "mod", "vendor")
-	vendor.Dir, vendor.Env = source, environment.Strings()
-	raw, err := vendor.CombinedOutput()
-	require.NoError(t, err, string(raw))
-
-	// This PATH still contains the provided tools, but any unexpected Git
-	// invocation fails. All mutable MISE state and the module cache start empty.
+	for name := range environment {
+		if strings.HasPrefix(name, "MISE_") || strings.HasPrefix(name, "__MISE_") {
+			delete(environment, name)
+		}
+	}
 	bin := filepath.Join(directory, "bin")
 	require.NoError(t, os.Mkdir(bin, 0755))
 	for _, tool := range []string{"go", "bun", "go-licenses"} {
@@ -68,43 +86,43 @@ func TestSingleBinaryIntegration(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, os.Symlink(provided, filepath.Join(bin, tool)))
 	}
-	// Model a fresh Nix process, not nested activation state from the MISE
-	// task that launched this test. Tool discovery comes from the supplied bin.
-	for name := range environment {
-		if strings.HasPrefix(name, "MISE_") || strings.HasPrefix(name, "__MISE_") {
-			delete(environment, name)
-		}
+	var markers []string
+	for _, tool := range []string{"git", "node", "mise"} {
+		marker := filepath.Join(directory, "unexpected-"+tool)
+		markers = append(markers, marker)
+		require.NoError(t, os.WriteFile(filepath.Join(bin, tool),
+			[]byte("#!/bin/sh\n: > \"$BIFROEST_TEST_TOOL_MARKER_DIRECTORY/unexpected-"+tool+"\"\nexit 91\n"), 0755))
 	}
-	marker := filepath.Join(directory, "unexpected-git")
-	require.NoError(t, os.WriteFile(filepath.Join(bin, "git"), []byte("#!/bin/sh\n: > \"$BIFROEST_TEST_GIT_MARKER\"\nexit 91\n"), 0755))
-	nodeMarker := filepath.Join(directory, "unexpected-node")
-	require.NoError(t, os.WriteFile(filepath.Join(bin, "node"), []byte("#!/bin/sh\n: > \"$BIFROEST_TEST_NODE_MARKER\"\nprintf 'Node must not be invoked\\n' >&2\nexit 92\n"), 0755))
+	temporary := filepath.Join(directory, "tmp")
+	require.NoError(t, os.Mkdir(temporary, 0755))
 	environment.SetCanonical(
 		"PATH", bin+string(filepath.ListSeparator)+os.Getenv("PATH"),
-		"BIFROEST_TEST_GIT_MARKER", marker,
-		"BIFROEST_TEST_NODE_MARKER", nodeMarker,
-		"GOFLAGS", "-mod=vendor", "GOMODCACHE", filepath.Join(directory, "empty-modules"),
-		"MISE_ENABLE_TOOLS", "", "MISE_AUTO_INSTALL", "false", "MISE_OFFLINE", "true",
-		"MISE_DATA_DIR", filepath.Join(directory, "mise-data"),
-		"MISE_CACHE_DIR", filepath.Join(directory, "mise-cache"),
-		"MISE_STATE_DIR", filepath.Join(directory, "mise-state"),
-		"MISE_GLOBAL_CONFIG_FILE", filepath.Join(directory, "global.toml"),
-		"MISE_SYSTEM_CONFIG_FILE", filepath.Join(directory, "system.toml"),
-		"MISE_CEILING_PATHS", directory, "MISE_TRUSTED_CONFIG_PATHS", source,
+		"GOENV", "off", "GOWORK", "off", "GOOS", "", "GOARCH", "", "CGO_ENABLED", "0",
+		"GOTOOLCHAIN", "local", "GOPROXY", "off", "GOSUMDB", "off",
+		"GOFLAGS", "-mod=vendor -buildvcs=false",
+		"GOMODCACHE", filepath.Join(directory, "empty-modules"),
+		"GOCACHE", filepath.Join(directory, "empty-build"),
+		"TMPDIR", temporary,
+		"BUN_INSTALL_CACHE_DIR", filepath.Join(directory, "empty-bun"),
+		"BIFROEST_TEST_TOOL_MARKER_DIRECTORY", directory,
 		"GITHUB_TOKEN", "", "GH_TOKEN", "", "GITHUB_ACTIONS", "true", "GITHUB_REF_NAME", "v1.2.3",
 		"BIFROEST_DARWIN_RELEASE_REQUIRED", "true", "BIFROEST_DARWIN_CERTIFICATE", "not signing",
 		"SOURCE_DATE_EPOCH", "1234567890",
 	)
-	revision := strings.Repeat("a", 40)
+	for _, args := range [][]string{{"check-tools"}, {"--help"}} {
+		command := osexec.CommandContext(t.Context(), filepath.Join(source, "build.sh"), args...)
+		command.Dir, command.Env = directory, environment.Strings()
+		raw, err := command.CombinedOutput()
+		require.NoError(t, err, string(raw))
+	}
 	run := func(targetOS, targetArch, name string) string {
 		t.Helper()
-		env := environment.Clone()
-		env.SetCanonical("GOOS", targetOS, "GOARCH", targetArch)
 		output := filepath.Join(source, "dist", name)
-		cmd := osexec.CommandContext(t.Context(), "mise", "run", "build:go:binary:single",
-			"--skip-web-install", "--revision", revision, "--version", "v1.2.3", "--output", output)
-		cmd.Dir, cmd.Env = source, env.Strings()
-		raw, err := cmd.CombinedOutput()
+		command := osexec.CommandContext(t.Context(), filepath.Join(source, "build.sh"),
+			"--os", targetOS, "--arch", targetArch,
+			"--version", "v1.2.3", "--output", output)
+		command.Dir, command.Env = source, environment.Strings()
+		raw, err := command.CombinedOutput()
 		require.NoError(t, err, string(raw))
 		info, err := buildinfo.ReadFile(output)
 		require.NoError(t, err)
@@ -126,14 +144,12 @@ func TestSingleBinaryIntegration(t *testing.T) {
 	}
 	first := run(runtime.GOOS, runtime.GOARCH, "native")
 	version := osexec.CommandContext(t.Context(), filepath.Join(source, "dist", "native"), "version")
-	raw, err = version.CombinedOutput()
+	raw, err := version.CombinedOutput()
 	require.NoError(t, err, string(raw))
-	for _, value := range []string{"v1.2.3", revision, "2009-02-13T23:31:30Z", "generic"} {
+	for _, value := range []string{"v1.2.3", snapshot.Revision, "2009-02-13T23:31:30Z", "generic"} {
 		require.Contains(t, string(raw), value)
 	}
-	// Same source and epoch must also survive another complete frontend build.
-	second := run(runtime.GOOS, runtime.GOARCH, "native")
-	require.Equal(t, first, second, "repeated single builds must be byte-identical")
+	require.Equal(t, first, run(runtime.GOOS, runtime.GOARCH, "native"), "complete repeated builds must be byte-identical")
 	crossArch := "arm64"
 	if runtime.GOARCH == crossArch {
 		crossArch = "amd64"
@@ -142,13 +158,45 @@ func TestSingleBinaryIntegration(t *testing.T) {
 	run("windows", "arm64", "cross-windows.exe")
 	manifest, _, err := browser.Read(os.DirFS(source), browserAssetDirectory+"/"+browser.Filename)
 	require.NoError(t, err)
-	require.Equal(t, revision, manifest.Revision)
-	require.True(t, manifest.Dirty, "a supplied revision must not claim a clean release checkout")
+	require.Equal(t, snapshot.Revision, manifest.Revision)
+	require.Equal(t, snapshot.Dirty, manifest.Dirty, "snapshot cleanliness must not depend on a Git checkout")
 	require.NoError(t, manifest.VerifyAssets(os.DirFS(filepath.Join(source, browserAssetDirectory))))
+	// Exercise the real CI/release entry point on the narrower backend profile.
+	// It leaves ModuleMode implicit, unlike cmd/build-single. Its syntactically
+	// mandatory GitHub token is a dummy, never a credential or network input.
+	backend := filepath.Join(directory, "backend")
+	extract = osexec.CommandContext(t.Context(), "go", "run", "-buildvcs=false", "./cmd/source-bundle",
+		"extract", "--archive", archive, "--sha256", digest, "--output", backend, "--profile", "backend")
+	extract.Dir = root
+	raw, err = extract.CombinedOutput()
+	require.NoError(t, err, string(raw))
+	require.NoDirExists(t, filepath.Join(backend, "offline", "frontend"))
+	require.NoDirExists(t, filepath.Join(backend, ".git"))
+	for _, file := range append(append([]browser.File{}, manifest.Assets...), browser.File{Name: browser.Filename}) {
+		raw, err := os.ReadFile(filepath.Join(source, browserAssetDirectory, filepath.FromSlash(file.Name)))
+		require.NoError(t, err)
+		target := filepath.Join(backend, browserAssetDirectory, filepath.FromSlash(file.Name))
+		require.NoError(t, os.MkdirAll(filepath.Dir(target), 0755))
+		require.NoError(t, os.WriteFile(target, raw, 0644))
+	}
+	environment.SetCanonical("GITHUB_ACTIONS", "false", "GITHUB_REF_NAME", "offline-profile",
+		"GITHUB_SHA", snapshot.Revision, "GITHUB_TOKEN", "offline-validation-not-a-credential", "BIFROEST_SIGN", "false")
+	ci := osexec.CommandContext(t.Context(), filepath.Join(bin, "go"), "run", "-buildvcs=false",
+		"./cmd/build", "build-binary", "--os=linux", "--arch=amd64", "--edition=generic")
+	ci.Dir, ci.Env = backend, environment.Strings()
+	raw, err = ci.CombinedOutput()
+	require.NoError(t, err, string(raw))
+	notices, err := filepath.Glob(filepath.Join(backend, "var", "dist", "*", "*.third-party-notices.txt"))
+	require.NoError(t, err)
+	require.Len(t, notices, 1)
+	notice, err := os.ReadFile(notices[0])
+	require.NoError(t, err)
+	require.Contains(t, string(notice), "Bundled browser notices")
+	require.Contains(t, string(notice), "dario.cat/mergo")
 	entries, err := os.ReadDir(filepath.Join(source, "dist"))
 	require.NoError(t, err)
-	require.Len(t, entries, 6, "only the three explicitly requested binaries and their notices, never matrix/release artifacts")
-	for _, absent := range []string{marker, nodeMarker, filepath.Join(directory, "mise-data", "installs"), filepath.Join(directory, "empty-modules", "cache", "download")} {
+	require.Len(t, entries, 6, "only the requested binaries and their notices, never release artifacts")
+	for _, absent := range append(markers, filepath.Join(directory, "empty-modules", "cache", "download")) {
 		_, err := os.Stat(absent)
 		require.ErrorIs(t, err, os.ErrNotExist, absent)
 	}

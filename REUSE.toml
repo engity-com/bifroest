@@ -1,7 +1,20 @@
 version = 1
 
 [[annotations]]
-path = "**"
+# Explicit project roots: generated vendor/ and offline/ must never inherit the
+# project's Apache-2.0 claim. Their original upstream evidence is kept separately.
+path = [
+  ".github/**", ".idea/**", "charts/**", "cmd/**", "contrib/**", "docs/**",
+  "internal/**", "LICENSES/**", "mise-tasks/**", "pkg/**", "test/**", "web/**",
+  ".editorconfig", ".gitattributes", ".gitignore", ".golangci.yml",
+  ".luacheckrc", ".stylua.toml", ".syft.yaml", "biome.json",
+  "CLA.md", "CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "LICENSE", "README.md",
+  "REUSE.toml", "SECURITY.md", "download-icons.go", "download-icons_test.go",
+  "tools.go", "tools_test.go", "go.mod", "go.sum", "mise.toml",
+  "mise.tools.yaml", "mkdocs.yml", "source-bundle.md",
+  # Bundle-only root copies; the versioned templates are covered by cmd/**.
+  "build.sh", "build.cmd", "build.ps1",
+]
 precedence = "override"
 SPDX-FileCopyrightText = "2024-2026 Engity GmbH"
 SPDX-License-Identifier = "Apache-2.0"
@@ -82,6 +95,24 @@ SPDX-License-Identifier = "CC-BY-3.0"
 path = "web/licenses/react-remove-scroll-bar-MIT.txt"
 precedence = "override"
 SPDX-FileCopyrightText = "2025 Anton Korzunov <thekashey@gmail.com>"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = "web/licenses/polka-url-1.0.0-next.29-MIT.txt"
+precedence = "override"
+SPDX-FileCopyrightText = "Luke Edwards <luke.edwards05@gmail.com>"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = "web/licenses/sirv-3.0.2-MIT.txt"
+precedence = "override"
+SPDX-FileCopyrightText = "Luke Edwards <luke.edwards05@gmail.com>"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = "web/licenses/rolldown-1.2.15-licenses.txt"
+precedence = "override"
+SPDX-FileCopyrightText = ["2024-present VoidZero Inc. & Contributors", "2017 Rollup contributors", "2020 Evan Wallace"]
 SPDX-License-Identifier = "MIT"
 
 [[annotations]]

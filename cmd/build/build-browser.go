@@ -20,27 +20,7 @@ func readBrowserBuild(root fs.FS, revision string) (*browser.Manifest, []byte, e
 }
 
 func readBrowserBuildWithCleanliness(root fs.FS, revision string, requireClean bool) (*browser.Manifest, []byte, error) {
-	manifest, raw, err := browser.Read(root, browserAssetDirectory+"/"+browser.Filename)
-	if err != nil {
-		return nil, nil, fmt.Errorf("build frontend first with mise run build:web: %w", err)
-	}
-	if manifest.Revision != revision {
-		return nil, nil, fmt.Errorf("browser build revision differs from binary revision")
-	}
-	if requireClean && manifest.Dirty {
-		return nil, nil, fmt.Errorf("CI requires clean browser source inputs")
-	}
-	assets, err := fs.Sub(root, browserAssetDirectory)
-	if err != nil {
-		return nil, nil, err
-	}
-	if err := manifest.VerifyAssets(assets); err != nil {
-		return nil, nil, err
-	}
-	if err := browser.VerifyFiles(root, manifest.Inputs); err != nil {
-		return nil, nil, err
-	}
-	return manifest, raw, nil
+	return browser.ReadVerified(root, revision, requireClean)
 }
 
 func browserBuildPath(binary *buildArtifact) string {

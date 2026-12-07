@@ -3,16 +3,18 @@
 package main
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"runtime"
 	"testing"
 
-	"github.com/alecthomas/kingpin/v2"
+	cli "github.com/echocat/cli4g"
+	"github.com/stretchr/testify/require"
+
 	bib "github.com/engity-com/bifroest/internal/build"
 	"github.com/engity-com/bifroest/internal/build/signing"
 	"github.com/engity-com/bifroest/pkg/sys"
-	"github.com/stretchr/testify/require"
 )
 
 func TestSigningIsOneExplicitPlatformIndependentSwitch(t *testing.T) {
@@ -25,15 +27,16 @@ func TestSigningIsOneExplicitPlatformIndependentSwitch(t *testing.T) {
 		{name: "flag", flags: []string{"--sign"}, want: true},
 		{name: "environment", environment: "true", want: true},
 		{name: "explicit disable", environment: "true", flags: []string{"--no-sign"}},
+		{name: "explicit false", environment: "true", flags: []string{"--sign=false"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Setenv("BIFROEST_SIGN", test.environment)
 			t.Setenv("BIFROEST_AZURE_SIGNING_ACCOUNT", "configured")
 			t.Setenv("BIFROEST_DARWIN_SIGNING_IDENTITY", "configured")
 			b := newBase().build
-			app := kingpin.New("build", "test")
-			b.attach(app.Command("check", "Parse only; never build or sign"))
-			_, err := app.Parse(append([]string{"check"}, test.flags...))
+			app := cli.NewSimpleApplication("build").WithErrorHandlerEnabled(false).
+				WithCommand(buildCommand("check", "Parse only; never build or sign", b, func(context.Context) error { return nil }))
+			err := app.CreateParseAndExecute(t.Context(), nil, append([]string{"check"}, test.flags...)...)
 			require.NoError(t, err)
 			require.Equal(t, test.want, b.binary.sign)
 			if !test.want {

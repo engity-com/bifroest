@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { toolVersion } from '../scripts/tool-versions.ts';
+import { buildCommand } from '../scripts/build-command.ts';
 import { required } from './required.ts';
 
 const source = fileURLToPath(new URL('../src/', import.meta.url));
@@ -23,10 +23,16 @@ test('project tooling declares Bun without a Node runtime dependency', () => {
     assert(!catalog.includes('tool_version_node'));
     assert(!tasks.includes('tool_version_node'));
     assert(!tasks.includes('BIFROEST_TEST_NODE'));
-    assert.equal(manifest.packageManager, `bun@${toolVersion('bun', root)}`);
+    assert.equal(
+        manifest.packageManager,
+        `bun@${buildCommand<string>('tool-versions', ['--name=bun'], root)}`,
+    );
     assert.equal(manifest.engines.bun, '>=1.4.4');
     assert.equal(manifest.engines.node, undefined);
-    assert.equal(manifest.devDependencies['@types/node'], undefined);
+    // Node-compatible API declarations are type-only; Bun remains the runtime.
+    assert.equal(manifest.devDependencies['@types/node'], '24.19.2');
+    assert.equal(manifest.devDependencies['@types/bun'], undefined);
+    assert.equal(manifest.devDependencies['bun-types'], undefined);
     for (const [name, command] of Object.entries(manifest.scripts)) {
         assert(!/(?:^|\s)node(?:\s|$)/u.test(command), name);
     }

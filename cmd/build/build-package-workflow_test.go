@@ -13,7 +13,7 @@ func TestPackageAssemblyRunsWithoutWaitingForTestsOrPublicationRights(t *testing
 	assembly := jobs["assemble"]
 	var needs []string
 	require.NoError(t, assembly.Needs.Decode(&needs))
-	require.ElementsMatch(t, []string{"browser", "binary-host", "binary-container"}, needs)
+	require.ElementsMatch(t, []string{"source-bundle", "browser", "binary-host", "binary-container"}, needs)
 	require.Equal(t, map[string]string{"contents": "read", "packages": "read"}, assembly.Permissions)
 	require.Contains(t, assembly.If, "!cancelled()") //nolint:misspell // GitHub Actions status function.
 	require.Contains(t, assembly.If, "needs.binary-host.result == 'success'", "MSI/signing failures fail the existing binary job")
@@ -39,7 +39,9 @@ func TestPackageAssemblyRunsWithoutWaitingForTestsOrPublicationRights(t *testing
 			require.Empty(t, step.With["build-cache"], "do not add persistent compiler-cache writers")
 		}
 		if strings.HasPrefix(step.Uses, "actions/download-artifact@") {
-			require.Equal(t, "binary-*", step.With["pattern"], "signed EXEs/MSIs arrive through the original binary artifact, not an overlay")
+			if step.Name != "Download snapshot bootstrap action" {
+				require.Equal(t, "binary-*", step.With["pattern"], "signed EXEs/MSIs arrive through the original binary artifact, not an overlay")
+			}
 		}
 	}
 

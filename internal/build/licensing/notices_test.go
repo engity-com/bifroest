@@ -1,4 +1,4 @@
-package main
+package licensing
 
 import (
 	"bytes"
@@ -17,12 +17,10 @@ import (
 
 func TestGoToolchainMetadataMatchesRepository(t *testing.T) {
 	version := strings.TrimPrefix(goToolchainVersion, "go")
-	root := filepath.Join("..", "..")
-	catalogRaw, err := gos.ReadFile(filepath.Join(root, dependencyToolsPath))
+	root := filepath.Join("..", "..", "..")
+	catalogRaw, err := gos.ReadFile(filepath.Join(root, "mise.tools.yaml"))
 	require.NoError(t, err)
-	catalog, err := parseDependencyToolCatalog(catalogRaw)
-	require.NoError(t, err)
-	require.Equal(t, version, catalog.versions["go"].Value, "catalog and reviewed Go license metadata must agree")
+	require.Contains(t, string(catalogRaw), `tool_version_go: "`+version+`"`)
 	for name, directive := range map[string]string{"go.mod": "go"} {
 		t.Run(name, func(t *testing.T) {
 			contents, err := gos.ReadFile(filepath.Join(root, name))

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { type SpawnSyncOptionsWithStringEncoding, spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -47,6 +47,7 @@ function command(
     return result.stdout;
 }
 const go = JSON.parse(command('go', ['env', '-json', 'GOROOT', 'GOMODCACHE']));
+const vendored = existsSync(path.join(root, 'source-bundle.json'));
 const require = createRequire(new URL('../../web/package.json', import.meta.url));
 const { chromium } = require('playwright');
 const browsers = path.dirname(path.dirname(path.dirname(chromium.executablePath())));
@@ -100,8 +101,7 @@ try {
             `${root}:/src:ro`,
             '--volume',
             `${realpathSync(go.GOROOT)}:/mise-go:ro`,
-            '--volume',
-            `${realpathSync(go.GOMODCACHE)}:/modules:ro`,
+            ...(vendored ? [] : ['--volume', `${realpathSync(go.GOMODCACHE)}:/modules:ro`]),
             '--volume',
             `${cache}:/go-cache:rw`,
             '--volume',
@@ -121,7 +121,7 @@ try {
             '--env',
             'GOSUMDB=off',
             '--env',
-            'GOFLAGS=-p=2',
+            `GOFLAGS=-p=2${vendored ? ' -mod=vendor' : ''}`,
             '--env',
             'CGO_ENABLED=1',
             '--env',

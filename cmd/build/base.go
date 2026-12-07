@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	gos "os"
 	"os/user"
 	"runtime"
 	"strconv"
@@ -11,8 +12,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/alecthomas/kingpin/v2"
 	"github.com/echocat/slf4g"
+
+	"github.com/engity-com/bifroest/internal/sourcebundle"
 )
 
 var (
@@ -59,58 +61,6 @@ type base struct {
 	commitP  atomic.Pointer[string]
 	refP     atomic.Pointer[string]
 	prP      atomic.Pointer[uint]
-}
-
-func (this *base) init(ctx context.Context, app *kingpin.Application) {
-	app.Flag("waitTimeout", "").
-		PlaceHolder("<duration>").
-		DurationVar(&this.waitTimeout)
-	app.Flag("actor", "").
-		Default(this.actor).
-		Envar("GITHUB_ACTOR").
-		PlaceHolder("<actor-name>").
-		StringVar(&this.actor)
-	app.Flag("title", "").
-		Default(this.title).
-		PlaceHolder("<title>").
-		StringVar(&this.title)
-	app.Flag("commit", "").
-		Envar("GITHUB_SHA").
-		PlaceHolder("<sha>").
-		StringVar(&this.rawCommit)
-	app.Flag("ref", "").
-		Envar("GITHUB_REF_NAME").
-		PlaceHolder("<ref>").
-		StringVar(&this.rawRef)
-	app.Flag("headRef", "").
-		Envar("GITHUB_HEAD_REF").
-		PlaceHolder("<ref>").
-		StringVar(&this.rawHeadRef)
-	app.Flag("pr", "").
-		PlaceHolder("<prNumber>").
-		UintVar(&this.rawPr)
-	app.Flag("optionsOutputFilename", "").
-		Envar("GITHUB_OUTPUT").
-		PlaceHolder("<filename>").
-		StringVar(&this.optionsOutputFilename)
-	app.Flag("summaryOutputFilename", "").
-		Envar("GITHUB_STEP_SUMMARY").
-		PlaceHolder("<filename>").
-		StringVar(&this.summaryOutputFilename)
-
-	app.Command("status", "").
-		Action(func(*kingpin.ParseContext) error {
-			return this.status(ctx)
-		})
-	app.Command("write-build-epoch", "Write the checkout commit's timestamp to GITHUB_ENV.").
-		Action(func(*kingpin.ParseContext) error {
-			return this.writeBuildEpoch(ctx)
-		})
-
-	this.repo.init(ctx, app)
-	this.build.init(ctx, app)
-	this.exec.init(ctx, app)
-	this.dependencies.init(ctx, app)
 }
 
 func (this *base) status(ctx context.Context) error {
@@ -245,6 +195,16 @@ func (this *base) commit(ctx context.Context) (string, error) {
 }
 
 func (this *base) resolveCommit(ctx context.Context) (string, error) {
+	if _, err := gos.Stat(sourcebundle.Filename); err == nil {
+		snapshot, err := sourcebundle.Read(gos.DirFS("."))
+		if err != nil {
+			return "", err
+		}
+		if this.rawCommit != "" && this.rawCommit != snapshot.Revision {
+			return "", fmt.Errorf("CI revision differs from source bundle")
+		}
+		return snapshot.Revision, nil
+	}
 	if v := this.rawCommit; v != "" {
 		return v, nil
 	}
