@@ -99,31 +99,11 @@ func ModuleMode(flags string) (string, error) {
 	return mode, nil
 }
 
-var revisionPattern = regexp.MustCompile(`^[0-9a-f]{40}$`)
 var versionPattern = regexp.MustCompile(`^\w[\w.-]{0,127}$`)
 
 func Revision(ctx context.Context, revision string) (string, error) {
-	if _, err := os.Stat(sourcebundle.Filename); err == nil {
-		snapshot, err := sourcebundle.Read(os.DirFS("."))
-		if err != nil {
-			return "", err
-		}
-		if revision != "" && revision != snapshot.Revision {
-			return "", fmt.Errorf("source revision differs from source bundle")
-		}
-		revision = snapshot.Revision
-	}
-	if revision == "" {
-		raw, err := exec.CommandContext(ctx, "git", "rev-parse", "HEAD").Output()
-		if err != nil {
-			return "", fmt.Errorf("provide --revision when building without a Git checkout: %w", err)
-		}
-		revision = strings.TrimSpace(string(raw))
-	}
-	if !revisionPattern.MatchString(revision) {
-		return "", fmt.Errorf("invalid source revision %q: expected 40 lowercase hex digits", revision)
-	}
-	return revision, nil
+	info, err := sourcebundle.Inspect(ctx, ".", sourcebundle.SourceOptions{Revision: revision})
+	return info.Revision, err
 }
 
 func BuildTime() (time.Time, error) {

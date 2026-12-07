@@ -60,3 +60,49 @@ func TestInstalledPackageInventoryDoesNotPromoteBundledFixtures(t *testing.T) {
 		t.Fatal("a bundled fixture was promoted to a locked dependency")
 	}
 }
+
+func TestOriginalGoLicenseEvidenceIsNotDiscoveredAsProjectPackages(t *testing.T) {
+	module, snapshot := t.TempDir(), t.TempDir()
+	originals := map[string]string{
+		"LICENSE":                             "Original copyright\r\n",
+		"pkg/validation/spec/license.go":      "// Original copyright\r\npackage spec\r\nvar _ = missingUpstreamSymbol\r\n",
+		"pkg/validation/spec/license_test.go": "// Original copyright\r\npackage spec\r\n",
+	}
+	for name, content := range originals {
+		target := filepath.Join(module, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(target), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(target, []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	evidence, err := licenseEvidence(module)
+	if err != nil || len(evidence) != len(originals) {
+		t.Fatal("original Go evidence was omitted", evidence, err)
+	}
+	files, paths, err := storeEvidence(snapshot, "go:example.org/upstream@v1", module, evidence)
+	if err != nil || len(files) != len(originals) || len(paths) != len(originals) {
+		t.Fatal(files, paths, err)
+	}
+	for _, file := range files {
+		raw, err := os.ReadFile(file.source)
+		relative := strings.SplitN(file.name, "/", 4)
+		if err != nil || len(relative) != 4 || !strings.HasPrefix(relative[2], "_") ||
+			string(raw) != originals[relative[3]] {
+			t.Fatal("original evidence names or bytes changed", file.name, err)
+		}
+	}
+	for name, content := range map[string]string{
+		"go.mod":  "module example.org/project\n",
+		"main.go": "package project\n",
+	} {
+		if err := os.WriteFile(filepath.Join(snapshot, name), []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	raw, err := command(t.Context(), snapshot, acquisitionEnvironment(t.TempDir()), "go", "list", "./...")
+	if err != nil || strings.TrimSpace(string(raw)) != "example.org/project" {
+		t.Fatalf("passive license evidence became a project package: %v\n%s", err, raw)
+	}
+}

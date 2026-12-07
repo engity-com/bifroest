@@ -57,6 +57,7 @@ func TestBuildToolCatalogQueriesAndRuntimeGuards(t *testing.T) {
 		{"tool-versions", "--root=" + root},
 		{"tool-versions", "--root=" + root, "--name=bun"},
 		{"check-bun", "--root=" + root, "--version=1.4.5"},
+		{"source-info", "--root=" + root, "--revision=" + strings.Repeat("a", 40)},
 	} {
 		if err := run(t.Context(), args); err != nil {
 			t.Fatal(args, err)
@@ -66,6 +67,9 @@ func TestBuildToolCatalogQueriesAndRuntimeGuards(t *testing.T) {
 		{"tool-versions", "--root=" + root, "--name=missing"},
 		{"check-bun", "--root=" + root, "--version=99.0.0"},
 		{"tool-versions", "--root=" + root, "unexpected"},
+		{"source-info", "--root=" + root, "--revision=invalid"},
+		{"source-info", "--root=" + root, "--input=../outside"},
+		{"source-info", "--root=" + root, "unexpected"},
 	} {
 		if err := run(t.Context(), args); err == nil {
 			t.Fatal("invalid catalog/runtime input accepted", args)

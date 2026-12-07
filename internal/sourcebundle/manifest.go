@@ -59,15 +59,24 @@ func Read(root fs.FS) (*Manifest, error) {
 	if err != nil {
 		return nil, err
 	}
-	var result Manifest
+	type manifestFields Manifest
+	var decoded struct {
+		manifestFields
+		Dirty *bool `json:"dirty"`
+	}
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&result); err != nil {
+	if err := decoder.Decode(&decoded); err != nil {
 		return nil, fmt.Errorf("invalid source bundle: %w", err)
 	}
 	if err := decoder.Decode(new(any)); err != io.EOF {
 		return nil, fmt.Errorf("source bundle manifest has trailing data")
 	}
+	if decoded.Dirty == nil {
+		return nil, fmt.Errorf("source bundle manifest must explicitly declare its dirty status")
+	}
+	result := Manifest(decoded.manifestFields)
+	result.Dirty = *decoded.Dirty
 	if err := result.Validate(); err != nil {
 		return nil, err
 	}

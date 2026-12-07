@@ -1,17 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import {
-    existsSync,
-    lstatSync,
-    readdirSync,
-    readFileSync,
-    realpathSync,
-    writeFileSync,
-} from 'node:fs';
+import { lstatSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
-import { buildCommand } from './build-command.ts';
+import { buildCommand, type SourceInfo } from './build-command.ts';
 import type { FrontendComponent, FrontendComponents } from './frontend-notices.ts';
 
 interface RuntimeComponents {
@@ -296,6 +289,8 @@ export function captureBrowserInputs(
         'internal/build/licensing/browser.go',
         'internal/build/licensing/notices.go',
         'internal/toolcatalog/catalog.go',
+        'internal/sourcebundle/manifest.go',
+        'internal/sourcebundle/source.go',
         'cmd/build/build-binary-single.go',
         'cmd/build-single/main.go',
         'internal/build/single/build.go',
@@ -344,23 +339,17 @@ export function captureBrowserInputs(
         inputNames.push(path);
     }
     const inputs = [...new Set(inputNames)].sort().map((name) => fingerprint(root, name));
-    const snapshotPath = join(root, 'source-bundle.json');
-    const snapshot = existsSync(snapshotPath)
-        ? JSON.parse(readFileSync(snapshotPath, 'utf8'))
-        : undefined;
-    if (snapshot !== undefined) {
-        if (
-            snapshot.schemaVersion !== 1 ||
-            !/^[0-9a-f]{40}$/u.test(snapshot.revision) ||
-            typeof snapshot.dirty !== 'boolean' ||
-            (sourceRevision !== undefined && sourceRevision !== snapshot.revision)
-        ) {
-            throw new Error('Invalid or mismatched source bundle metadata');
-        }
+    const metadata = buildCommand<SourceInfo>(
+        'source-info',
+        [
+            ...(sourceRevision === undefined ? [] : [`--revision=${sourceRevision}`]),
+            ...inputs.map((input) => `--input=${input.name}`),
+        ],
+        root,
+    );
+    if (metadata.kind === 'bundle') {
         for (const input of inputs) {
-            const expected = snapshot.files.find(
-                (file: { name: string }) => file.name === input.name,
-            );
+            const expected = metadata.inputs?.find((file) => file.name === input.name);
             if (
                 expected === undefined ||
                 expected.sha256 !== input.sha256 ||
@@ -370,29 +359,7 @@ export function captureBrowserInputs(
             }
         }
     }
-    const revision =
-        snapshot?.revision ??
-        sourceRevision ??
-        execFileSync('git', ['rev-parse', 'HEAD'], {
-            cwd: root,
-            encoding: 'utf8',
-        }).trim();
-    // A packager-supplied revision is metadata, not evidence of a clean Git
-    // checkout. Keep release CI's existing clean-input requirement intact.
-    const dirty =
-        snapshot?.dirty ??
-        (sourceRevision !== undefined ||
-            execFileSync(
-                'git',
-                [
-                    'status',
-                    '--porcelain',
-                    '--untracked-files=all',
-                    '--',
-                    ...inputs.map((input) => input.name),
-                ],
-                { cwd: root, encoding: 'utf8' },
-            ).trim() !== '');
+    const { revision, dirty } = metadata;
     const bun = execFileSync('bun', ['--version'], { cwd: root, encoding: 'utf8' }).trim();
     if (
         !buildCommand<boolean>('check-bun', [`--version=${bun}`], root) ||

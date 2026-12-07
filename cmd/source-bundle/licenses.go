@@ -130,7 +130,10 @@ func npmLicenseEvidence(root, stage, identity, directory, name, version, license
 
 func storeEvidence(stage, identity, directory string, names []string) ([]inputFile, []string, error) {
 	id := sha256.Sum256([]byte(identity))
-	prefix := "offline/licenses/" + hex.EncodeToString(id[:])
+	// Evidence can include original license.go/license_test.go files. Keep
+	// their names and bytes, but exclude these passive copies from Go's ./...
+	// package discovery through the standard underscore-directory convention.
+	prefix := "offline/licenses/_" + hex.EncodeToString(id[:])
 	var files []inputFile
 	var paths []string
 	for _, name := range names {

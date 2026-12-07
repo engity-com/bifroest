@@ -13,6 +13,7 @@ import (
 	bib "github.com/engity-com/bifroest/internal/build"
 	"github.com/engity-com/bifroest/internal/build/licensing"
 	"github.com/engity-com/bifroest/internal/build/single"
+	"github.com/engity-com/bifroest/internal/sourcebundle"
 	"github.com/engity-com/bifroest/internal/toolcatalog"
 )
 
@@ -30,6 +31,28 @@ func main() {
 }
 
 func run(ctx context.Context, args []string) error {
+	if len(args) > 0 && args[0] == "source-info" {
+		flags := flag.NewFlagSet("source-info", flag.ContinueOnError)
+		root := flags.String("root", ".", "Project root.")
+		options := sourcebundle.SourceOptions{}
+		flags.StringVar(&options.Revision, "revision", "", "Optional source revision metadata.")
+		flags.BoolVar(&options.Files, "files", false, "Include the project-owned source file inventory.")
+		flags.Func("input", "One fingerprinted project input; may be repeated.", func(name string) error {
+			options.Inputs = append(options.Inputs, name)
+			return nil
+		})
+		if err := flags.Parse(args[1:]); err != nil {
+			return err
+		}
+		if flags.NArg() != 0 {
+			return fmt.Errorf("unexpected source-info arguments")
+		}
+		info, err := sourcebundle.Inspect(ctx, *root, options)
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(os.Stdout).Encode(info)
+	}
 	if len(args) > 0 && args[0] == "check-tools" {
 		if len(args) != 1 {
 			return fmt.Errorf("check-tools accepts no arguments")

@@ -34,3 +34,12 @@ export interface BrowserGoLicenseModule {
     license: string;
     files: { path: string; sha256: string; text: string }[];
 }
+
+export interface SourceInfo {
+    kind: 'bundle' | 'git' | 'provided';
+    revision: string;
+    dirty: boolean;
+    sourceDateEpoch?: number;
+    files?: string[];
+    inputs?: { name: string; sha256: string; size: number; mode: number }[];
+}

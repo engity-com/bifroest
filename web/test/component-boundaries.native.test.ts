@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { buildCommand } from '../scripts/build-command.ts';
+import { buildCommand, type SourceInfo } from '../scripts/build-command.ts';
 import { required } from './required.ts';
 
 const source = fileURLToPath(new URL('../src/', import.meta.url));
@@ -117,20 +117,47 @@ test('browser fixture globals resolve when an editor checks a single entry point
     }
 });
 
+function projectFiles(root: string): string[] {
+    return required(buildCommand<SourceInfo>('source-info', [`--root=${root}`, '--files']).files);
+}
+
 test('project-owned Bun scripts use TypeScript rather than mjs', () => {
     const root = fileURLToPath(new URL('../../', import.meta.url));
-    const paths = execFileSync(
-        'git',
-        ['ls-files', '--cached', '--others', '--exclude-standard', '-z'],
-        {
-            cwd: root,
-            encoding: 'utf8',
-        },
-    ).split('\0');
+    const paths = projectFiles(root);
     assert.deepEqual(
-        paths.filter((path) => path.endsWith('.mjs') && existsSync(join(root, path))),
+        paths.filter((path) => path.endsWith('.mjs')),
         [],
     );
+});
+
+test('project-owned file discovery uses bundle metadata without Git and omits third-party evidence', (t) => {
+    const root = mkdtempSync(join(tmpdir(), 'bifroest-project-files-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const filename = join(root, 'source-bundle.json');
+    const names = [
+        'offline/licenses/_upstream/original.mjs',
+        'vendor/upstream/tool.mjs',
+        'web/scripts/build-command.ts',
+        'web/test/project.mjs',
+    ];
+    const snapshot = {
+        schemaVersion: 1,
+        revision: 'a'.repeat(40),
+        version: 'test',
+        sourceDateEpoch: 0,
+        dirty: false,
+        files: names.map((name) => ({ name, size: 0, mode: 0o644, sha256: '0'.repeat(64) })),
+    };
+    writeFileSync(filename, JSON.stringify(snapshot));
+    assert.deepEqual(projectFiles(root), names.slice(2));
+    assert.deepEqual(
+        projectFiles(root).filter((name) => name.endsWith('.mjs')),
+        ['web/test/project.mjs'],
+    );
+    writeFileSync(filename, JSON.stringify({ schemaVersion: 2, files: [] }));
+    assert.throws(() => projectFiles(root), /source bundle/u);
+    writeFileSync(filename, JSON.stringify({ ...snapshot, files: [{ name: 7 }] }));
+    assert.throws(() => projectFiles(root), /source bundle/u);
 });
 
 function files(directory: string): string[] {
