@@ -19,7 +19,8 @@ class SourceBuildInstructionsTest(TestCase):
             self.assertIn(heading, quickstart)
         self.assertLess(len(page.splitlines()), 130)
         for detail in ['GOCACHE', 'BIFROEST_TEST_', 'LicenseRef-', 'source-bundle.json',
-                       'TarExcludes', '7z x -so']:
+                       'TarExcludes', '7z x -so', 'awk ', '[regex]', 'try {', 'finally',
+                       'Push-Location', 'set -eu']:
             self.assertNotIn(detail, page)
         for step in ['1. **Open a terminal', '2. **Build', '3. **Check the result']:
             self.assertIn(step, quickstart)
@@ -27,6 +28,7 @@ class SourceBuildInstructionsTest(TestCase):
         self.assertNotIn('[table above]', page)
         for heading in ['### Linux', '### macOS', '### Windows (PowerShell)']:
             self.assertIn(heading, page)
+        self.assertNotIn('bifroest-source/source', quickstart)
         self.assertIn('https://bifroest.engity.org/setup/source-builds/#download', quickstart)
 
     def test_offline_quickstart_uses_the_root_scripts_and_pinned_tools(self):
@@ -36,8 +38,12 @@ class SourceBuildInstructionsTest(TestCase):
             if line.startswith('tool_version_'):
                 key, value = line.split(':', 1)
                 catalog[key.removeprefix('tool_version_')] = value.strip().strip('"')
-        for tool, name in [('Go', 'go'), ('Bun', 'bun'), ('go-licenses', 'go_licenses')]:
-            self.assertIn(f'| {tool} | `{catalog[name]}` |', page)
+        for tool, name, url in [
+            ('Go', 'go', 'https://go.dev/dl/'),
+            ('Bun', 'bun', 'https://bun.sh/docs/installation'),
+            ('go-licenses', 'go_licenses', 'https://github.com/google/go-licenses'),
+        ]:
+            self.assertIn(f'| [{tool}]({url}) | `{catalog[name]}` |', page)
         for command in ['./build.sh', 'build.cmd', r'.\build.ps1', '--os linux --arch amd64']:
             self.assertIn(command, page)
         self.assertNotIn('mise run', page)

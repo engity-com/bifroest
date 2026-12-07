@@ -1,12 +1,7 @@
 import copy
-import hashlib
-import io
 import json
 import os
 import re
-import shutil
-import subprocess
-import tarfile
 from pathlib import Path
 from runpy import run_path
 from tempfile import TemporaryDirectory
@@ -645,10 +640,10 @@ class DocsDistributionTest(TestCase):
         page = self.render_page('setup/source-builds.md')
         self.assertNotIn('<table', page)
         self.assertNotIn('<<bundle.', page)
-        for link in links:
-            self.assertIn("'" + link.attrib['href'] + "'", page)
-        self.assertEqual(3, page.count("archive = '" + manifest['sourceBundle'] + "'") +
-                         page.count("archive='" + manifest['sourceBundle'] + "'"))
+        self.assertEqual(3, page.count("'" + links[0].attrib['href'] + "'"))
+        self.assertEqual(3, page.count('[the checksum file](' + links[1].attrib['href'] + ')'))
+        self.assertEqual(3, page.count('entry for `' + manifest['sourceBundle'] + '`'))
+        self.assertNotIn('do both before extracting', page)
 
     def test_download_matrix_has_one_universal_source_bundle_row(self):
         manifest = self.manifest()
@@ -667,122 +662,50 @@ class DocsDistributionTest(TestCase):
                 self.assertIn('all platforms', download.attrib['aria-label'])
                 self.assertEqual('source.svg', download.find(SVG + 'svg').attrib['data-icon'])
 
-    def source_command_fixture(self):
-        if not shutil.which('zstd'):
-            self.skipTest('zstd is required to exercise source archive extraction')
+    def test_source_instructions_render_short_separate_steps_with_manual_verification(self):
         manifest = self.manifest()
         self.write_manifest(manifest)
-        archive = self.directory / manifest['sourceBundle']
-        tar = self.directory / 'fixture.tar'
-        content = b'verified source contents\n'
-        with tarfile.open(tar, 'w') as stream:
-            member = tarfile.TarInfo('verified-source.txt')
-            member.size = len(content)
-            stream.addfile(member, io.BytesIO(content))
-        subprocess.run(['zstd', '-q', str(tar), '-o', str(archive)], check=True)
-        digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-        checksums = self.directory / 'fixture-checksums.txt'
-        checksums.write_text(f'{"f" * 64}  unrelated-release-asset.zip\n{digest}  {archive.name}\n')
-        environment = dict(os.environ, BIFROEST_TEST_ARCHIVE=str(archive),
-                           BIFROEST_TEST_CHECKSUMS=str(checksums))
-        commands = re.findall(r'```(?:sh|powershell)\n(.*?)```',
-                              self.render_page('setup/source-builds.md'), re.DOTALL)
-        self.assertEqual(3, len(commands))
-        return commands, environment, checksums
-
-    def run_source_command_cases(self, commands, environment, checksums, invoke):
-        original = checksums.read_text()
-        for case in ['valid', 'mismatch', 'missing', 'download-failed', 'existing-directory']:
-            with self.subTest(case=case):
-                directory = self.directory / ('caller with spaces-' + case)
-                directory.mkdir()
-                bundle_directory = directory / 'bifroest-source'
-                checksums.write_text(original)
-                if case == 'mismatch':
-                    lines = original.splitlines()
-                    lines[-1] = '0' * 64 + lines[-1][64:]
-                    checksums.write_text('\n'.join(lines) + '\n')
-                elif case == 'missing':
-                    checksums.write_text(original.splitlines()[0] + '\n')
-                elif case == 'existing-directory':
-                    bundle_directory.mkdir()
-                    (bundle_directory / 'keep.txt').write_text('existing user data')
-                result = invoke(commands, directory, dict(environment, BIFROEST_TEST_DOWNLOAD_FAIL=str(
-                    int(case == 'download-failed'))))
-                extracted = bundle_directory / 'source/verified-source.txt'
-                if case == 'valid':
-                    self.assertEqual(0, result.returncode, result.stdout)
-                    self.assertEqual('verified source contents\n', extracted.read_text())
-                else:
-                    self.assertNotEqual(0, result.returncode, result.stdout)
-                    self.assertFalse((bundle_directory / 'source').exists(), result.stdout)
-                if case == 'existing-directory':
-                    self.assertEqual(['keep.txt'], sorted(p.name for p in bundle_directory.iterdir()))
-                    self.assertEqual('existing user data', (bundle_directory / 'keep.txt').read_text())
-
-    def check_posix_source_commands(self, platform, checksum_tool):
-        for tool in ['sh', 'tar', checksum_tool]:
-            if not shutil.which(tool):
-                self.skipTest(f'{tool} is required for the {platform} command example')
-        commands, environment, checksums = self.source_command_fixture()
-        bin = self.directory / 'provided tools'
-        bin.mkdir()
-        curl = bin / 'curl'
-        curl.write_text("""#!/bin/sh
-set -eu
-if [ "$BIFROEST_TEST_DOWNLOAD_FAIL" = 1 ]; then exit 22; fi
-case "$3" in
-    checksums.txt) cp "$BIFROEST_TEST_CHECKSUMS" "$3" ;;
-    *) cp "$BIFROEST_TEST_ARCHIVE" "$3" ;;
-esac
-""")
-        curl.chmod(0o755)
-        environment['PATH'] = str(bin) + os.pathsep + environment['PATH']
-        self.run_source_command_cases(commands[platform], environment, checksums,
-                                      lambda script, cwd, env: subprocess.run(
-                                          ['sh', '-c', script], cwd=cwd, env=env, text=True,
-                                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=30))
-
-    def test_linux_source_commands_verify_and_extract_or_fail_closed(self):
-        self.check_posix_source_commands(0, 'sha256sum')
-
-    def test_macos_source_commands_verify_and_extract_or_fail_closed(self):
-        self.check_posix_source_commands(1, 'shasum')
-
-    def test_powershell_source_commands_verify_and_extract_or_fail_closed(self):
-        powershell = shutil.which('pwsh') or (shutil.which('powershell.exe') if os.name == 'nt' else None)
-        sevenzip = shutil.which('7zz') or shutil.which('7z')
-        if not powershell or not sevenzip:
-            self.skipTest('native PowerShell and 7-Zip are required for the Windows example')
-        probe = subprocess.run([powershell, '-NoLogo', '-NoProfile', '-Command', 'exit 0'],
-                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=30)
-        if probe.returncode:
-            self.skipTest('native PowerShell is not configured')
-        commands, environment, checksums = self.source_command_fixture()
-        environment['BIFROEST_TEST_7ZIP'] = sevenzip
-        prefix = """
-function Invoke-WebRequest {
-    param([switch]$UseBasicParsing, [string]$Uri, [string]$OutFile)
-    if ($env:BIFROEST_TEST_DOWNLOAD_FAIL -eq '1') { throw 'Simulated download failure' }
-    $source = if ($OutFile -eq 'checksums.txt') { $env:BIFROEST_TEST_CHECKSUMS } else { $env:BIFROEST_TEST_ARCHIVE }
-    Copy-Item -LiteralPath $source -Destination $OutFile
-}
-function 7z { & $env:BIFROEST_TEST_7ZIP @args }
-$before = (Get-Location).Path
-try {
-"""
-        script = self.directory / 'download example.ps1'
-        script.write_text(prefix + commands[2] + """
-}
-finally {
-    if ((Get-Location).Path -cne $before) { throw 'Caller directory was not restored' }
-}
-""")
-        self.run_source_command_cases(commands[2], environment, checksums,
-                                      lambda _, cwd, env: subprocess.run(
-                                          [powershell, '-NoLogo', '-NoProfile', '-File', str(script)],
-                                          cwd=cwd, env=env, text=True, stdout=subprocess.PIPE,
-                                          stderr=subprocess.STDOUT, timeout=30))
+        source = self.render_page('setup/source-builds.md')
+        source = re.sub(r'^---\n.*?\n---\n', '', source, count=1, flags=re.DOTALL)
+        root = ElementTree.fromstring('<article>' + markdown.markdown(
+            source, extensions=['extra', 'toc', 'pymdownx.superfences'],
+        ) + '</article>')
+        children = list(root)
+        for heading_id, checksum, extraction in [
+            ('linux', 'sha256sum source.tar.zst',
+             ['mkdir bifroest-source', 'tar --zstd -xf source.tar.zst -C bifroest-source']),
+            ('macos', 'shasum -a 256 source.tar.zst',
+             ['zstd -d source.tar.zst', 'mkdir bifroest-source', 'tar -xf source.tar -C bifroest-source']),
+            ('windows-powershell', 'Get-FileHash source.tar.zst -Algorithm SHA256',
+             ['7z x source.tar.zst', '7z x source.tar -obifroest-source']),
+        ]:
+            with self.subTest(platform=heading_id):
+                heading = root.find(f'./h3[@id="{heading_id}"]')
+                self.assertIsNotNone(heading)
+                contents = children[children.index(heading) + 1:]
+                end = next((i for i, node in enumerate(contents) if node.tag in ('h2', 'h3')), len(contents))
+                lists = [node for node in contents[:end] if node.tag == 'ol']
+                self.assertEqual(1, len(lists))
+                steps = lists[0].findall('li')
+                self.assertEqual(3, len(steps))
+                commands = []
+                for step in steps:
+                    blocks = step.findall('.//pre/code')
+                    self.assertEqual(1, len(blocks))
+                    lines = ''.join(blocks[0].itertext()).strip().splitlines()
+                    self.assertLessEqual(len(lines), 3)
+                    commands.append(lines)
+                self.assertEqual(1, len(commands[0]))
+                self.assertIn("'" + self.macros['source_bundle_download']()['url'] + "'", commands[0][0])
+                self.assertIn('source.tar.zst', commands[0][0])
+                self.assertEqual([checksum], commands[1])
+                self.assertEqual(extraction, commands[2])
+                comparison = ''.join(steps[1].itertext())
+                self.assertIn('Manually compare', comparison)
+                self.assertIn(manifest['sourceBundle'], comparison)
+                self.assertIn('Only continue if they match.', comparison)
+                self.assertTrue(any(link.attrib['href'].endswith('/' + manifest['checksumAsset'])
+                                    for link in steps[1].findall('.//a')))
 
     def test_source_download_inventory_rejects_missing_or_invalid_assets(self):
         for invalid in [None, '', '../bundle.tzst', 'bifroest-v1.2.3-source-bundle.zip', 42]:

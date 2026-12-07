@@ -17,75 +17,83 @@ One source bundle covers Linux, macOS and Windows, including dependencies, licen
 
 <% set bundle = source_bundle_download() %>
 <% if bundle %>
-Choose your platform below. Each snippet creates a new `bifroest-source` directory and leaves the verified sources in `bifroest-source/source`. An existing directory is deliberately not reused. Only the source bundle's checksum entry is checked; the other release assets do not need to be downloaded.
+Choose your platform below. Save the archive as `source.tar.zst` in an empty working directory and open a terminal there. Run each step separately, and stop if a command fails.
 
 ### Linux
 
-Requires `curl`, `sha256sum`, GNU `tar` and `zstd` on `PATH`.
+Requires `sha256sum`, GNU `tar` and `zstd` on `PATH`; `curl` is optional.
 
-```sh
-(
-    set -eu
+1. **Download** using the link above, or run:
+
+    ```sh
+    curl -fL '<<bundle.url>>' -o source.tar.zst
+    ```
+
+2. **Check SHA-256:**
+
+    ```sh
+    sha256sum source.tar.zst
+    ```
+
+    Manually compare the displayed hash with the entry for `<<bundle.name>>` in [the checksum file](<<bundle.checksum_url>>). **Only continue if they match.**
+
+3. **Extract** into a new directory:
+
+    ```sh
     mkdir bifroest-source
-    cd bifroest-source
-    archive='<<bundle.name>>'
-    curl -fL -o "$archive" '<<bundle.url>>'
-    curl -fL -o checksums.txt '<<bundle.checksum_url>>'
-    awk -v file="$archive" '$2 == file { print }' checksums.txt |
-        sha256sum --check --strict -
-    mkdir source
-    tar --zstd -xf "$archive" -C source
-)
-```
+    tar --zstd -xf source.tar.zst -C bifroest-source
+    ```
 
 ### macOS
 
-Requires `curl`, `shasum`, `tar` and `zstd` on `PATH`. Install `zstd` before going offline; the standard macOS tools provide the other commands.
+Requires `shasum`, `tar` and `zstd` on `PATH`. Install `zstd` before going offline; the standard macOS tools provide the other commands.
 
-```sh
-(
-    set -eu
+1. **Download** using the link above, or run:
+
+    ```sh
+    curl -fL '<<bundle.url>>' -o source.tar.zst
+    ```
+
+2. **Check SHA-256:**
+
+    ```sh
+    shasum -a 256 source.tar.zst
+    ```
+
+    Manually compare the displayed hash with the entry for `<<bundle.name>>` in [the checksum file](<<bundle.checksum_url>>). **Only continue if they match.**
+
+3. **Extract** into a new directory:
+
+    ```sh
+    zstd -d source.tar.zst
     mkdir bifroest-source
-    cd bifroest-source
-    archive='<<bundle.name>>'
-    curl -fL -o "$archive" '<<bundle.url>>'
-    curl -fL -o checksums.txt '<<bundle.checksum_url>>'
-    awk -v file="$archive" '$2 == file { print }' checksums.txt |
-        shasum -a 256 --check -
-    zstd -d "$archive" -o source.tar
-    mkdir source
-    tar -xf source.tar -C source
-)
-```
+    tar -xf source.tar -C bifroest-source
+    ```
 
 ### Windows (PowerShell)
 
-Requires PowerShell 5.1+ and [7-Zip](https://www.7-zip.org/) with `7z` on `PATH`. Use PowerShell, not CMD, for this snippet. The two extraction commands avoid a binary pipeline, which Windows PowerShell 5.1 would corrupt.
+Requires PowerShell 5.1+ and [7-Zip](https://www.7-zip.org/) with `7z` on `PATH`. Use PowerShell, not CMD.
 
-```powershell
-& {
-    $ErrorActionPreference = 'Stop'
-    New-Item -ItemType Directory 'bifroest-source' | Out-Null
-    Push-Location 'bifroest-source'
-    try {
-        $archive = '<<bundle.name>>'
-        Invoke-WebRequest -UseBasicParsing -Uri '<<bundle.url>>' -OutFile 'source.tar.zst'
-        Invoke-WebRequest -UseBasicParsing -Uri '<<bundle.checksum_url>>' -OutFile 'checksums.txt'
-        $pattern = '^[0-9a-fA-F]{64}  ' + [regex]::Escape($archive) + '$'
-        $entry = @(Get-Content 'checksums.txt' | Where-Object { $_ -match $pattern })
-        if ($entry.Count -ne 1) { throw 'Expected exactly one source bundle checksum.' }
-        $actual = (Get-FileHash -Algorithm SHA256 'source.tar.zst').Hash
-        if ($actual -ine $entry[0].Substring(0, 64)) { throw 'SHA-256 mismatch.' }
-        & 7z x 'source.tar.zst'
-        if ($LASTEXITCODE -ne 0) { throw 'Zstandard extraction failed.' }
-        & 7z x 'source.tar' '-osource'
-        if ($LASTEXITCODE -ne 0) { throw 'TAR extraction failed.' }
-    }
-    finally {
-        Pop-Location
-    }
-}
-```
+1. **Download** using the link above, or run:
+
+    ```powershell
+    Invoke-WebRequest -UseBasicParsing -Uri '<<bundle.url>>' -OutFile source.tar.zst
+    ```
+
+2. **Check SHA-256:**
+
+    ```powershell
+    Get-FileHash source.tar.zst -Algorithm SHA256
+    ```
+
+    Manually compare the displayed hash with the entry for `<<bundle.name>>` in [the checksum file](<<bundle.checksum_url>>). **Only continue if they match.**
+
+3. **Extract** into a new directory:
+
+    ```powershell
+    7z x source.tar.zst
+    7z x source.tar -obifroest-source
+    ```
 <% endif %>
 
 --8<-- "source-bundle.md:build"

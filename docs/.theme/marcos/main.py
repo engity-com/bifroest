@@ -753,9 +753,8 @@ def define_env(env: MacrosPlugin):
     def source_downloads() -> str:
         bundle = source_bundle_download()
         if bundle:
-            return (f'Download and verify [the source archive]({bundle["url"]}) using '
-                    f"[the release's SHA-256 checksums]({bundle['checksum_url']}). "
-                    'The snippets below do both before extracting anything.')
+            return (f'Download [the source archive]({bundle["url"]}). Find its expected hash in '
+                    f"[the release's SHA-256 checksums]({bundle['checksum_url']}).")
         if pos.getenv('RELEASE_MANIFEST_FILE'):
             return f'No source bundle is published for this release. Browse [the release page]({release_url()}).'
         # A local, unversioned preview cannot know the versioned asset filename.
