@@ -139,7 +139,7 @@ run = "go run ./test/policyci --output var/policy-ci"
 
 [tasks."test:tls:helm"]
 tools = { go = "{{ vars.tool_version_go }}", helm = "{{ vars.tool_version_helm }}" }
-description = "Render TLS/chart modes with Helm 4.3.2 and validate configurations using the Go resolver."
+description = "Render TLS/chart modes with the pinned Helm version and validate configurations using the Go resolver."
 run = "go test -v -count=1 -tags=helm_integration ./test/helm"
 
 [tasks."test:policy:oci"]
