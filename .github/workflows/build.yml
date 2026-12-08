@@ -93,11 +93,11 @@ jobs:
           BOOTSTRAP_SHA256: ${{ fromJSON(inputs.source-bundle).bootstrap-sha256 }}
         run: |
           set -euo pipefail
-          test "$SCHEMA" = 1
-          [[ "$FILE" =~ ^bifroest-[A-Za-z0-9._-]+-source-bundle\.tzst$ ]]
-          [[ "$SHA256" =~ ^[0-9a-f]{64}$ ]]
-          [[ "$EPOCH" =~ ^[0-9]+$ ]]
-          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          test "$SCHEMA" = 1 || exit 1
+          [[ "$FILE" =~ ^bifroest-[A-Za-z0-9._-]+-source-bundle\.tzst$ ]] || exit 1
+          [[ "$SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
+          [[ "$EPOCH" =~ ^[0-9]+$ ]] || exit 1
+          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
 
   browser:
     name: Browser assets and inventory
@@ -123,7 +123,7 @@ jobs:
           BOOTSTRAP_SHA256: ${{ fromJSON(needs.source-bundle.outputs.metadata).bootstrap-sha256 }}
         run: |
           set -euo pipefail
-          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
           printf '%s  .github/actions/source-bundle/action.yml\n' "$BOOTSTRAP_SHA256" | sha256sum --check -
       - name: Verify and selectively extract source bundle
         uses: ./.github/actions/source-bundle
@@ -192,7 +192,7 @@ jobs:
           BOOTSTRAP_SHA256: ${{ fromJSON(needs.source-bundle.outputs.metadata).bootstrap-sha256 }}
         run: |
           set -euo pipefail
-          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
           printf '%s  .github/actions/source-bundle/action.yml\n' "$BOOTSTRAP_SHA256" | sha256sum --check -
       - name: Verify and selectively extract source bundle
         uses: ./.github/actions/source-bundle
@@ -287,7 +287,7 @@ jobs:
           BOOTSTRAP_SHA256: ${{ fromJSON(needs.source-bundle.outputs.metadata).bootstrap-sha256 }}
         run: |
           set -euo pipefail
-          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
           printf '%s  .github/actions/source-bundle/action.yml\n' "$BOOTSTRAP_SHA256" | sha256sum --check -
       - name: Verify and selectively extract source bundle
         uses: ./.github/actions/source-bundle
@@ -354,7 +354,7 @@ jobs:
           BOOTSTRAP_SHA256: ${{ fromJSON(needs.source-bundle.outputs.metadata).bootstrap-sha256 }}
         run: |
           set -euo pipefail
-          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
           printf '%s  .github/actions/source-bundle/action.yml\n' "$BOOTSTRAP_SHA256" | sha256sum --check -
       - name: Verify and selectively extract source bundle
         uses: ./.github/actions/source-bundle
@@ -431,7 +431,7 @@ jobs:
           BOOTSTRAP_SHA256: ${{ fromJSON(needs.source-bundle.outputs.metadata).bootstrap-sha256 }}
         run: |
           set -euo pipefail
-          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
           checksum=(sha256sum)
           if [[ "${RUNNER_OS:-}" == macOS ]]; then checksum=(shasum -a 256); fi
           printf '%s  .github/actions/source-bundle/action.yml\n' "$BOOTSTRAP_SHA256" | "${checksum[@]}" --check -
@@ -512,7 +512,7 @@ jobs:
           BOOTSTRAP_SHA256: ${{ fromJSON(needs.source-bundle.outputs.metadata).bootstrap-sha256 }}
         run: |
           set -euo pipefail
-          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
           checksum=(sha256sum)
           if [[ "${RUNNER_OS:-}" == macOS ]]; then checksum=(shasum -a 256); fi
           printf '%s  .github/actions/source-bundle/action.yml\n' "$BOOTSTRAP_SHA256" | "${checksum[@]}" --check -
@@ -581,7 +581,7 @@ jobs:
           BOOTSTRAP_SHA256: ${{ fromJSON(needs.source-bundle.outputs.metadata).bootstrap-sha256 }}
         run: |
           set -euo pipefail
-          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
           checksum=(sha256sum)
           if [[ "${RUNNER_OS:-}" == macOS ]]; then checksum=(shasum -a 256); fi
           printf '%s  .github/actions/source-bundle/action.yml\n' "$BOOTSTRAP_SHA256" | "${checksum[@]}" --check -
@@ -643,7 +643,7 @@ jobs:
           BOOTSTRAP_SHA256: ${{ fromJSON(needs.source-bundle.outputs.metadata).bootstrap-sha256 }}
         run: |
           set -euo pipefail
-          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
           printf '%s  .github/actions/source-bundle/action.yml\n' "$BOOTSTRAP_SHA256" | sha256sum --check -
       - name: Verify and selectively extract source bundle
         uses: ./.github/actions/source-bundle
@@ -706,7 +706,7 @@ jobs:
           BOOTSTRAP_SHA256: ${{ fromJSON(needs.source-bundle.outputs.metadata).bootstrap-sha256 }}
         run: |
           set -euo pipefail
-          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
           printf '%s  .github/actions/source-bundle/action.yml\n' "$BOOTSTRAP_SHA256" | sha256sum --check -
       - name: Verify and selectively extract source bundle
         uses: ./.github/actions/source-bundle
@@ -790,7 +790,7 @@ jobs:
           BOOTSTRAP_SHA256: ${{ fromJSON(needs.source-bundle.outputs.metadata).bootstrap-sha256 }}
         run: |
           set -euo pipefail
-          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
           printf '%s  .github/actions/source-bundle/action.yml\n' "$BOOTSTRAP_SHA256" | sha256sum --check -
       - name: Verify and selectively extract source bundle
         uses: ./.github/actions/source-bundle
@@ -858,7 +858,7 @@ jobs:
           BOOTSTRAP_SHA256: ${{ fromJSON(needs.source-bundle.outputs.metadata).bootstrap-sha256 }}
         run: |
           set -euo pipefail
-          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
           printf '%s  .github/actions/source-bundle/action.yml\n' "$BOOTSTRAP_SHA256" | sha256sum --check -
       - name: Verify and selectively extract source bundle
         uses: ./.github/actions/source-bundle
@@ -916,7 +916,7 @@ jobs:
           BOOTSTRAP_SHA256: ${{ fromJSON(needs.source-bundle.outputs.metadata).bootstrap-sha256 }}
         run: |
           set -euo pipefail
-          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
           checksum=(sha256sum)
           if [[ "${RUNNER_OS:-}" == macOS ]]; then checksum=(shasum -a 256); fi
           printf '%s  .github/actions/source-bundle/action.yml\n' "$BOOTSTRAP_SHA256" | "${checksum[@]}" --check -
@@ -1003,7 +1003,7 @@ jobs:
           BOOTSTRAP_SHA256: ${{ fromJSON(needs.source-bundle.outputs.metadata).bootstrap-sha256 }}
         run: |
           set -euo pipefail
-          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
           printf '%s  .github/actions/source-bundle/action.yml\n' "$BOOTSTRAP_SHA256" | sha256sum --check -
       - name: Verify and selectively extract source bundle
         uses: ./.github/actions/source-bundle
@@ -1076,7 +1076,7 @@ jobs:
           BOOTSTRAP_SHA256: ${{ fromJSON(needs.source-bundle.outputs.metadata).bootstrap-sha256 }}
         run: |
           set -euo pipefail
-          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
           printf '%s  .github/actions/source-bundle/action.yml\n' "$BOOTSTRAP_SHA256" | sha256sum --check -
       - name: Verify and selectively extract source bundle
         uses: ./.github/actions/source-bundle
@@ -1218,7 +1218,7 @@ jobs:
           BOOTSTRAP_SHA256: ${{ fromJSON(needs.source-bundle.outputs.metadata).bootstrap-sha256 }}
         run: |
           set -euo pipefail
-          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
           printf '%s  .github/actions/source-bundle/action.yml\n' "$BOOTSTRAP_SHA256" | sha256sum --check -
       - name: Verify and selectively extract source bundle
         if: *finalize-packages

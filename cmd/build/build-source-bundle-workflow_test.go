@@ -29,6 +29,8 @@ func assertSourceConsumer(t *testing.T, job goJobsWorkflowJob) {
 		case "Verify snapshot bootstrap action":
 			verified = i
 			require.Equal(t, "${{ fromJSON(needs.source-bundle.outputs.metadata).bootstrap-sha256 }}", step.Env["BOOTSTRAP_SHA256"])
+			require.Contains(t, step.Run, `[[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1`,
+				"metadata guards must also fail closed with macOS Bash 3")
 			require.Contains(t, step.Run, "sha256sum")
 			require.Contains(t, step.Run, "--check -")
 			require.Contains(t, step.Run, ".github/actions/source-bundle/action.yml")
@@ -118,7 +120,10 @@ func TestSourceBundleHandoffRejectsIncompleteOrUnsafeMetadata(t *testing.T) {
 			if invalid.name != "" {
 				env[invalid.name] = invalid.value
 			}
-			command := goexec.CommandContext(t.Context(), bash, "-c", step.Run)
+			// Bash 3 does not apply errexit to every failing compound command.
+			// Metadata rejection must be explicit, not depend on set -e.
+			script := strings.Replace(step.Run, "set -euo pipefail", "set -uo pipefail", 1)
+			command := goexec.CommandContext(t.Context(), bash, "-c", script)
 			for _, entry := range os.Environ() {
 				name, _, _ := strings.Cut(entry, "=")
 				if _, replaced := env[name]; !replaced {
@@ -168,6 +173,16 @@ func TestSourceBundleActionOwnsTheVerifiedStreamingRestore(t *testing.T) {
 	require.Contains(t, extract.Run, "Windows) sevenzip=7z")
 	require.Equal(t, "${{ fromJSON(inputs.bundle).sha256 }}", extract.Env["BUNDLE_SHA256"])
 	require.Equal(t, "${{ inputs.profile }}", extract.Env["PROFILE"])
+	for _, check := range []string{
+		`test "$BUNDLE_SCHEMA" = 1`,
+		`[[ "$BUNDLE_FILE" =~ ^bifroest-[A-Za-z0-9._-]+-source-bundle\.tzst$ ]]`,
+		`[[ "$BUNDLE_SHA256" =~ ^[0-9a-f]{64}$ ]]`,
+		`[[ "$BUNDLE_EPOCH" =~ ^[0-9]+$ ]]`,
+		`[[ "$SEVENZIP_VERSION" =~ ^[0-9]+(\.[0-9]+)+$ ]]`,
+	} {
+		require.Contains(t, extract.Run, check+" || exit 1",
+			"reject invalid metadata before any tool installation or extraction")
+	}
 	preparation := readGoJobsWorkflowFile(t, "source-bundle.yml")["bundle"]
 	var upload goJobsWorkflowStep
 	found := false

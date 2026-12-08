@@ -150,7 +150,9 @@ func TestOfflineBuildBootstraps(t *testing.T) {
 			t.Fatal(err)
 		}
 		drivers = append(drivers, driver{"cmd", "build.cmd", func(ctx context.Context, script string, args []string) *exec.Cmd {
-			return exec.CommandContext(ctx, path, append([]string{"/d", "/c", script}, args...)...)
+			// CALL prevents CMD's /C quote stripping from splitting a script
+			// path containing spaces before the batch file can run.
+			return exec.CommandContext(ctx, path, append([]string{"/d", "/c", "call", script}, args...)...)
 		}})
 	}
 	for _, d := range drivers {
@@ -223,7 +225,17 @@ func TestOfflineBuildBootstraps(t *testing.T) {
 					if !slices.Equal(expected, invocation.Args) {
 						t.Fatal(invocation.Args)
 					}
-					if invocation.Directory != root {
+					actualDirectory, err := os.Stat(invocation.Directory)
+					if err != nil {
+						t.Fatal(err)
+					}
+					expectedDirectory, err := os.Stat(root)
+					if err != nil {
+						t.Fatal(err)
+					}
+					// macOS /var symlinks and Windows 8.3 paths can name the
+					// same directory differently in the child process.
+					if !os.SameFile(actualDirectory, expectedDirectory) {
 						t.Fatal(invocation.Directory, root)
 					}
 					environment := map[string]string{}
