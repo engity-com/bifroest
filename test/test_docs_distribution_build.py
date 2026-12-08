@@ -39,6 +39,25 @@ class DistributionBuildTest(TestCase):
         self.assertIn('BIFROEST_SOURCE_WITH_WEBUI_BUNDLE_SHA256', self.jobs['assemble']['env'])
         self.assertIn('BIFROEST_SOURCE_WITH_WEBUI_BUNDLE_SHA256', self.jobs['package']['env'])
 
+    def test_prepared_source_archive_path_is_resolved_on_the_assembly_step(self):
+        job = self.jobs['assemble']
+        key = 'BIFROEST_SOURCE_WITH_WEBUI_BUNDLE_ARCHIVE'
+        self.assertNotIn(key, job['env'], 'runner.temp is not available in job-level env')
+        download = next(step for step in job['steps']
+                        if step.get('name') == 'Download exact prepared WebUI source bundle')
+        prepare = next(step for step in job['steps'] if step.get('id') == 'prepare')
+        self.assertEqual(download['with']['path'] + '/' + download['with']['name'], prepare['env'][key])
+        self.assertEqual('mise run build:go:prepare-packages', prepare['run'])
+
+    def test_workflow_job_environments_do_not_use_the_runner_context(self):
+        for path in sorted((ROOT / '.github/workflows').glob('*.yml')):
+            workflow = yaml.safe_load(path.read_text())
+            for name, job in workflow.get('jobs', {}).items():
+                for key, value in job.get('env', {}).items():
+                    with self.subTest(workflow=path.name, job=name, variable=key):
+                        self.assertNotRegex(str(value), r'\$\{\{[^}]*\brunner\s*[.\[]',
+                                            'runner context is only available after the job starts')
+
     def test_new_dependencies_and_module_boundaries_have_the_same_minimum(self):
         module = (ROOT / 'go.mod').read_text()
         minimum = re.search(r'^go (\S+)$', module, re.M)[1]

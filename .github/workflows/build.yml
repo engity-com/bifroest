@@ -1181,7 +1181,6 @@ jobs:
       BIFROEST_BUNDLE_PROFILE: all
       GITHUB_REF_NAME: ${{ inputs.ref || github.ref_name }}
       GITHUB_SHA: ${{ inputs.commit || github.sha }}
-      BIFROEST_SOURCE_WITH_WEBUI_BUNDLE_ARCHIVE: ${{ runner.temp }}/bifroest-webui-source/${{ needs.browser.outputs.webui-source }}
       BIFROEST_SOURCE_WITH_WEBUI_BUNDLE_SHA256: ${{ needs.browser.outputs.webui-source-sha256 }}
     steps:
       - name: Download snapshot bootstrap action
@@ -1245,6 +1244,9 @@ jobs:
 
       - name: Prepare packages without publishing
         id: prepare
+        # runner is available on steps, not while evaluating the job's env.
+        env:
+          BIFROEST_SOURCE_WITH_WEBUI_BUNDLE_ARCHIVE: ${{ runner.temp }}/bifroest-webui-source/${{ needs.browser.outputs.webui-source }}
         run: mise run build:go:prepare-packages
 
       - name: Verify native Linux package tooling and reproducibility
