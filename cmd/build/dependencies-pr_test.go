@@ -164,6 +164,61 @@ func TestDependencyPullRequestDocumentsAllChecksAndChanges(t *testing.T) {
 	require.Contains(t, message, "Signed-off-by: "+author.GetName()+" <"+author.GetEmail()+">")
 }
 
+func TestDependencyPullRequestShortensDigestsOnlyInTheTable(t *testing.T) {
+	source := "ghcr.io/engity-com/build-images/build:debian12-amd64"
+	previous := source + "@sha256:" + strings.Repeat("a", 64)
+	current := source + "@sha256:" + strings.Repeat("b", 64)
+	certificates := "109 certificates (state SHA-256 " + strings.Repeat("C", 64) + ")"
+	plan := &dependencyUpdatePlan{
+		baseSha: "base",
+		files:   map[string][]byte{"image.go": []byte(current)},
+		checks: []dependencyCheck{
+			{name: "Image", source: source, previous: previous, current: current, files: []string{"image.go"}, changed: true},
+			{name: "Current image", source: source, previous: current, current: current, files: []string{"image.go"}},
+			{name: "Certificates", previous: certificates, current: certificates},
+			{name: "Version", previous: "1.2.3", current: "1.2.4", changed: true},
+		},
+	}
+	before := cloneDependencyToolFiles(plan.files)
+	branch := dependencyPullRequestBranch(plan.baseSha, plan.files)
+	body := plan.pullRequestBody()
+	table, details, exists := strings.Cut(body, "\n### ")
+	require.True(t, exists)
+	require.Contains(t, table, "| Image | Updated | `sha256:aaaaaaaaaaaa…` | `sha256:bbbbbbbbbbbb…` |")
+	require.Contains(t, table, "| Current image | Current | `sha256:bbbbbbbbbbbb…` | `sha256:bbbbbbbbbbbb…` |")
+	require.Contains(t, table, "109 certificates (state SHA-256 CCCCCCCCCCCC…)")
+	require.Contains(t, table, "| Version | Updated | `1.2.3` | `1.2.4` |")
+	require.NotContains(t, table, source)
+	require.NotContains(t, table, strings.Repeat("a", 64))
+	require.Contains(t, details, "- Source: `"+source+"`")
+	require.Contains(t, details, "- Previous: `"+previous+"`")
+	require.Contains(t, details, "- Resolved: `"+current+"`")
+	require.Contains(t, details, certificates)
+	require.Contains(t, plan.commitMessage(&github.CommitAuthor{}), previous+" -> "+current)
+	require.Equal(t, before, plan.files)
+	require.Equal(t, branch, dependencyPullRequestBranch(plan.baseSha, plan.files))
+	require.Equal(t, previous, plan.checks[0].previous)
+	require.Equal(t, current, plan.checks[0].current)
+}
+
+func TestDependencyTableValue(t *testing.T) {
+	digest := strings.Repeat("a", 64)
+	for _, tt := range []struct{ input, expected string }{
+		{"", ""},
+		{"5.0.2", "5.0.2"},
+		{"image:tag@sha256:" + digest, "sha256:aaaaaaaaaaaa…"},
+		{"image:tag@sha256:" + digest + ", other:tag@sha256:" + strings.Repeat("b", 64), "sha256:aaaaaaaaaaaa…, sha256:bbbbbbbbbbbb…"},
+		{"sha256:" + digest, "sha256:aaaaaaaaaaaa…"},
+		{"SHA-256 " + strings.Repeat("A", 64), "SHA-256 AAAAAAAAAAAA…"},
+		{"image:tag@sha256:short", "image:tag@sha256:short"},
+		{strings.Repeat("a", 65), strings.Repeat("a", 65)},
+	} {
+		t.Run(tt.input, func(t *testing.T) {
+			require.Equal(t, tt.expected, dependencyTableValue(tt.input))
+		})
+	}
+}
+
 func TestIsDependencyPullRequestRequiresActorMarkerRepositoryAndBranch(t *testing.T) {
 	repository := &repo{owner: owner("engity-com"), name: repoName("bifroest")}
 	valid := func() *github.PullRequest {

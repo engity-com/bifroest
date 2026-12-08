@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/BurntSushi/toml"
+	"github.com/Masterminds/semver/v3"
 	log "github.com/echocat/slf4g"
 	"gopkg.in/yaml.v3"
 )
@@ -227,11 +228,22 @@ func (this *dependencies) applyToolUpdates(ctx context.Context, files map[string
 			name: "MISE " + name, source: source, previous: version.Value, current: current,
 			files: []string{dependencyToolsPath}, changed: current != version.Value,
 		}
+		if name == "wix" {
+			check.current, check.details, err = this.reviewedWixUpdate(ctx, directory, version.Value, current)
+			if err != nil {
+				return nil, err
+			}
+			check.changed = check.current != version.Value
+		}
 		checks = append(checks, check)
 		changed = changed || check.changed
-		version.Value = current
+		version.Value = check.current
 	}
 	companionUpdates, err := dependencyToolCompanionUpdates(catalog, files)
+	if err != nil {
+		return nil, err
+	}
+	configuration, packageUpdates, err := this.dependencyToolPackageUpdates(ctx, catalog, files[dependencyMisePath])
 	if err != nil {
 		return nil, err
 	}
@@ -244,6 +256,11 @@ func (this *dependencies) applyToolUpdates(ctx context.Context, files map[string
 			if _, exists := companionUpdates[companion.path]; exists {
 				checks[i].changed = true
 			}
+		}
+		if update, exists := packageUpdates[name]; exists {
+			checks[i].files = append(checks[i].files, dependencyMisePath)
+			checks[i].details = append(checks[i].details, update.details...)
+			checks[i].changed = checks[i].changed || update.changed
 		}
 	}
 	if changed {
@@ -259,7 +276,37 @@ func (this *dependencies) applyToolUpdates(ctx context.Context, files map[string
 	for path, raw := range companionUpdates {
 		files[path] = raw
 	}
+	files[dependencyMisePath] = configuration
 	return checks, nil
+}
+
+// A WiX major migration can introduce a new OSMF EULA. Keep automatic updates
+// within the explicitly pinned major, but still discover its patch releases.
+func (this *dependencies) reviewedWixUpdate(ctx context.Context, directory, previous, proposed string) (string, []string, error) {
+	pinned, err := semver.NewVersion(previous)
+	if err != nil {
+		return "", nil, fmt.Errorf("invalid pinned WiX version: %w", err)
+	}
+	next, err := semver.NewVersion(proposed)
+	if err != nil {
+		return "", nil, fmt.Errorf("invalid proposed WiX version: %w", err)
+	}
+	if next.Major() == pinned.Major() {
+		return proposed, nil, nil
+	}
+	raw, err := this.miseCommand(ctx, directory, "latest", fmt.Sprintf("wix@%d", pinned.Major()))
+	if err != nil {
+		return "", nil, err
+	}
+	current := strings.TrimSpace(string(raw))
+	resolved, err := semver.NewVersion(current)
+	if err != nil || !toolVersionPattern.MatchString(current) || resolved.Major() != pinned.Major() ||
+		resolved.LessThan(pinned) || resolved.Prerelease() != "" {
+		return "", nil, fmt.Errorf("unexpected MISE version for reviewed WiX major: %q", current)
+	}
+	return current, []string{
+		"Upstream release: `" + proposed + "`; automatic WiX updates stay within the pinned major. Major migrations require a separate compatibility/EULA review.",
+	}, nil
 }
 
 func (this *dependencies) checkToolUpdates(ctx context.Context) error {
