@@ -87,9 +87,10 @@ func TestOpenRCPassesLiteralArgumentsWithoutEval(t *testing.T) {
 			}
 		}
 		script := "set -eu\nRC_SVCNAME=bifroest\n"
-		if mode == "package-conf" {
+		switch mode {
+		case "package-conf":
 			script += string(openRCOverride(definition, ""))
-		} else if mode == "package-custom" {
+		case "package-custom":
 			custom := filepath.Join(root, `service ' "$; %`)
 			content, err := Render(definition)
 			if err != nil {

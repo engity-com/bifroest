@@ -30,7 +30,7 @@ func (p Payload) Contents() ([]Content, error) {
 		}
 		info, err := os.Lstat(source)
 		if err != nil || !info.Mode().IsRegular() {
-			return fmt.Errorf("Linux package input is not a regular file: %s: %v", source, err)
+			return fmt.Errorf("native Linux package input is not a regular file: %s: %v", source, err)
 		}
 		result = append(result, Content{Source: source, Target: "/" + target, Type: kind, Info: FileInfo{Mode: mode}})
 		return nil

@@ -60,7 +60,7 @@ func Extract(ctx context.Context, sevenzip, filename, directory string) (resultE
 			return err
 		}
 		if bounded.N == 0 {
-			return fmt.Errorf("Linux package exceeds extraction bounds")
+			return fmt.Errorf("native Linux package exceeds extraction bounds")
 		}
 		return nil
 	}
@@ -100,7 +100,7 @@ func Extract(ctx context.Context, sevenzip, filename, directory string) (resultE
 	}
 	_, err = io.Copy(io.Discard, bounded)
 	if err == nil && bounded.N == 0 {
-		return fmt.Errorf("Linux package exceeds extraction bounds")
+		return fmt.Errorf("native Linux package exceeds extraction bounds")
 	}
 	return err
 }
@@ -132,7 +132,7 @@ func writeEntry(root *os.Root, name string, reader io.Reader, size int64, direct
 		return root.MkdirAll(filepath.FromSlash(name), 0700)
 	}
 	if size < 0 || size > 1<<30 {
-		return fmt.Errorf("Linux package entry exceeds size bounds")
+		return fmt.Errorf("native Linux package entry exceeds size bounds")
 	}
 	if err := root.MkdirAll(filepath.Dir(filepath.FromSlash(name)), 0700); err != nil {
 		return err

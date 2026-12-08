@@ -274,7 +274,7 @@ func (this *buildReleaseManifest) create(_ context.Context, artifacts buildArtif
 					pkg := builder.nativePackage(artifact.sbom.subjectType)
 					if pkg.subject != "" && (pkg.subject != artifact.sbom.subjectName ||
 						pkg.mediaType != artifact.sbom.subjectMediaType || pkg.subjectDigest != artifact.sbom.subjectDigest) {
-						return nil, fmt.Errorf("Linux package SBOM subjects disagree for %s", artifact.Platform)
+						return nil, fmt.Errorf("native Linux package SBOM subjects disagree for %s", artifact.Platform)
 					}
 					pkg.subject, pkg.mediaType, pkg.subjectDigest = artifact.sbom.subjectName, artifact.sbom.subjectMediaType, artifact.sbom.subjectDigest
 					target = &pkg.sboms
@@ -439,22 +439,23 @@ func (this *buildReleaseManifest) create(_ context.Context, artifacts buildArtif
 				pkg.mediaType != (&buildArtifact{t: kind}).mediaType()) {
 				return nil, fmt.Errorf("%s and SBOM subject differ for %s", kind, builder.platform)
 			}
-			if kind == buildArtifactTypeDEB {
+			switch kind {
+			case buildArtifactTypeDEB:
 				variant.Deb = pkg.name
 				if hasSBOM {
 					variant.Sboms.Deb = &pkg.sboms
 				}
-			} else if kind == buildArtifactTypeRPM {
+			case buildArtifactTypeRPM:
 				variant.RPM = pkg.name
 				if hasSBOM {
 					variant.Sboms.RPM = &pkg.sboms
 				}
-			} else if kind == buildArtifactTypeArchLinux {
+			case buildArtifactTypeArchLinux:
 				variant.ArchLinux = pkg.name
 				if hasSBOM {
 					variant.Sboms.ArchLinux = &pkg.sboms
 				}
-			} else {
+			default:
 				variant.APK = pkg.name
 				if hasSBOM {
 					variant.Sboms.APK = &pkg.sboms

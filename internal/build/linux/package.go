@@ -113,9 +113,10 @@ func Configuration(r Request) (map[string]any, error) {
 	version := nativeVersion(r.Format, r.Version, r.Time)
 	var dependencies []string
 	if r.Edition == "extended" {
-		if r.Format == "deb" {
+		switch r.Format {
+		case "deb":
 			dependencies = []string{"libc6 (>= 2.34)", "libpam0g (>= 1.4)"}
-		} else if r.Format == "rpm" {
+		case "rpm":
 			dependencies = []string{"glibc >= 2.34", "pam >= 1.4"}
 			// RPM package names alone could be satisfied by the wrong
 			// multilib architecture (notably 32-bit packages on amd64).
@@ -124,7 +125,7 @@ func Configuration(r Request) (map[string]any, error) {
 			} else {
 				dependencies = append(dependencies, "libc.so.6(GLIBC_2.34)(64bit)", "libpam.so.0()(64bit)")
 			}
-		} else {
+		default:
 			dependencies = []string{"glibc>=2.34", "pam>=1.4"}
 		}
 	}
@@ -235,7 +236,7 @@ func validateELF(filename, architecture, edition string, portable bool) error {
 	}
 	if !Supported(architecture, edition) || file.Machine != machines[architecture] || file.Class != class || file.Data != elf.ELFDATA2LSB ||
 		file.Type != elf.ET_EXEC && file.Type != elf.ET_DYN {
-		return fmt.Errorf("Linux package has an unexpected ELF platform")
+		return fmt.Errorf("native Linux package has an unexpected ELF platform")
 	}
 	libraries, err := file.ImportedLibraries()
 	if err != nil {
@@ -244,16 +245,16 @@ func validateELF(filename, architecture, edition string, portable bool) error {
 	if edition == "generic" {
 		for _, program := range file.Progs {
 			if program.Type == elf.PT_INTERP {
-				return fmt.Errorf("Generic package must not require a dynamic loader")
+				return fmt.Errorf("generic package must not require a dynamic loader")
 			}
 		}
 		if len(libraries) != 0 {
-			return fmt.Errorf("Generic package must not require shared libraries")
+			return fmt.Errorf("generic package must not require shared libraries")
 		}
 		return nil
 	}
 	if !slices.Contains(libraries, "libpam.so.0") || !slices.Contains(libraries, "libc.so.6") {
-		return fmt.Errorf("Extended package must use the system PAM and glibc ABI")
+		return fmt.Errorf("extended package must use the system PAM and glibc ABI")
 	}
 	for _, library := range libraries {
 		if !slices.Contains([]string{"libpam.so.0", "libc.so.6", "libpthread.so.0", "libdl.so.2", "libresolv.so.2"}, library) {
@@ -272,10 +273,10 @@ func validateELF(filename, architecture, edition string, portable bool) error {
 			version := strings.TrimPrefix(symbol.Version, "GLIBC_")
 			var major, minor int
 			if _, err := fmt.Sscanf(version, "%d.%d", &major, &minor); err != nil || major > 2 || major == 2 && minor > 34 {
-				return fmt.Errorf("Extended package exceeds declared glibc 2.34 baseline: %s", symbol.Version)
+				return fmt.Errorf("extended package exceeds declared glibc 2.34 baseline: %s", symbol.Version)
 			}
 		} else if strings.HasPrefix(symbol.Version, "LIBPAM_") && symbol.Version != "LIBPAM_1.0" {
-			return fmt.Errorf("Extended package exceeds declared PAM ABI: %s", symbol.Version)
+			return fmt.Errorf("extended package exceeds declared PAM ABI: %s", symbol.Version)
 		}
 	}
 	return nil

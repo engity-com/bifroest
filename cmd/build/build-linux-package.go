@@ -76,7 +76,7 @@ func (this *build) createLinuxPackage(ctx context.Context, binary *buildArtifact
 		return nil, err
 	}
 	if binary.thirdPartyLicenseInventory == nil || binary.thirdPartyNoticesFilepath == "" || binary.browserManifest == nil {
-		return nil, fmt.Errorf("Linux package requires verified binary, license, notice and browser inventories")
+		return nil, fmt.Errorf("native Linux package requires verified binary, license, notice and browser inventories")
 	}
 	var kind buildArtifactType
 	for _, entry := range linuxPackageFormats {

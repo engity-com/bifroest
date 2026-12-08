@@ -30,10 +30,10 @@ func ReadCompiler(ctx context.Context, root string) (Compiler, error) {
 		return result, err
 	}
 	if result.Root == "" || toolcatalog.GoRelease(result.Version) == "" {
-		return result, fmt.Errorf("Go compiler lacks version/GOROOT metadata")
+		return result, fmt.Errorf("selected Go compiler lacks version/GOROOT metadata")
 	}
 	if !toolcatalog.SkipVersionChecks() && result.Version != "go"+tools["go"] {
-		return result, fmt.Errorf("Go compiler %s differs from the release pin go%s", result.Version, tools["go"])
+		return result, fmt.Errorf("selected Go compiler %s differs from the release pin go%s", result.Version, tools["go"])
 	}
 	return result, nil
 }
@@ -58,7 +58,7 @@ func (c Compiler) License(root string) (source, name string, err error) {
 		return "", "", err
 	}
 	if !bytes.Equal(actual, reviewed) {
-		return "", "", fmt.Errorf("Go standard library license changed; review the bundled notice")
+		return "", "", fmt.Errorf("selected Go standard library license changed; review the bundled notice")
 	}
 	return source, "BSD-3-Clause-Go-" + toolcatalog.GoRelease(c.Version) + ".txt", nil
 }

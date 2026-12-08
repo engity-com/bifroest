@@ -25,6 +25,7 @@ import (
 	bbin "github.com/engity-com/bifroest/internal/build/binary"
 	"github.com/engity-com/bifroest/internal/build/gotool"
 	"github.com/engity-com/bifroest/internal/toolcatalog"
+	"github.com/engity-com/bifroest/pkg/sys"
 )
 
 const (
@@ -142,7 +143,7 @@ func CreateThirdPartyNotices(ctx context.Context, req bbin.BuildRequest, binaryF
 	}
 	records, err := parseThirdPartyLicenseRecords(report.Bytes())
 	if err != nil {
-		return err
+		return fmt.Errorf("cannot parse third-party Go license report for %s: %w\n%s", req.Platform, err, reportWarnings.String())
 	}
 	if req.ModuleMode == "vendor" {
 		records, err = resolveVendoredLicenseVersions(records, modules)
@@ -235,13 +236,30 @@ func VerifyGoLicenses(ctx context.Context) (string, error) {
 	return executable, err
 }
 
+func licenseToolEnvironment(ctx context.Context, root string, environment sys.EnvVars) ([]string, error) {
+	compiler, err := gotool.ReadCompiler(ctx, root)
+	if err != nil {
+		return nil, err
+	}
+	// The vendored tool is built with -trimpath, so go/build.Default cannot
+	// infer GOROOT from its build metadata. An empty root makes go-licenses
+	// mistake every absolute source path for a standard-library package.
+	environment = environment.Clone()
+	environment.SetCanonical("GOROOT", compiler.Root)
+	return environment.Strings(), nil
+}
+
 func runThirdPartyLicenseTool(ctx context.Context, req bbin.BuildRequest, stdout, stderr io.Writer, args ...string) error {
 	executable, _, err := gotool.Ensure(ctx, ".")
 	if err != nil {
 		return err
 	}
+	environment, err := licenseToolEnvironment(ctx, ".", req.Environment())
+	if err != nil {
+		return err
+	}
 	cmd := osexec.CommandContext(ctx, executable, args...)
-	cmd.Env = req.Environment().Strings()
+	cmd.Env = environment
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr
 	if err := cmd.Run(); err != nil {

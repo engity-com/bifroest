@@ -385,12 +385,20 @@ func TestIncompleteRollbackRetainsAnExplicitlyRecoverableRegistration(t *testing
 	}
 }
 
-func TestCancelledOperationsDoNotCreateRegistrations(t *testing.T) {
-	f := fixture(t,Systemd,System)
-	ctx,cancel := context.WithCancel(t.Context())
+func TestCanceledOperationsDoNotCreateRegistrations(t *testing.T) {
+	f := fixture(t, Systemd, System)
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if err := f.manager.Install(ctx,f.request); !errors.Is(err,context.Canceled) { t.Fatal(err) }
-	if err := f.manager.Control(ctx,f.request.Target,"enable"); !errors.Is(err,context.Canceled) { t.Fatal(err) }
-	if len(f.calls) != 0 { t.Fatal(f.calls) }
-	if _,err := os.Stat(f.manager.systemState); !os.IsNotExist(err) { t.Fatal("cancelled installation touched service metadata",err) }
+	if err := f.manager.Install(ctx, f.request); !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+	if err := f.manager.Control(ctx, f.request.Target, "enable"); !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+	if len(f.calls) != 0 {
+		t.Fatal(f.calls)
+	}
+	if _, err := os.Stat(f.manager.systemState); !os.IsNotExist(err) {
+		t.Fatal("canceled installation touched service metadata", err)
+	}
 }

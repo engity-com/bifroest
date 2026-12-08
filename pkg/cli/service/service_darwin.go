@@ -43,6 +43,12 @@ const (
 
 type darwinService struct{}
 
+// launchd activation state is separate from the portable file transaction.
+type darwinServiceRegistration struct {
+	darwinServiceDeployment
+	enabledBefore *bool
+}
+
 type opts struct {
 }
 
@@ -101,7 +107,7 @@ func CreateCommands(_ sys.Version) []cli.CommandRequirementLike {
 }
 
 func (darwinService) install(conf string, start, enabled bool, options ...common.ServiceRunOptions) error {
-	return (darwinService{}).installWithActivation(conf,start,enabled,darwinServiceExplicitInstall,options...)
+	return (darwinService{}).installWithActivation(conf, start, enabled, darwinServiceExplicitInstall, options...)
 }
 
 func (darwinService) installWithMode(conf string, start bool, mode darwinServiceInstallMode, options ...common.ServiceRunOptions) error {
@@ -233,12 +239,14 @@ func (darwinService) installLocked(conf string, start, enabled bool, mode darwin
 	if err != nil {
 		return err
 	}
-	deployment := darwinServiceDeployment{
+	deployment := darwinServiceRegistration{
 		enabledBefore: &wasEnabled,
-		files: []darwinServiceDeploymentFile{
-			{target: darwinServiceBinary, staged: stagedBinary},
-			{target: darwinServicePlist, staged: stagedPlist},
-			{target: darwinServiceConfigurationRef, staged: stagedConfigurationRef},
+		darwinServiceDeployment: darwinServiceDeployment{
+			files: []darwinServiceDeploymentFile{
+				{target: darwinServiceBinary, staged: stagedBinary},
+				{target: darwinServicePlist, staged: stagedPlist},
+				{target: darwinServiceConfigurationRef, staged: stagedConfigurationRef},
+			},
 		},
 	}
 	if managed {
@@ -310,10 +318,12 @@ func (darwinService) removeLocked() error {
 	if err != nil {
 		return err
 	}
-	deployment := darwinServiceDeployment{
-		files: []darwinServiceDeploymentFile{
-			{target: darwinServicePlist},
-			{target: darwinServiceBinary},
+	deployment := darwinServiceRegistration{
+		darwinServiceDeployment: darwinServiceDeployment{
+			files: []darwinServiceDeploymentFile{
+				{target: darwinServicePlist},
+				{target: darwinServiceBinary},
+			},
 		},
 	}
 	if marked {
@@ -732,7 +742,7 @@ func stageDarwinServiceReader(source io.Reader, target string, mode gos.FileMode
 	return filename, nil
 }
 
-func (this *darwinServiceDeployment) fail(cause error, wasLoaded bool) error {
+func (this *darwinServiceRegistration) fail(cause error, wasLoaded bool) error {
 	rollbackErr := this.rollback(wasLoaded)
 	if rollbackErr != nil {
 		return fmt.Errorf("%w; cannot restore previous service installation: %v", cause, rollbackErr)
@@ -740,7 +750,7 @@ func (this *darwinServiceDeployment) fail(cause error, wasLoaded bool) error {
 	return cause
 }
 
-func (this *darwinServiceDeployment) rollback(wasLoaded bool) error {
+func (this *darwinServiceRegistration) rollback(wasLoaded bool) error {
 	if this.finished {
 		return nil
 	}

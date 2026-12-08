@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/engity-com/bifroest/internal/build/gotool"
+	"github.com/engity-com/bifroest/pkg/sys"
 )
 
 type browserLicenseFile struct {
@@ -38,7 +39,13 @@ func CollectBrowserLicenses(ctx context.Context, entry string) (_ []browserLicen
 	if err != nil {
 		return nil, err
 	}
-	environment := append(os.Environ(), "GOOS=js", "GOARCH=wasm", "CGO_ENABLED=0")
+	base := sys.EnvVars{}
+	base.Add(os.Environ()...)
+	base.SetCanonical("GOOS", "js", "GOARCH", "wasm", "CGO_ENABLED", "0")
+	environment, err := licenseToolEnvironment(ctx, ".", base)
+	if err != nil {
+		return nil, err
+	}
 	run := func(executable string, args ...string) ([]byte, error) {
 		command := osexec.CommandContext(ctx, executable, args...)
 		command.Env = environment
@@ -64,7 +71,7 @@ func CollectBrowserLicenses(ctx context.Context, entry string) (_ []browserLicen
 	}
 	records, err := parseThirdPartyLicenseRecords(report)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("cannot parse browser Go license report for %s: %w", entry, err)
 	}
 	_, bundleErr := os.Stat("source-bundle.json")
 	if strings.Contains(os.Getenv("GOFLAGS"), "-mod=vendor") || bundleErr == nil {

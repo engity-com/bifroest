@@ -56,10 +56,11 @@ env.BIFROEST_TEST_LINUX_PACKAGES = "1"
 run = "go test -count=1 ./internal/build/linux"
 
 [tasks."test:packages:linux:lifecycle"]
-description = "Install small fixture packages in disposable Debian/Fedora/Arch/Alpine containers, never on the host."
+description = "Check offline license scans and fixture package lifecycles in disposable Debian/Fedora/Arch/Alpine containers."
 tools = { go = "{{ vars.tool_version_go }}", nfpm = "{{ vars.tool_version_nfpm }}", docker_cli = "{{ vars.tool_version_docker_cli }}" }
 env.BIFROEST_TEST_LINUX_PACKAGE_RUNTIME = "docker"
-run = ["go test -count=1 ./internal/service/linux", "go test -count=1 -run '^Test(NativePackageLifecycle|COPRSpecFixture)$' ./internal/build/linux"]
+env.BIFROEST_TEST_GOTOOL_REPORT = "1"
+run = ["go test -count=1 ./internal/service/linux", "go test -count=1 -run '^Test(NativePackageLifecycle|COPRSpecFixture)$' ./internal/build/linux", "go test -count=1 -run '^TestActualVendoredLicenseToolReportsAndSavesOffline$' ./internal/build/licensing"]
 
 [tasks."test:packages:copr"]
 description = "Check COPR's Extended-only bootstrap and shared RPM staging with small offline fixtures; no product builds."
