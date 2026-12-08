@@ -102,6 +102,62 @@ func TestApplyToolUpdatesNoOpRetainsExactBytes(t *testing.T) {
 	require.Equal(t, previous, string(files[dependencyToolsPath]))
 }
 
+func TestToolUpdatesKeepWixWithinTheReviewedMajor(t *testing.T) {
+	for _, latest := range []string{"5.0.2", "5.0.3", "7.0.1", "5.0.1", "5.0.3-preview", "not a version"} {
+		t.Run(latest, func(t *testing.T) {
+			files := map[string][]byte{
+				dependencyToolsPath: []byte("tool_version_wix: \"5.0.2\"\n"),
+				dependencyMisePath:  []byte("[tool_alias]\nwix = \"dotnet:wix\"\n"),
+			}
+			before := cloneDependencyToolFiles(files)
+			dependencies := &dependencies{miseCommand: func(_ context.Context, _ string, args ...string) ([]byte, error) {
+				switch args[0] {
+				case "outdated":
+					return []byte(`{"wix":{"name":"wix","requested":"5.0.2","bump":"7.0.1","latest":"7.0.1"}}`), nil
+				case "latest":
+					require.Equal(t, []string{"latest", "wix@5"}, args)
+					return []byte(latest + "\n"), nil
+				default:
+					t.Fatalf("unexpected MISE command: %v", args)
+					return nil, nil
+				}
+			}}
+			checks, err := dependencies.applyToolUpdates(t.Context(), files)
+			if latest != "5.0.2" && latest != "5.0.3" {
+				require.Error(t, err)
+				require.Equal(t, before, files)
+				return
+			}
+			require.NoError(t, err)
+			require.Len(t, checks, 1)
+			require.Equal(t, latest, checks[0].current)
+			require.Equal(t, latest != "5.0.2", checks[0].changed)
+			require.Contains(t, strings.Join(checks[0].details, "\n"), "compatibility/EULA review")
+			require.Contains(t, string(files[dependencyToolsPath]), `tool_version_wix: "`+latest+`"`)
+		})
+	}
+}
+
+func TestWixUpdatesWithNativeMiseWithoutInstallingTools(t *testing.T) {
+	if gos.Getenv("BIFROEST_TEST_MISE_UPDATES") != "1" {
+		t.Skip("set BIFROEST_TEST_MISE_UPDATES=1 for native MISE metadata integration")
+	}
+	files := map[string][]byte{
+		dependencyToolsPath: []byte("tool_version_wix: \"5.0.2\"\n"),
+		dependencyMisePath:  []byte("[tool_alias]\nwix = \"dotnet:wix\"\n"),
+	}
+	dependencies := &dependencies{miseCommand: func(ctx context.Context, directory string, args ...string) ([]byte, error) {
+		raw, err := runDependencyMise(ctx, directory, args...)
+		_, statErr := gos.Stat(filepath.Join(directory, "data", "installs"))
+		require.ErrorIs(t, statErr, gos.ErrNotExist, "WiX version checks must never install tools")
+		return raw, err
+	}}
+	checks, err := dependencies.applyToolUpdates(t.Context(), files)
+	require.NoError(t, err)
+	require.Len(t, checks, 1)
+	require.True(t, strings.HasPrefix(checks[0].current, "5."))
+}
+
 func TestToolUpdatesKeepRequiredLiteralCompanionsInTheSamePlan(t *testing.T) {
 	for _, bump := range []bool{false, true} {
 		t.Run(fmt.Sprintf("bump=%t", bump), func(t *testing.T) {

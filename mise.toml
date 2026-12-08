@@ -139,7 +139,7 @@ run = "go run ./test/policyci --output var/policy-ci"
 
 [tasks."test:tls:helm"]
 tools = { go = "{{ vars.tool_version_go }}", helm = "{{ vars.tool_version_helm }}" }
-description = "Render TLS/chart modes with Helm 4.3.2 and validate configurations using the Go resolver."
+description = "Render TLS/chart modes with the pinned Helm version and validate configurations using the Go resolver."
 run = "go test -v -count=1 -tags=helm_integration ./test/helm"
 
 [tasks."test:policy:oci"]
@@ -272,8 +272,8 @@ version = "{{ vars.tool_version_signtool }}"
 os = ["windows"]
 url = "https://api.nuget.org/v3-flatcontainer/microsoft.windows.sdk.buildtools/{{ vars.tool_version_signtool }}/microsoft.windows.sdk.buildtools.{{ vars.tool_version_signtool }}.nupkg"
 format = "zip"
-bin_path = "bin/10.0.26100.0/x64"
-checksum = "sha256:4c2e0d85f3490e7f7c065c35b4c47fe913b1bc9627e9711ae349b2cdc7edc791"
+bin_path = "bin/10.0.28000.0/x64"
+checksum = "sha256:8a4264ae5b6294fbe74718f954fe276a5ee88c0df2b2483a6e5f53ce2be963d0"
 
 [task_templates."windows-build".tools.azure_signing]
 version = "{{ vars.tool_version_azure_signing }}"

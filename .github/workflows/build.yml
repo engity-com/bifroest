@@ -1059,7 +1059,7 @@ jobs:
     outputs:
       publish: ${{ steps.prepare.outputs.publish }}
     container:
-      image: &package-image ghcr.io/engity-com/build-images/build:debian12-amd64@sha256:54302628bfcbe6574b0b1b12bb6df510813154bb1393ab7cb48b25d59d2ca0ae
+      image: &package-image ghcr.io/engity-com/build-images/build:debian12-amd64@sha256:ded19b64c2499c4d056fee945b309d46b646e8eabc5af7f7b4e930cff7dd72ad
     env:
       BIFROEST_BUNDLE_PROFILE: all
       GITHUB_REF_NAME: ${{ inputs.ref || github.ref_name }}

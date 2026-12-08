@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
 
+	"github.com/engity-com/bifroest"
 	"github.com/engity-com/bifroest/pkg/configuration"
 )
 
@@ -99,7 +100,8 @@ func validateRenderedConfiguration(t *testing.T, documents []map[string]any) con
 func TestHelmTLSModesRenderAndPassTheGoConfigurationResolver(t *testing.T) {
 	version, err := exec.CommandContext(t.Context(), "helm", "version", "--short").Output()
 	require.NoError(t, err)
-	require.True(t, strings.HasPrefix(string(version), "v4.3.2"), "chart contract pins Helm 4.3.2")
+	actual, _, _ := strings.Cut(strings.TrimSpace(string(version)), "+")
+	require.Equal(t, "v"+bifroest.ToolVersion("helm"), actual, "chart tests must use the Helm version pinned in mise.tools.yaml")
 	lint := exec.CommandContext(t.Context(), "helm", "lint", "../../charts/bifroest", "--strict")
 	output, err := lint.CombinedOutput()
 	require.NoError(t, err, "%s", output)

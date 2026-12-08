@@ -10,6 +10,7 @@ func newDependencies(b *base) *dependencies {
 		base:               b,
 		resolveImageDigest: resolveDependencyImageDigest,
 		conptyHTTPClient:   &http.Client{Timeout: time.Minute},
+		toolHTTPClient:     &http.Client{Timeout: time.Minute},
 		miseCommand:        runDependencyMise,
 	}
 
@@ -24,5 +25,6 @@ type dependencies struct {
 	caCerts            *dependenciesCaCerts
 	resolveImageDigest dependencyImageDigestResolver
 	conptyHTTPClient   *http.Client
+	toolHTTPClient     *http.Client
 	miseCommand        dependencyMiseCommand
 }
