@@ -6,6 +6,7 @@ import (
 
 	cli "github.com/echocat/cli4g"
 	"github.com/engity-com/bifroest/pkg/cli/common"
+	"github.com/engity-com/bifroest/pkg/configuration"
 	"github.com/stretchr/testify/require"
 )
 
@@ -15,6 +16,7 @@ func TestAllPlatformServiceControlsParseWithoutExecuting(t *testing.T) {
 	}
 	app := cli.NewApplication[cli.NoOptions]("test").
 		WithFallbackToStdio(false).WithErrorHandlerEnabled(false).
+		WithCodec(configuration.NewCliCodec(common.ProfileExecutable)).
 		WithCommand(CreateCommands(nil)...).MustCreate()
 	t.Cleanup(func() { require.NoError(t, app.Close()) })
 	for _, action := range []string{"start", "stop", "enable", "disable", "remove"} {

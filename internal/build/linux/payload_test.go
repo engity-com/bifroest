@@ -2,8 +2,10 @@ package linux
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -41,16 +43,40 @@ func TestSharedPayloadStagesOriginalInputsAndService(t *testing.T) {
 	if err := StageRPM(contents, dest, stamp); err != nil {
 		t.Fatal(err)
 	}
+	list, err := os.ReadFile(filepath.Join(dest, ".rpm-files"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, entry := range contents {
 		filename := filepath.Join(dest, filepath.FromSlash(entry.Target))
-		want, _ := os.ReadFile(entry.Source)
+		want, err := os.ReadFile(entry.Source)
+		if err != nil {
+			t.Fatal(err)
+		}
 		got, err := os.ReadFile(filename)
 		if err != nil || !bytes.Equal(want, got) {
 			t.Fatal(entry.Target, err)
 		}
-		info, _ := os.Stat(filename)
-		if uint32(info.Mode().Perm()) != entry.Info.Mode || !info.ModTime().Equal(stamp) {
-			t.Fatal(entry.Target, info)
+		info, err := os.Stat(filename)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Windows cannot represent POSIX permissions. The RPM metadata must
+		// still carry the exact package modes on every staging host.
+		if runtime.GOOS != "windows" && uint32(info.Mode().Perm()) != entry.Info.Mode {
+			t.Fatalf("%s: staged mode %04o, want %04o", entry.Target, info.Mode().Perm(), entry.Info.Mode)
+		}
+		if !info.ModTime().Equal(stamp) {
+			t.Fatalf("%s: staged timestamp %v, want %v", entry.Target, info.ModTime(), stamp)
+		}
+		flags := map[string]string{"": "", "license": "%license ", "config|noreplace": "%config(noreplace) "}
+		flag, found := flags[entry.Type]
+		if !found {
+			t.Fatal("unexpected fixture entry type", entry.Type)
+		}
+		line := fmt.Sprintf("%%attr(%04o,root,root) %s%q\n", entry.Info.Mode, flag, entry.Target)
+		if !strings.Contains("\n"+string(list), "\n"+line) {
+			t.Fatalf("RPM file metadata is missing %q", line)
 		}
 	}
 	unit, err := os.ReadFile(filepath.Join(dest, "usr/lib/systemd/system/bifroest.service"))
@@ -58,15 +84,11 @@ func TestSharedPayloadStagesOriginalInputsAndService(t *testing.T) {
 	if err != nil || !bytes.Equal(unit, want) {
 		t.Fatal(err)
 	}
-	list, err := os.ReadFile(filepath.Join(dest, ".rpm-files"))
-	if err != nil {
-		t.Fatal(err)
-	}
 	for _, value := range []string{
 		`%attr(0640,root,root) %config(noreplace) "/etc/engity/bifroest/configuration.yaml"`,
 		`%license "/usr/share/doc/bifroest/LICENSES/Go.txt"`,
 		`%dir %attr(0755,root,root) "/usr/share/doc/bifroest/LICENSES"`,
-		`"/usr/lib/systemd/system/bifroest.service"`,
+		`%attr(0644,root,root) "/usr/lib/systemd/system/bifroest.service"`,
 	} {
 		if !strings.Contains(string(list), value) {
 			t.Fatal(value, string(list))
