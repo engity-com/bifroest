@@ -14,15 +14,32 @@ func TestLaunchdAutostartOverrides(t *testing.T) {
 		{"disabled services = {\n}\n", true},
 		{"disabled services = {\n \"com.engity.bifroest\" => true\n}", false},
 		{"disabled services = {\n \"com.engity.bifroest\" => false\n}", true},
+		{"disabled services = {\n \"com.engity.bifroest\" => enabled\n}", true},
+		{"disabled services = {\n \"com.engity.bifroest\" => disabled\n}", false},
+		{"disabled services = {\r\n\t\"com.engity.bifroest\" => enabled;\r\n}\r\n", true},
+		{"disabled services = {\n \"com.engity.bifroest\" => disabled;\n}", false},
 		{"disabled services = {\n \"com.engity.bifroest.other\" => true\n}", true},
+		{"disabled services = {\n \"com.engity.bifroest.other\" => disabled\n}", true},
 	} {
 		enabled, err := parseLaunchdEnabled(test.output, "com.engity.bifroest")
 		if err != nil || enabled != test.enabled {
 			t.Fatal(test, enabled, err)
 		}
 	}
-	if _, err := parseLaunchdEnabled("unexpected output", "com.engity.bifroest"); err == nil {
-		t.Fatal("unrecognized output accepted")
+}
+
+func TestLaunchdAutostartRejectsUnknownAndDuplicateOverrides(t *testing.T) {
+	for _, output := range []string{
+		"unexpected output",
+		"disabled services = {\n",
+		"disabled services = {\n \"com.engity.bifroest\" => unknown\n}",
+		"disabled services = {\n \"com.engity.bifroest\" => enabled extra\n}",
+		"disabled services = {\n \"com.engity.bifroest\" => enabled\n \"com.engity.bifroest\" => disabled\n}",
+		"disabled services = {\n \"com.engity.bifroest\" => false\n \"com.engity.bifroest\" => enabled\n}",
+	} {
+		if _, err := parseLaunchdEnabled(output, "com.engity.bifroest"); err == nil {
+			t.Fatal("unrecognized or ambiguous output accepted", output)
+		}
 	}
 }
 

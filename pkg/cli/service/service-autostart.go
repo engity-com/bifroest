@@ -18,10 +18,15 @@ func parseLaunchdEnabled(output, label string) (bool, error) {
 	}
 	if len(matches) == 1 {
 		value := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(matches[0][1]), ";"))
-		if value != "true" && value != "false" {
+		// launchctl has emitted both disabled booleans and literal states.
+		switch value {
+		case "false", "enabled":
+			return true, nil
+		case "true", "disabled":
+			return false, nil
+		default:
 			return false, fmt.Errorf("invalid launchd disabled override %q", value)
 		}
-		return value == "false", nil
 	}
 	// Our generated plist has no Disabled key: no override means enabled.
 	return true, nil

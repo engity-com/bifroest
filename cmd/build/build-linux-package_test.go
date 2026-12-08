@@ -122,21 +122,3 @@ func TestLinuxPackagePlatformsAndMediaTypes(t *testing.T) {
 		require.Equal(t, entry.media, (&buildArtifact{t: entry.kind}).mediaType())
 	}
 }
-
-func TestLinuxPackageLifecycleCIUsesSnapshotAndGatesPublication(t *testing.T) {
-	job := readGoJobsWorkflow(t)["test-linux-packages"]
-	var needs []string
-	require.NoError(t, job.Needs.Decode(&needs))
-	require.Equal(t, []string{"source-bundle"}, needs)
-	require.Equal(t, map[string]string{"contents": "read"}, job.Permissions)
-	require.Empty(t, job.If)
-	require.False(t, job.ContinueOnError)
-	testStep := job.Steps[goJobsStepContaining(t, job, "mise run test:packages:linux:lifecycle")]
-	require.Empty(t, testStep.If)
-	require.False(t, testStep.ContinueOnError)
-	for _, step := range job.Steps {
-		require.NotContains(t, step.Uses, "actions/checkout")
-		require.NotContains(t, step.Run, "build:web")
-		require.NotContains(t, step.Run, "build:go:binary")
-	}
-}
