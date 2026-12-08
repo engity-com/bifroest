@@ -14,7 +14,7 @@
     "format": "biome format --write .",
     "lint": "biome lint .",
     "check": "biome check --error-on-warnings . && bun ./node_modules/typescript/bin/tsc --noEmit",
-    "test": "bun test --timeout 120000 ./test/tool-versions.native.test.ts ./test/browser-go-shards.native.test.ts ./test/component-boundaries.native.test.ts ./test/frontend-notices.native.test.ts ./test/public-navigation.native.test.ts ./test/public-wasm-diagnostics.native.test.ts ./test/response-capture.native.test.ts ./test/terminal-rendering.native.test.ts ./test/terminal-results.native.test.ts && bun run test:workspace && bun --bun ./node_modules/vitest/vitest.mjs run && bun test/restart.ts",
+    "test": "bun test --timeout 120000 ./test/browser-go-shards.native.test.ts ./test/component-boundaries.native.test.ts ./test/frontend-notices.native.test.ts ./test/public-navigation.native.test.ts ./test/public-wasm-diagnostics.native.test.ts ./test/response-capture.native.test.ts ./test/terminal-rendering.native.test.ts ./test/terminal-results.native.test.ts && bun run test:workspace && bun --bun ./node_modules/vitest/vitest.mjs run && bun test/restart.ts",
     "test:workspace": "bun --bun ./node_modules/vitest/vitest.mjs run --config vitest.workspace.config.ts",
     "test:release": "bun test --timeout 120000 ./test/browser-release.native.test.ts ./test/build-single.native.test.ts",
     "test:browser:install": "bun --bun ./node_modules/playwright/cli.js install chromium --only-shell"
@@ -34,7 +34,7 @@
     "react-router": "8.5.1"
   },
   "devDependencies": {
-    "@types/bun": "1.4.4",
+    "@types/node": "24.19.2",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@vitest/browser-playwright": "5.0.5",

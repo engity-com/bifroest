@@ -1,0 +1,72 @@
+name: Restore source bundle
+description: Verify and stream one immutable source snapshot, using its central extraction profile.
+
+inputs:
+  bundle:
+    description: Metadata from this run's source-bundle preparation.
+    required: true
+  profile:
+    description: "Extraction profile: all, frontend or backend."
+    default: backend
+
+runs:
+  using: composite
+  steps:
+    - name: Download the immutable source bundle
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+      with:
+        name: ${{ fromJSON(inputs.bundle).filename }}
+        path: ${{ runner.temp }}/bifroest-source-bundle
+
+    - name: Provision the native archive bootstrap with MISE
+      uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      with:
+        version: 2026.10.17
+        install: false
+        cache: false
+
+    - name: Verify and selectively extract source bundle
+      shell: bash
+      env:
+        BUNDLE_SCHEMA: ${{ fromJSON(inputs.bundle).schemaVersion }}
+        BUNDLE_FILE: ${{ fromJSON(inputs.bundle).filename }}
+        BUNDLE_SHA256: ${{ fromJSON(inputs.bundle).sha256 }}
+        BUNDLE_EPOCH: ${{ fromJSON(inputs.bundle).epoch }}
+        SEVENZIP_VERSION: ${{ fromJSON(inputs.bundle).sevenzip-version }}
+        EXCLUDES_BACKEND: ${{ fromJSON(inputs.bundle).excludes-backend }}
+        EXCLUDES_FRONTEND_LINUX: ${{ fromJSON(inputs.bundle).excludes-frontend-linux }}
+        EXCLUDES_FRONTEND_DARWIN: ${{ fromJSON(inputs.bundle).excludes-frontend-darwin }}
+        EXCLUDES_FRONTEND_WIN32: ${{ fromJSON(inputs.bundle).excludes-frontend-win32 }}
+        PROFILE: ${{ inputs.profile }}
+      run: |
+        set -euo pipefail
+        test "$BUNDLE_SCHEMA" = 1 || exit 1
+        [[ "$BUNDLE_FILE" =~ ^bifroest-[A-Za-z0-9._-]+-source-bundle\.tzst$ ]] || exit 1
+        [[ "$BUNDLE_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
+        [[ "$BUNDLE_EPOCH" =~ ^[0-9]+$ ]] || exit 1
+        [[ "$SEVENZIP_VERSION" =~ ^[0-9]+(\.[0-9]+)+$ ]] || exit 1
+        bundle="$RUNNER_TEMP/bifroest-source-bundle/$BUNDLE_FILE"
+        checksum=(sha256sum)
+        if [[ "${RUNNER_OS:-}" == macOS ]]; then checksum=(shasum -a 256); fi
+        printf '%s  %s\n' "$BUNDLE_SHA256" "$bundle" | "${checksum[@]}" --check -
+        case "$PROFILE/$RUNNER_OS" in
+          all/*) excludes="" ;;
+          backend/*) excludes="$EXCLUDES_BACKEND" ;;
+          frontend/Linux) excludes="$EXCLUDES_FRONTEND_LINUX" ;;
+          frontend/macOS) excludes="$EXCLUDES_FRONTEND_DARWIN" ;;
+          frontend/Windows) excludes="$EXCLUDES_FRONTEND_WIN32" ;;
+          *) echo "Unsupported extraction profile/host: $PROFILE/$RUNNER_OS" >&2; exit 1 ;;
+        esac
+        exclude_file="$RUNNER_TEMP/bifroest-source-excludes"
+        printf '%s' "$excludes" > "$exclude_file"
+        case "$RUNNER_OS" in
+          Linux|macOS) sevenzip=7zz ;;
+          Windows) sevenzip=7z ;;
+          *) echo "Unsupported archive bootstrap host: $RUNNER_OS" >&2; exit 1 ;;
+        esac
+        mise exec "aqua:ip7z/7zip@$SEVENZIP_VERSION" -- "$sevenzip" x -so "$bundle" | tar -xf - --exclude-from="$exclude_file"
+        {
+          printf 'SOURCE_DATE_EPOCH=%s\n' "$BUNDLE_EPOCH"
+          printf 'BIFROEST_SOURCE_BUNDLE_SHA256=%s\n' "$BUNDLE_SHA256"
+          printf 'BIFROEST_SOURCE_BUNDLE_ARCHIVE=%s\n' "$bundle"
+        } >> "$GITHUB_ENV"

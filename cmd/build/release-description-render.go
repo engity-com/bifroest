@@ -76,6 +76,7 @@ type releaseDescriptionView struct {
 	Tag                string
 	DocsURL            string
 	ChecksumsURL       string
+	SourceBundleURL    string
 	ManifestURL        string
 	DownloadTable      template.HTML
 	UnavailableIconURL string
@@ -201,6 +202,14 @@ func validateReleaseDescriptionSource(source releaseDescriptionSource, repositor
 			return err
 		}
 	}
+	if manifest.SourceBundle != "" {
+		if manifest.SourceBundle != "bifroest-"+tag+"-source-bundle.tzst" {
+			return fmt.Errorf("source bundle version does not match release %s", tag)
+		}
+		if err := requireAsset(manifest.SourceBundle); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -258,6 +267,9 @@ func newReleaseDescriptionView(source releaseDescriptionSource) (releaseDescript
 		return "https://github.com/" + manifest.Project + "/releases/download/" + url.PathEscape(manifest.Version) + "/" + url.PathEscape(name)
 	}
 	view.ChecksumsURL = assetURL(manifest.ChecksumAsset)
+	if manifest.SourceBundle != "" {
+		view.SourceBundleURL = assetURL(manifest.SourceBundle)
+	}
 	view.ManifestURL = assetURL(manifest.ManifestAsset)
 	variants := make(map[string]releaseManifestVariant)
 	architectures := make(map[sys.Arch]bool)
@@ -353,6 +365,9 @@ func newReleaseDescriptionView(source releaseDescriptionSource) (releaseDescript
 func renderReleaseDescription(view releaseDescriptionView) string {
 	var output strings.Builder
 	fmt.Fprintf(&output, "## Downloads\n\n[Installation and platform details](%s) · [SHA-256 checksums](%s) · [Release manifest](%s)\n\n", view.DocsURL, view.ChecksumsURL, view.ManifestURL)
+	if view.SourceBundleURL != "" {
+		fmt.Fprintf(&output, "[Complete offline source bundle (.tzst)](%s)\n\n", view.SourceBundleURL)
+	}
 	fmt.Fprintf(&output, "Each cell shows **Generic | Extended**, with all available package formats on each side. <picture><img src=\"%s\" width=\"16\" height=\"16\" alt=\"○\"></picture> means not available.\n\n", view.UnavailableIconURL)
 	output.WriteString(string(view.DownloadTable))
 	if len(view.PullCommands) > 0 {

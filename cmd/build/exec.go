@@ -8,8 +8,6 @@ import (
 	gexec "os/exec"
 	"strings"
 
-	"github.com/alecthomas/kingpin/v2"
-
 	"github.com/engity-com/bifroest/pkg/errors"
 )
 
@@ -22,8 +20,6 @@ func newExec(b *base) *exec {
 type exec struct {
 	base *base
 }
-
-func (this *exec) init(_ context.Context, _ *kingpin.Application) {}
 
 func (this *exec) execute(ctx context.Context, cmd string, args ...string) *execCmd {
 	result := execCmd{

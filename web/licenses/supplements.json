@@ -1,4 +1,25 @@
 {
+  "@rolldown/binding-*@1.2.15": {
+    "license": "MIT",
+    "file": "rolldown-1.2.15-licenses.txt",
+    "sha256": "8e0f8595e1c676045c7182175ff8078ad3f4b4e50a0570d6510d2be8814aa93f",
+    "source": "https://github.com/rolldown/rolldown/tree/v1.2.15",
+    "note": "Original LICENSE from the locked rolldown@1.2.15 npm package and THIRD-PARTY-LICENSE from the matching source tag. Native binding packages declare MIT but omit the text. Applies only to this version's locked native bindings, not a source-to-binary attestation."
+  },
+  "sirv@3.0.2": {
+    "license": "MIT",
+    "file": "sirv-3.0.2-MIT.txt",
+    "sha256": "ba573393f24555ac0528612ad39665fab5bdcc80330a61096024bbf5f736526d",
+    "source": "https://raw.githubusercontent.com/lukeed/sirv/1135207e92c40354543cbd15c763c7a61d79d432/license",
+    "note": "Original license at the npm registry's gitHead for sirv@3.0.2. The locked archive declares MIT but omits the text. Archive integrity: sha512-2wcC/oGxHis/BoHkkPwldgiPSYcpZK3JU28WoMVv55yHJgcZ8rlXvuG9iZggz+sU1d4bRgIGASwyWqjxu3FM0g==. Build/test dependency, not a source-to-tarball attestation."
+  },
+  "@polka/url@1.0.0-next.29": {
+    "license": "MIT",
+    "file": "polka-url-1.0.0-next.29-MIT.txt",
+    "sha256": "ba573393f24555ac0528612ad39665fab5bdcc80330a61096024bbf5f736526d",
+    "source": "https://raw.githubusercontent.com/lukeed/polka/02cbdb529ddca0a9f3d225e2abb2931924219cc3/license",
+    "note": "Original repository license at the exact gitHead recorded by the npm registry for @polka/url@1.0.0-next.29. The locked npm archive declares MIT but omits the text. Archive integrity: sha512-wwQAWhWSuHaag8c4q/KN/vCoeOJYshAIvMQwD4GpSb3OiZklFfvAgmj0VCBBImRpuF/aFgIRzllXlVX93Jevww==. Build/test dependency; not an assertion of source-to-tarball reproducibility."
+  },
   "react-remove-scroll-bar@2.3.8": {
     "license": "MIT",
     "file": "react-remove-scroll-bar-MIT.txt",

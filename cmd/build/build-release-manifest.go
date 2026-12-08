@@ -37,6 +37,7 @@ type releaseManifest struct {
 	Assets        []releaseManifestAsset   `json:"assets"`
 	Variants      []releaseManifestVariant `json:"variants"`
 	Chart         *releaseManifestChart    `json:"chart,omitempty"`
+	SourceBundle  string                   `json:"sourceBundle,omitempty"`
 }
 
 type releaseManifestChart struct {
@@ -132,6 +133,7 @@ func (this *buildReleaseManifest) create(_ context.Context, artifacts buildArtif
 	assets := make([]releaseManifestAsset, 0)
 	assetNames := make(map[string]struct{})
 	var chart *releaseManifestChart
+	var sourceBundle string
 
 	for _, artifact := range artifacts {
 		switch artifact.t {
@@ -141,7 +143,7 @@ func (this *buildReleaseManifest) create(_ context.Context, artifacts buildArtif
 				return nil, fmt.Errorf("duplicate third-party notice for %s", artifact.Platform)
 			}
 			builder.notice = artifact.name()
-		case buildArtifactTypeArchive, buildArtifactTypeSbom, buildArtifactTypeChart, buildArtifactTypeMSI, buildArtifactTypePKG:
+		case buildArtifactTypeArchive, buildArtifactTypeSbom, buildArtifactTypeChart, buildArtifactTypeMSI, buildArtifactTypePKG, buildArtifactTypeSourceBundle:
 			digest, err := sha256File(artifact.filepath)
 			if err != nil {
 				return nil, fmt.Errorf("cannot hash release asset %s: %w", artifact.name(), err)
@@ -151,6 +153,13 @@ func (this *buildReleaseManifest) create(_ context.Context, artifacts buildArtif
 			}
 			assetNames[artifact.name()] = struct{}{}
 			assets = append(assets, releaseManifestAsset{Name: artifact.name(), MediaType: artifact.mediaType(), Digest: digest})
+			if artifact.t == buildArtifactTypeSourceBundle {
+				if sourceBundle != "" {
+					return nil, fmt.Errorf("duplicate source bundle")
+				}
+				sourceBundle = artifact.name()
+				continue
+			}
 			if artifact.t == buildArtifactTypeChart {
 				if chart != nil || artifact.ociImage == nil || artifact.chartVersion == "" {
 					return nil, fmt.Errorf("duplicate or incomplete chart artifact %s", artifact.name())
@@ -442,6 +451,7 @@ func (this *buildReleaseManifest) create(_ context.Context, artifacts buildArtif
 		Assets:        assets,
 		Variants:      variants,
 		Chart:         chart,
+		SourceBundle:  sourceBundle,
 	}
 	raw, err := json.MarshalIndent(manifest, "", "  ")
 	if err != nil {

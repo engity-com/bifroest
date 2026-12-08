@@ -114,6 +114,9 @@ func TestMiseWorkflowsHaveNoJobSpecificToolListsAndSaveTaskInstalls(t *testing.T
 	for _, name := range []string{"build.yml", "ci.yml", "release.yml", "e2e.yml", "nanoserver.yml", "pr-update.yml", "dependencies.yml"} {
 		for jobName, job := range readGoJobsWorkflowFile(t, name) {
 			for _, step := range job.Steps {
+				if step.Name == sourceBundleExtractionStepName || step.Name == sourceBundleBootstrapStepName {
+					continue // The separately tested bootstrap runs before source-owned tasks exist.
+				}
 				require.NotContains(t, step.Run, "mise exec", "invoke task-owned tools directly")
 				require.NotContains(t, step.Run, "mise -C web exec")
 				require.NotRegexp(t, `\bmise(?: -C \S+)? install(?:\s|$)`, step.Run, "no workflow-owned tool installation")

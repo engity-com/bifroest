@@ -75,6 +75,9 @@ runs:
         } >> "$GITHUB_OUTPUT"
 
     - name: Cache Go modules
+      # Vendored source bundles are complete inputs, never restore an unrelated
+      # module cache into their consumers. GOCACHE remains an optional speedup.
+      if: ${{ hashFiles('source-bundle.json') == '' }}
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
       with:
         path: ${{ steps.go.outputs.gomodcache }}

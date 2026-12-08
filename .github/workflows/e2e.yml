@@ -20,6 +20,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  BIFROEST_BUNDLE_PROFILE: frontend
+
 jobs:
   files-changed:
     name: Detect file changes
@@ -37,9 +40,15 @@ jobs:
         with:
           filters: .github/filters.yml
 
+  source-bundle:
+    name: Prepare shared source input
+    needs: files-changed
+    if: always() && (github.event_name != 'pull_request' || needs.files-changed.outputs.go == 'true')
+    uses: ./.github/workflows/source-bundle.yml
+
   runtime:
     name: ${{ matrix.suite }} with docker and podman
-    needs: files-changed
+    needs: [files-changed, source-bundle]
     if: always() && (github.event_name != 'pull_request' || needs.files-changed.outputs.go == 'true')
     runs-on: ubuntu-latest
     # Both runtimes retain their existing execution budget.
@@ -53,12 +62,29 @@ jobs:
           - ssh
     env:
       CGO_ENABLED: "0"
+      BIFROEST_BUNDLE_PROFILE: ${{ matrix.suite == 'docker' && 'frontend' || 'backend' }}
     steps:
       - name: Install Podman
         run: sudo apt-get update && sudo apt-get install --yes podman
 
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Download snapshot bootstrap action
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: source-bundle-action
+          path: .github/actions/source-bundle
+      - name: Verify snapshot bootstrap action
+        shell: bash
+        env:
+          BOOTSTRAP_SHA256: ${{ fromJSON(needs.source-bundle.outputs.metadata).bootstrap-sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
+          printf '%s  .github/actions/source-bundle/action.yml\n' "$BOOTSTRAP_SHA256" | sha256sum --check -
+      - name: Verify and selectively extract source bundle
+        uses: ./.github/actions/source-bundle
+        with:
+          bundle: ${{ needs.source-bundle.outputs.metadata }}
+          profile: ${{ env.BIFROEST_BUNDLE_PROFILE }}
 
       - name: Prepare and check browser network isolation
         if: matrix.suite == 'docker'
@@ -171,15 +197,32 @@ jobs:
 
   authorization:
     name: htpasswd and OIDC authorization
-    needs: files-changed
+    needs: [files-changed, source-bundle]
     if: always() && (github.event_name != 'pull_request' || needs.files-changed.outputs.go == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
       CGO_ENABLED: "0"
+      BIFROEST_BUNDLE_PROFILE: backend
     steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Download snapshot bootstrap action
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: source-bundle-action
+          path: .github/actions/source-bundle
+      - name: Verify snapshot bootstrap action
+        shell: bash
+        env:
+          BOOTSTRAP_SHA256: ${{ fromJSON(needs.source-bundle.outputs.metadata).bootstrap-sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
+          printf '%s  .github/actions/source-bundle/action.yml\n' "$BOOTSTRAP_SHA256" | sha256sum --check -
+      - name: Verify and selectively extract source bundle
+        uses: ./.github/actions/source-bundle
+        with:
+          bundle: ${{ needs.source-bundle.outputs.metadata }}
+          profile: ${{ env.BIFROEST_BUNDLE_PROFILE }}
 
       - name: Install MISE
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
@@ -206,15 +249,31 @@ jobs:
 
   pam:
     name: native PAM RememberMe with browser
-    needs: files-changed
+    needs: [files-changed, source-bundle]
     if: always() && (github.event_name != 'pull_request' || needs.files-changed.outputs.go == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
       BIFROEST_E2E_RUNTIME: docker
     steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Download snapshot bootstrap action
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: source-bundle-action
+          path: .github/actions/source-bundle
+      - name: Verify snapshot bootstrap action
+        shell: bash
+        env:
+          BOOTSTRAP_SHA256: ${{ fromJSON(needs.source-bundle.outputs.metadata).bootstrap-sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
+          printf '%s  .github/actions/source-bundle/action.yml\n' "$BOOTSTRAP_SHA256" | sha256sum --check -
+      - name: Verify and selectively extract source bundle
+        uses: ./.github/actions/source-bundle
+        with:
+          bundle: ${{ needs.source-bundle.outputs.metadata }}
+          profile: ${{ env.BIFROEST_BUNDLE_PROFILE }}
 
       - name: Install MISE
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
@@ -244,13 +303,33 @@ jobs:
 
   darwin:
     name: darwin
-    needs: files-changed
+    needs: [files-changed, source-bundle]
     if: always() && (github.event_name != 'pull_request' || needs.files-changed.outputs.go == 'true')
     runs-on: macos-15
     timeout-minutes: 60
+    env:
+      BIFROEST_BUNDLE_PROFILE: backend
     steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Download snapshot bootstrap action
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: source-bundle-action
+          path: .github/actions/source-bundle
+      - name: Verify snapshot bootstrap action
+        shell: bash
+        env:
+          BOOTSTRAP_SHA256: ${{ fromJSON(needs.source-bundle.outputs.metadata).bootstrap-sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
+          checksum=(sha256sum)
+          if [[ "${RUNNER_OS:-}" == macOS ]]; then checksum=(shasum -a 256); fi
+          printf '%s  .github/actions/source-bundle/action.yml\n' "$BOOTSTRAP_SHA256" | "${checksum[@]}" --check -
+      - name: Verify and selectively extract source bundle
+        uses: ./.github/actions/source-bundle
+        with:
+          bundle: ${{ needs.source-bundle.outputs.metadata }}
+          profile: ${{ env.BIFROEST_BUNDLE_PROFILE }}
 
       - name: Install MISE
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
@@ -277,7 +356,7 @@ jobs:
 
   kind:
     name: kubernetes with kind
-    needs: files-changed
+    needs: [files-changed, source-bundle]
     if: always() && (github.event_name != 'pull_request' || needs.files-changed.outputs.go == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -290,8 +369,24 @@ jobs:
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: sudo apt-get update && sudo apt-get install --yes podman
 
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Download snapshot bootstrap action
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: source-bundle-action
+          path: .github/actions/source-bundle
+      - name: Verify snapshot bootstrap action
+        shell: bash
+        env:
+          BOOTSTRAP_SHA256: ${{ fromJSON(needs.source-bundle.outputs.metadata).bootstrap-sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
+          printf '%s  .github/actions/source-bundle/action.yml\n' "$BOOTSTRAP_SHA256" | sha256sum --check -
+      - name: Verify and selectively extract source bundle
+        uses: ./.github/actions/source-bundle
+        with:
+          bundle: ${{ needs.source-bundle.outputs.metadata }}
+          profile: ${{ env.BIFROEST_BUNDLE_PROFILE }}
 
       - name: Prepare and check browser network isolation
         shell: bash

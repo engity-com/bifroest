@@ -17,7 +17,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/alecthomas/kingpin/v2"
 	log "github.com/echocat/slf4g"
 	"github.com/google/go-github/v65/github"
 
@@ -52,18 +51,6 @@ type dependenciesCaCerts struct {
 
 	targetFile string
 	now        func() time.Time
-}
-
-func (this *dependenciesCaCerts) init(ctx context.Context, app *kingpin.Application) {
-	cmd := app.Command("ca-certs", "Manage the embedded Mozilla CA certificate bundle.")
-	cmd.Flag("targetPemFile", "Target PEM file or 'stdout'.").
-		Default(this.targetFile).
-		StringVar(&this.targetFile)
-
-	cmd.Command("update", "Update the embedded CA certificates if their effective set changed.").
-		Action(func(*kingpin.ParseContext) error {
-			return this.update(ctx)
-		})
 }
 
 func (this *dependenciesCaCerts) update(ctx context.Context) error {

@@ -92,9 +92,22 @@ jobs:
           GITHUB_OUTPUT="$environment" mise run ci:evaluate-environment
           mise run ci:group-binary-matrices -- "$environment" >> "$GITHUB_OUTPUT"
 
+  source-bundle:
+    name: Prepare shared release source input
+    needs: evaluate
+    permissions:
+      contents: read
+    uses: ./.github/workflows/source-bundle.yml
+    with:
+      ref: ${{ needs.evaluate.outputs.release_tag }}
+      commit: ${{ needs.evaluate.outputs.commit }}
+      version: ${{ needs.evaluate.outputs.release_tag }}
+      lint_reuse: true
+
   build:
     name: Build and release packages
-    needs: evaluate
+    needs: [evaluate, source-bundle]
+    if: ${{ !cancelled() && needs.evaluate.result == 'success' }}
     permissions:
       contents: write
       packages: write
@@ -108,49 +121,43 @@ jobs:
       MACOS_DEVELOPER_ID_INSTALLER_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_DEVELOPER_ID_INSTALLER_CERTIFICATE_PASSWORD }}
       MACOS_APP_STORE_CONNECT_KEY: ${{ secrets.MACOS_APP_STORE_CONNECT_KEY }}
     with:
+      source-bundle: ${{ needs.source-bundle.outputs.metadata || '{}' }}
       test_host_matrix: ${{ needs.evaluate.outputs.test-host-matrix }}
       test_container_matrix: ${{ needs.evaluate.outputs.test-container-matrix }}
       binary_host_matrix: ${{ needs.evaluate.outputs.binary-host-matrix }}
       binary_container_matrix: ${{ needs.evaluate.outputs.binary-container-matrix }}
       ref: ${{ needs.evaluate.outputs.release_tag }}
       commit: ${{ needs.evaluate.outputs.commit }}
+      version: ${{ needs.evaluate.outputs.release_tag }}
       lint_reuse: true
       # evaluate already requires an existing, published release (also on manual reruns).
       package-sign: true
 
   documentation:
     name: "Documentation"
-    needs: [evaluate, build]
+    needs: [evaluate, build, source-bundle]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Download snapshot bootstrap action
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          fetch-depth: 0
-          persist-credentials: true
-          ref: ${{ needs.evaluate.outputs.release_tag }}
-
-      - name: Create temp repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+          name: source-bundle-action
+          path: .github/actions/source-bundle
+      - name: Verify snapshot bootstrap action
+        shell: bash
+        env:
+          BOOTSTRAP_SHA256: ${{ fromJSON(needs.source-bundle.outputs.metadata).bootstrap-sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
+          printf '%s  .github/actions/source-bundle/action.yml\n' "$BOOTSTRAP_SHA256" | sha256sum --check -
+      - name: Verify and selectively extract source bundle
+        uses: ./.github/actions/source-bundle
         with:
-          fetch-depth: 0
-          persist-credentials: true
-          path: var/doc
-          ref: ${{ needs.evaluate.outputs.release_tag }}
-
-      - name: Setup Git
-        working-directory: var/doc
-        run: |
-          git config user.email "info@engity.com"
-          git config user.name  "Engity Bot"
-
-      - name: Prepare temp repository
-        working-directory: var/doc
-        run: |
-          git branch -d temp-deploy || true
-          git switch --orphan temp-deploy
+          bundle: ${{ needs.source-bundle.outputs.metadata }}
+          profile: all
 
       - name: Install MISE
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
@@ -187,29 +194,51 @@ jobs:
         env:
           VERSION: ${{ needs.evaluate.outputs.version }}
         run: |
+          set -euo pipefail
+          git init --initial-branch=temp-deploy
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git config user.email "info@engity.com"
+          git config user.name "Engity Bot"
           git add -A
           git commit -m "Release v${VERSION}"
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '\n')"
           git push --delete origin "docs/v${VERSION}" || true
-          git tag -d "docs/v${VERSION}" || true
           git tag -a "docs/v${VERSION}" -m "Release v${VERSION}"
           git push origin "docs/v${VERSION}"
           echo "Documentation is available at https://bifroest.engity.org/v${VERSION}/" >> "$GITHUB_STEP_SUMMARY"
 
   description:
     name: Update release description
-    needs: [evaluate, build, documentation]
+    needs: [evaluate, build, documentation, source-bundle]
     runs-on: ubuntu-latest
+    env:
+      GITHUB_REF_NAME: ${{ needs.evaluate.outputs.release_tag }}
     permissions:
       contents: write
     concurrency:
       group: release-description-${{ github.repository }}-${{ needs.evaluate.outputs.release_tag }}
       cancel-in-progress: false
     steps:
-      - name: Checkout release
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Download snapshot bootstrap action
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          persist-credentials: false
-          ref: ${{ needs.evaluate.outputs.release_tag }}
+          name: source-bundle-action
+          path: .github/actions/source-bundle
+      - name: Verify snapshot bootstrap action
+        shell: bash
+        env:
+          BOOTSTRAP_SHA256: ${{ fromJSON(needs.source-bundle.outputs.metadata).bootstrap-sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
+          printf '%s  .github/actions/source-bundle/action.yml\n' "$BOOTSTRAP_SHA256" | sha256sum --check -
+      - name: Verify and selectively extract source bundle
+        uses: ./.github/actions/source-bundle
+        with:
+          bundle: ${{ needs.source-bundle.outputs.metadata }}
+          profile: backend
 
       - name: Install MISE
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0

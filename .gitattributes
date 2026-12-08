@@ -5,6 +5,8 @@
 *.json    text eol=lf
 *.jsonl   text eol=lf
 *.sh      text eol=lf
+/cmd/source-bundle/templates/build.cmd text eol=lf
+/cmd/source-bundle/templates/build.ps1 text eol=lf
 *.md      text eol=lf
 *.cast    text eol=lf
 *.cbor    binary

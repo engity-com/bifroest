@@ -4,8 +4,8 @@ import { lstatSync, readdirSync, readFileSync, realpathSync, writeFileSync } fro
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
+import { buildCommand, type SourceInfo } from './build-command.ts';
 import type { FrontendComponent, FrontendComponents } from './frontend-notices.ts';
-import { toolVersion } from './tool-versions.ts';
 
 interface RuntimeComponents {
     schema: string;
@@ -95,6 +95,7 @@ export function writeBrowserRelease(
     sourceRevision?: string,
 ): void {
     const target = fileURLToPath(output);
+    const tools = buildCommand<Record<string, string>>('tool-versions', [], root);
     const assets = files(target)
         .filter((name) => name !== manifestName)
         .map((name) => fingerprint(target, name));
@@ -149,7 +150,7 @@ export function writeBrowserRelease(
     const runtime = sha256(readFileSync(join(target, 'go-wasm-exec.js')));
     for (const component of [key, transfer, evidence]) {
         if (
-            component.toolchain !== `go${toolVersion('go', root)}` ||
+            component.toolchain !== `go${tools.go}` ||
             component.runtimeSHA256 !== runtime ||
             component.runtimeSource !== 'MISE-selected GOROOT/lib/wasm/wasm_exec.js'
         ) {
@@ -231,7 +232,7 @@ export function writeBrowserRelease(
     components.push({
         ecosystem: 'go-runtime',
         name: 'Go runtime and standard library',
-        version: toolVersion('go', root),
+        version: tools.go ?? '',
         license: 'BSD-3-Clause',
         integrity: '',
         licenseTextSource: 'reviewed Go 1.27.4 BSD notice',
@@ -285,12 +286,18 @@ export function captureBrowserInputs(
         '.gitattributes',
         'go.mod',
         'go.sum',
-        'cmd/build/browser-licenses.go',
+        'internal/build/licensing/browser.go',
+        'internal/build/licensing/notices.go',
+        'internal/toolcatalog/catalog.go',
+        'internal/sourcebundle/manifest.go',
+        'internal/sourcebundle/source.go',
         'cmd/build/build-binary-single.go',
+        'cmd/build-single/main.go',
+        'internal/build/single/build.go',
         'cmd/build/main.go',
         'cmd/build/build-third-party-notices.go',
         'cmd/build/build-tool.go',
-        'cmd/build/third-party-license-policy.json',
+        'internal/build/licensing/third-party-license-policy.json',
         'cmd/build/third-party-notices.tpl',
         'cmd/build/third-party-licenses/BSD-3-Clause-Go-1.27.4.txt',
         'web/package.json',
@@ -332,30 +339,30 @@ export function captureBrowserInputs(
         inputNames.push(path);
     }
     const inputs = [...new Set(inputNames)].sort().map((name) => fingerprint(root, name));
-    const revision =
-        sourceRevision ??
-        execFileSync('git', ['rev-parse', 'HEAD'], {
-            cwd: root,
-            encoding: 'utf8',
-        }).trim();
-    // A packager-supplied revision is metadata, not evidence of a clean Git
-    // checkout. Keep release CI's existing clean-input requirement intact.
-    const dirty =
-        sourceRevision !== undefined ||
-        execFileSync(
-            'git',
-            [
-                'status',
-                '--porcelain',
-                '--untracked-files=all',
-                '--',
-                ...inputs.map((input) => input.name),
-            ],
-            { cwd: root, encoding: 'utf8' },
-        ).trim() !== '';
+    const metadata = buildCommand<SourceInfo>(
+        'source-info',
+        [
+            ...(sourceRevision === undefined ? [] : [`--revision=${sourceRevision}`]),
+            ...inputs.map((input) => `--input=${input.name}`),
+        ],
+        root,
+    );
+    if (metadata.kind === 'bundle') {
+        for (const input of inputs) {
+            const expected = metadata.inputs?.find((file) => file.name === input.name);
+            if (
+                expected === undefined ||
+                expected.sha256 !== input.sha256 ||
+                expected.size !== input.bytes
+            ) {
+                throw new Error(`Browser input differs from source bundle: ${input.name}`);
+            }
+        }
+    }
+    const { revision, dirty } = metadata;
     const bun = execFileSync('bun', ['--version'], { cwd: root, encoding: 'utf8' }).trim();
     if (
-        bun !== toolVersion('bun', root) ||
+        !buildCommand<boolean>('check-bun', [`--version=${bun}`], root) ||
         process.versions.bun !== bun ||
         !/^[0-9a-f]{40}$/u.test(revision)
     ) {

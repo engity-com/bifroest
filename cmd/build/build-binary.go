@@ -7,7 +7,6 @@ import (
 	gos "os"
 	"time"
 
-	"github.com/alecthomas/kingpin/v2"
 	"github.com/echocat/slf4g"
 
 	bib "github.com/engity-com/bifroest/internal/build"
@@ -49,39 +48,6 @@ type buildBinary struct {
 	darwinNotaryIssuer    string
 	darwinReleaseRequired bool
 	sign                  bool
-}
-
-func (this *buildBinary) attach(cmd *kingpin.CmdClause) {
-	cmd.Flag("sign", "Enable signing for supported artifacts; disabled by default.").
-		Envar("BIFROEST_SIGN").
-		BoolVar(&this.sign)
-	cmd.Flag("darwinSigningIdentity", "Developer ID Application identity used to sign native Darwin binaries.").
-		Envar("BIFROEST_DARWIN_SIGNING_IDENTITY").
-		PlaceHolder("<identity>").
-		StringVar(&this.darwinSigningIdentity)
-	cmd.Flag("darwin.certificate", "Base64-encoded Developer ID certificate imported into a temporary keychain.").
-		Envar(darwinCertificateEnvironment).
-		PlaceHolder("<base64>").
-		StringVar(&this.darwinCertificate)
-	cmd.Flag("darwin.certificate.password", "Password of the Developer ID certificate.").
-		Envar(darwinCertificatePasswordEnvironment).
-		PlaceHolder("<password>").
-		StringVar(&this.darwinCertificatePass)
-	cmd.Flag("darwin.notary.key", "App Store Connect API private key used for notarization.").
-		Envar(darwinNotaryKeyEnvironment).
-		PlaceHolder("<key>").
-		StringVar(&this.darwinNotaryKey)
-	cmd.Flag("darwin.notary.keyId", "App Store Connect API key ID used for notarization.").
-		Envar("BIFROEST_DARWIN_NOTARY_KEY_ID").
-		PlaceHolder("<id>").
-		StringVar(&this.darwinNotaryKeyId)
-	cmd.Flag("darwin.notary.issuer", "App Store Connect issuer ID used for notarization.").
-		Envar("BIFROEST_DARWIN_NOTARY_ISSUER_ID").
-		PlaceHolder("<id>").
-		StringVar(&this.darwinNotaryIssuer)
-	cmd.Flag("darwin.release.required", "Require Developer ID signing and notarization for Darwin binaries.").
-		Envar("BIFROEST_DARWIN_RELEASE_REQUIRED").
-		BoolVar(&this.darwinReleaseRequired)
 }
 
 func (this *buildBinary) compile(ctx context.Context, p *bib.Platform) (*buildArtifact, *buildArtifact, error) {

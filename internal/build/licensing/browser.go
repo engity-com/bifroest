@@ -1,4 +1,4 @@
-package main
+package licensing
 
 import (
 	"bytes"
@@ -11,8 +11,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-
-	"github.com/alecthomas/kingpin/v2"
 )
 
 type browserLicenseFile struct {
@@ -27,20 +25,9 @@ type browserLicenseModule struct {
 	Files   []browserLicenseFile `json:"files"`
 }
 
-func initBrowserLicenses(ctx context.Context, app *kingpin.Application) {
-	var entry string
-	command := app.Command("browser-licenses", "Collect Go/WASM licenses using the shared license policy.")
-	command.Flag("package", "Go/WASM entry package.").Required().StringVar(&entry)
-	command.Action(func(*kingpin.ParseContext) error {
-		modules, err := collectBrowserLicenses(ctx, entry)
-		if err != nil {
-			return err
-		}
-		return json.NewEncoder(os.Stdout).Encode(modules)
-	})
-}
+type BrowserLicenseModule = browserLicenseModule
 
-func collectBrowserLicenses(ctx context.Context, entry string) (_ []browserLicenseModule, resultErr error) {
+func CollectBrowserLicenses(ctx context.Context, entry string) (_ []browserLicenseModule, resultErr error) {
 	policy, err := readThirdPartyLicensePolicy(thirdPartyLicensePolicyRaw)
 	if err != nil {
 		return nil, err
@@ -77,16 +64,11 @@ func collectBrowserLicenses(ctx context.Context, entry string) (_ []browserLicen
 	if err != nil {
 		return nil, err
 	}
-	if os.Getenv("BIFROEST_SINGLE_BUILD_REVISION") != "" {
-		mode, err := singleBinaryModuleMode(os.Getenv("GOFLAGS"))
+	_, bundleErr := os.Stat("source-bundle.json")
+	if strings.Contains(os.Getenv("GOFLAGS"), "-mod=vendor") || bundleErr == nil {
+		records, err = resolveVendoredLicenseVersions(records, modules)
 		if err != nil {
 			return nil, err
-		}
-		if mode == "vendor" {
-			records, err = resolveVendoredLicenseVersions(records, modules)
-			if err != nil {
-				return nil, err
-			}
 		}
 	}
 	temporary, err := os.MkdirTemp("", "bifroest-browser-licenses-*")

@@ -1,9 +1,7 @@
-import { spawnSync } from 'node:child_process';
 import { webcrypto } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
-import { requirePinnedBun } from './tool-versions.ts';
+import { buildCommand } from './build-command.ts';
 
-requirePinnedBun();
+buildCommand('check-bun', [`--version=${process.versions.bun}`]);
 // Check/warm the pinned runtime before concurrent Go package startup. The real
 // Go/WebCrypto possession test still creates independent keys and must run;
 // this preflight is neither its substitute nor a credential/export operation.
@@ -12,12 +10,3 @@ await webcrypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false
     'verify',
 ]);
 await webcrypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-const result = spawnSync('mise', ['run', 'test:go'], {
-    cwd: fileURLToPath(new URL('../../', import.meta.url)),
-    env: { ...process.env, BIFROEST_TEST_BUN: process.execPath },
-    stdio: 'inherit',
-});
-if (result.error !== undefined) {
-    throw result.error;
-}
-process.exitCode = result.status ?? 1;

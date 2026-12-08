@@ -22,7 +22,7 @@ import {
     type WasmComponents,
     writeBrowserRelease,
 } from '../scripts/browser-release.ts';
-import { browserGoLicenses } from '../scripts/go-licenses.ts';
+import { type BrowserGoLicenseModule, buildCommand } from '../scripts/build-command.ts';
 import { required } from './required.ts';
 
 const output = fileURLToPath(new URL('../../pkg/webui/assets/', import.meta.url));
@@ -162,7 +162,11 @@ for (const entry of ['browser-key', 'browser-transfer', 'browser-evidence']) {
         );
         assert.deepEqual(actual.sort(), expected);
         const notices = readFileSync(join(output, `${entry}-licenses.txt`), 'utf8');
-        const collected = browserGoLicenses(root, `./cmd/${entry}`);
+        const collected = buildCommand<BrowserGoLicenseModule[]>(
+            'browser-licenses',
+            [`--package=./cmd/${entry}`],
+            root,
+        );
         assert.deepEqual(collected.map(({ module }) => module).sort(), expected);
         for (const module of collected) {
             assert(notices.includes(module.module));

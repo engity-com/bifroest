@@ -26,10 +26,10 @@ func TestPolicyOCIWorkflowUsesReadOnlyPermissionsAndKeepsOnlyReports(t *testing.
 		Permissions map[string]string `yaml:"permissions"`
 		Env         map[string]string `yaml:"env"`
 		Steps       []struct {
-			Uses, Run, If   string
-			With            map[string]any
-			Env             map[string]string
-			ContinueOnError bool `yaml:"continue-on-error"`
+			Name, Uses, Run, If string
+			With                map[string]any
+			Env                 map[string]string
+			ContinueOnError     bool `yaml:"continue-on-error"`
 		}
 	}
 	require.NoError(t, node.Decode(&job))
@@ -41,6 +41,8 @@ func TestPolicyOCIWorkflowUsesReadOnlyPermissionsAndKeepsOnlyReports(t *testing.
 		if step.Uses == "./.github/actions/cache-go" {
 			require.Equal(t, "test-policy-oci", step.With["scope"])
 			require.Equal(t, "cgo0", step.With["context"])
+		} else if step.Uses == "./.github/actions/source-bundle" {
+			require.Equal(t, sourceBundleExtractionStepName, step.Name)
 		} else if step.Uses != "" {
 			require.Regexp(t, `@[a-f0-9]{40}$`, step.Uses)
 		}

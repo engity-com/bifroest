@@ -1,6 +1,7 @@
 package binary
 
 import (
+	"os"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -35,4 +36,22 @@ func TestSingleBuildCanUseVendoredModulesForTheTargetAndLicenseTools(t *testing.
 	require.Equal(t, "0", env["CGO_ENABLED"])
 	request.Tags = []string{"fixture"}
 	require.Equal(t, "-mod=vendor -tags=fixture", request.Environment()["GOFLAGS"])
+}
+
+func TestSnapshotDefaultsResolveIdenticallyForCompilationAndLicenseCollection(t *testing.T) {
+	t.Chdir(t.TempDir())
+	request := BuildRequest{Platform: build.Platform{Os: sys.OsLinux, Arch: sys.ArchAmd64, Edition: sys.EditionGeneric}}
+	require.Equal(t, "readonly", request.EffectiveModuleMode())
+	require.NoError(t, os.WriteFile("source-bundle.json", []byte("{}"), 0644))
+	require.Empty(t, request.ModuleMode, "the release entry point leaves this implicit")
+	require.Equal(t, "vendor", request.EffectiveModuleMode())
+	env := request.Environment()
+	require.Equal(t, "-mod="+request.EffectiveModuleMode(), env["GOFLAGS"])
+	for _, name := range []string{"GOPROXY", "GOSUMDB"} {
+		require.Equal(t, "off", env[name])
+	}
+	require.Equal(t, "local", env["GOTOOLCHAIN"])
+	request.ModuleMode = "readonly"
+	require.Equal(t, "readonly", request.EffectiveModuleMode(), "explicit caller intent is retained")
+	require.Equal(t, "-mod=readonly", request.Environment()["GOFLAGS"])
 }

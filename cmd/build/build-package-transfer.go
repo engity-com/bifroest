@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -26,16 +27,17 @@ const preparedImagesDirectory = "prepared-images"
 
 // This is a same-run CI handoff, not a public release artifact format.
 type preparedPackages struct {
-	SchemaVersion int                       `json:"schemaVersion"`
-	Project       string                    `json:"project"`
-	Version       string                    `json:"version"`
-	Revision      string                    `json:"revision"`
-	Vendor        string                    `json:"vendor"`
-	BuildTime     time.Time                 `json:"buildTime"`
-	Stages        buildStages               `json:"stages"`
-	Platforms     []string                  `json:"platforms"`
-	Files         map[string]string         `json:"files"`
-	Artifacts     []preparedPackageArtifact `json:"artifacts"`
+	SchemaVersion      int                       `json:"schemaVersion"`
+	Project            string                    `json:"project"`
+	Version            string                    `json:"version"`
+	Revision           string                    `json:"revision"`
+	Vendor             string                    `json:"vendor"`
+	BuildTime          time.Time                 `json:"buildTime"`
+	Stages             buildStages               `json:"stages"`
+	Platforms          []string                  `json:"platforms"`
+	Files              map[string]string         `json:"files"`
+	Artifacts          []preparedPackageArtifact `json:"artifacts"`
+	SourceBundleSHA256 string                    `json:"sourceBundleSHA256,omitempty"`
 }
 
 type preparedPackageArtifact struct {
@@ -66,7 +68,13 @@ func (this *build) preparedPackageContext(ctx context.Context) (preparedPackages
 	result := preparedPackages{
 		SchemaVersion: 1, Project: this.repo.String(), Version: bc.version.String(),
 		Revision: bc.revision, Vendor: bc.vendor, BuildTime: bc.time,
-		Stages: slices.Clone(stages),
+		Stages:             slices.Clone(stages),
+		SourceBundleSHA256: gos.Getenv("BIFROEST_SOURCE_BUNDLE_SHA256"),
+	}
+	if result.SourceBundleSHA256 != "" {
+		if raw, err := hex.DecodeString(result.SourceBundleSHA256); err != nil || len(raw) != 32 {
+			return preparedPackages{}, fmt.Errorf("invalid source bundle digest for package handoff")
+		}
 	}
 	for p := range this.distributablePlatforms(this.testing) {
 		result.Platforms = append(result.Platforms, p.String())
@@ -158,7 +166,7 @@ func (this *build) loadPreparedPackages(ctx context.Context) (buildArtifacts, er
 	if plan.SchemaVersion != expected.SchemaVersion || plan.Project != expected.Project ||
 		plan.Version != expected.Version || plan.Revision != expected.Revision || plan.Vendor != expected.Vendor ||
 		!plan.BuildTime.Equal(expected.BuildTime) || !slices.Equal(plan.Stages, expected.Stages) ||
-		!slices.Equal(plan.Platforms, expected.Platforms) {
+		!slices.Equal(plan.Platforms, expected.Platforms) || plan.SourceBundleSHA256 != expected.SourceBundleSHA256 {
 		return nil, fmt.Errorf("prepared packages do not match the expected build")
 	}
 	if !maps.Equal(files, plan.Files) {
@@ -238,6 +246,11 @@ func (this *build) validatePreparedPackageArtifacts(plan preparedPackages) error
 		}
 		seen[key] = true
 		switch entry.Type {
+		case buildArtifactTypeSourceBundle:
+			if plan.SourceBundleSHA256 == "" || entry.Filename != "bifroest-"+plan.Version+"-source-bundle.tzst" ||
+				entry.Platform != (preparedPackagePlatform{}) {
+				return fmt.Errorf("invalid prepared source bundle")
+			}
 		case buildArtifactTypeArchive:
 			if archives[entry.Platform.String()] {
 				return fmt.Errorf("duplicate prepared archive for %s", entry.Platform)
@@ -285,6 +298,10 @@ func (this *build) validatePreparedPackageArtifacts(plan preparedPackages) error
 	if plan.Stages.contains(buildStageDigest) && (!seen[releaseManifestFilename] || !seen["bifroest-checksums.txt"]) {
 		return fmt.Errorf("missing prepared release manifest or checksums")
 	}
+	if plan.SourceBundleSHA256 != "" && plan.Stages.contains(buildStageArchive) &&
+		!seen["bifroest-"+plan.Version+"-source-bundle.tzst"] {
+		return fmt.Errorf("missing prepared source bundle")
+	}
 	if plan.Stages.contains(buildStageDigest) {
 		if err := this.validatePreparedPackageManifest(plan, fileEntries); err != nil {
 			return err
@@ -311,6 +328,21 @@ func (this *build) validatePreparedPackageManifest(plan preparedPackages, entrie
 		manifest.ManifestAsset != releaseManifestFilename || manifest.ChecksumAsset != "bifroest-checksums.txt" ||
 		len(entries) != len(manifest.Assets)+2 {
 		return fmt.Errorf("prepared artifacts do not match the release manifest")
+	}
+	if plan.SourceBundleSHA256 != "" {
+		if manifest.SourceBundle != "bifroest-"+plan.Version+"-source-bundle.tzst" {
+			return fmt.Errorf("source bundle is missing from the release manifest")
+		}
+		entry, found := entries[manifest.SourceBundle]
+		if !found || entry.Type != buildArtifactTypeSourceBundle {
+			return fmt.Errorf("source bundle does not refer to a prepared source artifact")
+		}
+		digest, err := sha256File(filepath.Join(directory, entry.Filename))
+		if err != nil || digest != "sha256:"+plan.SourceBundleSHA256 {
+			return fmt.Errorf("prepared source bundle differs from the original build input")
+		}
+	} else if manifest.SourceBundle != "" {
+		return fmt.Errorf("unexpected source bundle in release manifest")
 	}
 	for _, asset := range manifest.Assets {
 		entry, found := entries[asset.Name]

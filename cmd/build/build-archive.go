@@ -8,7 +8,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/alecthomas/kingpin/v2"
 	"github.com/echocat/slf4g"
 	"github.com/mattn/go-zglob"
 
@@ -32,12 +31,6 @@ type buildArchive struct {
 	*build
 
 	includedResources []string
-}
-
-func (this *buildArchive) attach(cmd *kingpin.CmdClause) {
-	cmd.Flag("includedResource", "").
-		PlaceHolder("<file>[,...]").
-		StringsVar(&this.includedResources)
 }
 
 func (this *buildArchive) createAll(ctx context.Context, artifacts buildArtifacts) (buildArtifacts, error) {

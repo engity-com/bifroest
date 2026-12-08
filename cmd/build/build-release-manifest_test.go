@@ -148,6 +148,7 @@ func TestComplianceArtifactsArePublishable(t *testing.T) {
 func TestBuildPlatformsAreSorted(t *testing.T) {
 	base := &base{}
 	build := newBuild(base)
+	base.build = build
 	var names []string
 	for platform := range build.allPlatforms(false) {
 		names = append(names, platform.FilenamePrefix(build.prefix))
@@ -157,14 +158,17 @@ func TestBuildPlatformsAreSorted(t *testing.T) {
 
 func testReleaseManifestBuild(t *testing.T) (*build, *buildContext) {
 	t.Helper()
+	t.Setenv("BIFROEST_SOURCE_BUNDLE_ARCHIVE", "")
+	t.Setenv("BIFROEST_SOURCE_BUNDLE_SHA256", "")
 	testlog.Hook(t)
 
-	base := &base{}
+	base := newBase()
 	repository := newRepo(base)
 	repository.owner = owner("owner")
 	repository.name = repoName("repository")
 	base.repo = repository
 	build := newBuild(base)
+	base.build = build
 	build.dest = t.TempDir()
 	var version version
 	require.NoError(t, version.Set("v1.2.3"))

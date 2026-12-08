@@ -19,6 +19,7 @@ func TestGoWorkflowCachesFollowPinnedToolchain(t *testing.T) {
 			var workflow struct {
 				Jobs map[string]struct {
 					Steps []struct {
+						Name string            `yaml:"name"`
 						Uses string            `yaml:"uses"`
 						With map[string]string `yaml:"with"`
 					} `yaml:"steps"`
@@ -32,13 +33,16 @@ func TestGoWorkflowCachesFollowPinnedToolchain(t *testing.T) {
 					if strings.HasPrefix(step.Uses, "actions/checkout@") && step.With["path"] == "" {
 						checkout = true
 					}
+					if step.Name == sourceBundleExtractionStepName {
+						checkout = true
+					}
 					require.NotEqual(t, "var/ci-workflow", step.With["path"], "do not substitute another revision's helpers for the selected source")
 					if strings.HasPrefix(step.Uses, "jdx/mise-action@") {
 						toolchain = true
 					}
 					require.NotEqual(t, "~/go/pkg/mod", step.With["path"], "%s must use the resolved module and build caches", jobName)
 					if step.Uses == cacheAction {
-						require.True(t, checkout, "%s must check out the local action first", jobName)
+						require.True(t, checkout, "%s must obtain the local action from its sources first", jobName)
 						require.True(t, toolchain, "%s must resolve its pinned Go before caching", jobName)
 						require.NotEmpty(t, step.With["scope"], "%s must select a build-cache scope", jobName)
 						cached++

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/engity-com/bifroest/internal/build"
+	"github.com/engity-com/bifroest/internal/sourcebundle"
 	"github.com/engity-com/bifroest/pkg/common"
 	"github.com/engity-com/bifroest/pkg/debug"
 	"github.com/engity-com/bifroest/pkg/errors"
@@ -151,15 +152,27 @@ func (this BuildRequest) RunGo(ctx context.Context, stdout, stderr io.Writer, go
 	return nil
 }
 
+// EffectiveModuleMode is shared by compilation and license reconciliation.
+// An implicit snapshot default must not make those consumers disagree.
+func (this BuildRequest) EffectiveModuleMode() string {
+	if this.ModuleMode != "" {
+		return this.ModuleMode
+	}
+	if _, err := gos.Stat(sourcebundle.Filename); err == nil {
+		return "vendor"
+	}
+	return "readonly"
+}
+
 func (this BuildRequest) Environment() sys.EnvVars {
 	result := sys.EnvVars{}
 	result.Add(gos.Environ()...)
-	mode := this.ModuleMode
-	if mode == "" {
-		mode = "readonly"
-	}
+	mode := this.EffectiveModuleMode()
 	flags := "-mod=" + mode
 	result.SetCanonical("GOENV", "off", "GOFLAGS", flags, "GOWORK", "off")
+	if mode == "vendor" {
+		result.SetCanonical("GOPROXY", "off", "GOSUMDB", "off", "GOTOOLCHAIN", "local")
+	}
 	this.Platform.SetToEnv(this.assumedBuildOs(), this.assumedBuildArch(), result)
 	if len(this.Tags) > 0 {
 		result.SetCanonical("GOFLAGS", flags+" -tags="+strings.Join(this.Tags, ","))

@@ -64,11 +64,16 @@ func TestLuaWorkflowSharesExistingLintJobsAndMiseSetup(t *testing.T) {
 			checks, setups := 0, 0
 			for _, step := range job.Steps {
 				require.False(t, step.ContinueOnError)
-				for _, forbidden := range []string{"sudo", "apt-get", "luarocks", "mise install", "mise exec"} {
+				for _, forbidden := range []string{"sudo", "apt-get", "luarocks", "mise install"} {
 					require.NotContains(t, step.Run, forbidden)
 				}
+				if step.Name != sourceBundleExtractionStepName {
+					require.NotContains(t, step.Run, "mise exec")
+				}
 				if strings.HasPrefix(step.Uses, "jdx/mise-action@") {
-					setups++
+					if step.Name != sourceBundleBootstrapStepName {
+						setups++
+					}
 				}
 				if step.Run == "mise run lint:lua" {
 					checks++

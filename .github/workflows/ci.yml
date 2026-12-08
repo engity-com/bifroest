@@ -11,17 +11,19 @@ on:
       - reopened
       - synchronize
       - ready_for_review
-      - labeled
+  workflow_call:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.action == 'labeled' && github.event.label.name != 'ci:package-sign' && github.run_id || github.event.pull_request.number || github.run_id }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   files-changed:
     name: Detect file changes
     runs-on: ubuntu-latest
-    if: github.event.action != 'labeled' || github.event.label.name == 'ci:package-sign'
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       go: ${{ steps.changes.outputs.go }}
       docs: ${{ steps.changes.outputs.docs }}
@@ -39,7 +41,6 @@ jobs:
   evaluate:
     name: Evaluate
     runs-on: ubuntu-latest
-    if: github.event.action != 'labeled' || github.event.label.name == 'ci:package-sign'
     outputs:
       commit: "${{ steps.refs.outputs.commit }}"
       version: "${{ steps.refs.outputs.version }}"
@@ -85,7 +86,6 @@ jobs:
   biome:
     name: Biome
     runs-on: ubuntu-latest
-    if: github.event.action != 'labeled' || github.event.label.name == 'ci:package-sign'
     permissions:
       contents: read
     steps:
@@ -129,10 +129,20 @@ jobs:
       - name: Lint licenses
         run: mise run lint:reuse
 
+  source-bundle:
+    name: Prepare shared source input
+    needs: [evaluate, files-changed]
+    if: needs.files-changed.outputs.go == 'true' || needs.files-changed.outputs.docs == 'true' || needs.evaluate.outputs.package-sign == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/source-bundle.yml
+    with:
+      version: ${{ needs.evaluate.outputs.version }}
+
   build:
     name: Build packages
-    needs: [evaluate, files-changed]
-    if: needs.files-changed.outputs.go == 'true' || needs.evaluate.outputs.package-sign == 'true'
+    needs: [evaluate, files-changed, source-bundle]
+    if: ${{ !cancelled() && needs.evaluate.result == 'success' && (needs.files-changed.outputs.go == 'true' || needs.evaluate.outputs.package-sign == 'true') }}
     permissions:
       contents: write
       packages: write
@@ -147,46 +157,42 @@ jobs:
       MACOS_DEVELOPER_ID_INSTALLER_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_DEVELOPER_ID_INSTALLER_CERTIFICATE_PASSWORD }}
       MACOS_APP_STORE_CONNECT_KEY: ${{ secrets.MACOS_APP_STORE_CONNECT_KEY }}
     with:
+      source-bundle: ${{ needs.source-bundle.outputs.metadata || '{}' }}
       test_host_matrix: ${{ needs.evaluate.outputs.test-host-matrix }}
       test_container_matrix: ${{ needs.evaluate.outputs.test-container-matrix }}
       binary_host_matrix: ${{ needs.evaluate.outputs.binary-host-matrix }}
       binary_container_matrix: ${{ needs.evaluate.outputs.binary-container-matrix }}
+      version: ${{ needs.evaluate.outputs.version }}
       lint_go: true
       upload_dist: ${{ needs.evaluate.outputs.stage-publish == 'true' || needs.evaluate.outputs.package-sign == 'true' }}
       package-sign: ${{ needs.evaluate.outputs.package-sign == 'true' }}
 
   documentation:
     name: Documentation
-    needs: [evaluate, files-changed]
+    needs: [evaluate, files-changed, source-bundle]
     if: needs.files-changed.outputs.docs == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Download snapshot bootstrap action
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          fetch-depth: 0
-          persist-credentials: true
-
-      - name: Create temp repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+          name: source-bundle-action
+          path: .github/actions/source-bundle
+      - name: Verify snapshot bootstrap action
+        shell: bash
+        env:
+          BOOTSTRAP_SHA256: ${{ fromJSON(needs.source-bundle.outputs.metadata).bootstrap-sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
+          printf '%s  .github/actions/source-bundle/action.yml\n' "$BOOTSTRAP_SHA256" | sha256sum --check -
+      - name: Verify and selectively extract source bundle
+        uses: ./.github/actions/source-bundle
         with:
-          fetch-depth: 0
-          persist-credentials: true
-          path: var/doc
-
-      - name: Setup Git
-        working-directory: var/doc
-        run: |
-          git config user.email "info@engity.com"
-          git config user.name  "Engity Bot"
-
-      - name: Prepare temp repository
-        working-directory: var/doc
-        run: |
-          git branch -d temp-deploy || true
-          git switch --orphan temp-deploy
+          bundle: ${{ needs.source-bundle.outputs.metadata }}
+          profile: all
 
       - name: Cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
@@ -207,11 +213,20 @@ jobs:
       - name: Deploy
         if: needs.evaluate.outputs.stage-publish == 'true' && needs.evaluate.outputs.pr
         working-directory: var/doc
+        env:
+          PR_NUMBER: ${{ needs.evaluate.outputs.pr }}
         run: |
+          set -euo pipefail
+          git init --initial-branch=temp-deploy
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git config user.email "info@engity.com"
+          git config user.name "Engity Bot"
           git add -A
-          git commit -m "Release PR-${{ needs.evaluate.outputs.pr }}"
-          git push --delete origin "docs/pr-${{ needs.evaluate.outputs.pr }}" || true
-          git tag -d "docs/pr-${{ needs.evaluate.outputs.pr }}" || true
-          git tag -a "docs/pr-${{ needs.evaluate.outputs.pr }}" -m "Release PR-${{ needs.evaluate.outputs.pr }}"
-          git push origin "docs/pr-${{ needs.evaluate.outputs.pr }}"
-          echo "Documentation is available at https://bifroest.engity.org/pr-${{ needs.evaluate.outputs.pr }}/" >> "$GITHUB_STEP_SUMMARY"
+          git commit -m "Release PR-$PR_NUMBER"
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '\n')"
+          git push --delete origin "docs/pr-$PR_NUMBER" || true
+          git tag -a "docs/pr-$PR_NUMBER" -m "Release PR-$PR_NUMBER"
+          git push origin "docs/pr-$PR_NUMBER"
+          echo "Documentation is available at https://bifroest.engity.org/pr-$PR_NUMBER/" >> "$GITHUB_STEP_SUMMARY"

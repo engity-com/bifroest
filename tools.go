@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"sync"
 
-	"gopkg.in/yaml.v3"
+	"github.com/engity-com/bifroest/internal/toolcatalog"
 )
 
 // Embed the canonical catalog so validation also works in packaged binaries,
@@ -16,8 +16,8 @@ import (
 var toolVersionsYAML []byte
 
 var toolVersions = sync.OnceValue(func() map[string]string {
-	var versions map[string]string
-	if err := yaml.Unmarshal(toolVersionsYAML, &versions); err != nil {
+	versions, err := toolcatalog.Parse(toolVersionsYAML)
+	if err != nil {
 		panic(fmt.Errorf("invalid embedded tool catalog: %w", err))
 	}
 	return versions
@@ -26,7 +26,7 @@ var toolVersions = sync.OnceValue(func() map[string]string {
 // ToolVersion returns an exact version from the source checkout's tool catalog.
 // An unknown name is a programming/configuration error, not an ambient fallback.
 func ToolVersion(name string) string {
-	version := toolVersions()["tool_version_"+name]
+	version := toolVersions()[name]
 	if version == "" {
 		panic(fmt.Errorf("missing tool version %q in embedded catalog", name))
 	}

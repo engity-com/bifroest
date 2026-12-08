@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
-package main
+package fileutil
 
 import "golang.org/x/sys/windows"
 
-func replaceFileAtomically(from, to string) error {
+func Replace(from, to string) error {
 	fromPath, err := windows.UTF16PtrFromString(from)
 	if err != nil {
 		return err

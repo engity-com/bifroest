@@ -136,6 +136,10 @@ This fresh-install example uses **Generic on arm64** and an existing local user.
 
 6. **Check or revert the installation if needed.** Inspect `/Library/Logs/Engity/Bifroest` if login fails. To revert, run `sudo /Library/PrivilegedHelperTools/com.engity.bifroest service remove` and re-enable Remote Login.
 
+## Install from source {: #install-from-source}
+
+Follow [Building Bifröst from source](source-builds.md) to build your own executable from the offline source bundle.
+
 ## Next steps
 
 * [Configure local-account authentication](../reference/authorization/local.md).

@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/alecthomas/kingpin/v2"
 	"github.com/echocat/slf4g"
 	"github.com/echocat/slf4g/fields"
 	"github.com/google/go-containerregistry/pkg/authn"
@@ -47,11 +46,6 @@ type buildImage struct {
 	*build
 
 	pushToDockerDaemon bool
-}
-
-func (this *buildImage) attach(cmd *kingpin.CmdClause) {
-	cmd.Flag("pushToDockerDaemon", "").
-		BoolVar(&this.pushToDockerDaemon)
 }
 
 func (this *buildImage) create(ctx context.Context, binary *buildArtifact) (_ buildArtifacts, rErr error) {

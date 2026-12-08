@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/Masterminds/semver/v3"
-	"github.com/alecthomas/kingpin/v2"
 	log "github.com/echocat/slf4g"
 	"github.com/google/go-github/v65/github"
 
@@ -22,8 +21,6 @@ func newRepoReleases(r *repo) *repoReleases {
 		repo: r,
 	}
 }
-
-func (this *repoReleases) init(_ context.Context, _ *kingpin.Application) {}
 
 type repoReleases struct {
 	*repo

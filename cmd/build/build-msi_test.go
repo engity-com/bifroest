@@ -9,10 +9,10 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/alecthomas/kingpin/v2"
+	"github.com/stretchr/testify/require"
+
 	bib "github.com/engity-com/bifroest/internal/build"
 	"github.com/engity-com/bifroest/pkg/sys"
-	"github.com/stretchr/testify/require"
 )
 
 func TestMSIReleaseArtifactIsRelatedAndHasFinalDigest(t *testing.T) {
@@ -54,7 +54,8 @@ func TestMSIUsesNormalPackagingAndPreparedArtifactHandoff(t *testing.T) {
 	testBrowserManifest(t, binary)
 	require.NoError(t, b.binary.save(binary, notice))
 	msi := testReleaseManifestFile(t, bc, p, buildArtifactTypeMSI, prefix+".msi", "signed MSI handoff", nil)
-	t.Chdir(filepath.Join("..", ".."))
+	root, _ := testReleaseLicenseRoot(t)
+	t.Chdir(root)
 	artifacts, err := b.buildAll(t.Context(), false)
 	require.NoError(t, err)
 	defer func() { require.NoError(t, artifacts.Close()) }()
@@ -87,9 +88,7 @@ func TestMSIStageIsOptInAndExplicitStageSelectionWorks(t *testing.T) {
 
 func TestMSILocalPipelineNeverInitializesGitHubOrPermitsPublishing(t *testing.T) {
 	b := newBase().build
-	app := kingpin.New("build", "test")
-	b.initLocal(t.Context(), app)
-	_, err := app.Parse([]string{"build", "--os=windows", "--stages=publish", "--windows.msi"})
+	err := runBuildCLI(t.Context(), b.base, []string{"build", "--os=windows", "--stages=publish", "--windows.msi"})
 	require.ErrorContains(t, err, "build never publishes")
 	require.Empty(t, b.repo.githubToken)
 	require.Equal(t, defaultOwner+"/"+defaultRepo, b.repo.String())
@@ -98,11 +97,9 @@ func TestMSILocalPipelineNeverInitializesGitHubOrPermitsPublishing(t *testing.T)
 
 func TestMSILocalPipelineUsesProjectIdentityInManifest(t *testing.T) {
 	b := newBase().build
-	app := kingpin.New("build", "test")
-	b.initLocal(t.Context(), app)
 	output := t.TempDir()
 	t.Chdir(filepath.Join("..", ".."))
-	_, err := app.Parse([]string{"build", "--os=windows", "--arch=amd64", "--stages=chart,digest", "--version=v0.0.0-alpha1", "--dest=" + output})
+	err := runBuildCLI(t.Context(), b.base, []string{"build", "--os=windows", "--arch=amd64", "--stages=chart,digest", "--version=v0.0.0-alpha1", "--dest=" + output})
 	require.NoError(t, err)
 	raw, err := os.ReadFile(filepath.Join(output, "v0.0.0-alpha1", releaseManifestFilename))
 	require.NoError(t, err)

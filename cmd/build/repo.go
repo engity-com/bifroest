@@ -9,7 +9,6 @@ import (
 	"strings"
 	"sync/atomic"
 
-	"github.com/alecthomas/kingpin/v2"
 	"github.com/google/go-github/v65/github"
 )
 
@@ -41,26 +40,6 @@ func newRepo(b *base) *repo {
 	result.actions = newRepoActions(result)
 	result.releases = newRepoReleases(result)
 	return result
-}
-
-func (this *repo) init(ctx context.Context, app *kingpin.Application) {
-	app.Flag("githubToken", "").
-		Envar("GITHUB_TOKEN").
-		Required().
-		PlaceHolder("<token>").
-		StringVar(&this.githubToken)
-	app.Flag("owner", "").
-		Default(defaultOwner).
-		PlaceHolder("<owner>").
-		SetValue(&this.owner)
-	app.Flag("repo", "").
-		Default(defaultRepo).
-		PlaceHolder("<repo>").
-		SetValue(&this.name)
-	this.packages.init(ctx, app)
-	this.prs.init(ctx, app)
-	this.actions.init(ctx, app)
-	this.releases.init(ctx, app)
 }
 
 type repo struct {

@@ -1,34 +1,13 @@
-# xterm document adapter patch
+# Browser build scripts
 
-The locked xterm 6.0.0 archive's `src/browser/CoreBrowserTerminal.ts` initializes
-`CoreBrowserService` with:
+## xterm patch
 
-```text
-this._document ?? (typeof window !== 'undefined') ? window.document : null
-```
+[xterm-document.ts](xterm-document.ts) fixes xterm 6.0.0's `documentOverride` handling during bundling so styles can receive CSP nonces. Review or remove it when updating xterm.
 
-Operator precedence selects the global document even when the supported
-`documentOverride` is present. In the distributed ESM the exact expression is
-`this._document??typeof window<"u"?window.document:null`.
+## Build metadata
 
-`xterm-document.ts` changes only that expression to
-`this._document??(typeof window<"u"?window.document:null)` during bundling, requiring
-exactly one occurrence. It does not edit installed/source packages or relax CSP.
-This permits our per-instance `Document` adapter to nonce xterm's style elements
-before insertion. Real built-app Chromium tests must remain free of CSP
-violations. Remove/review this transformation when changing the locked xterm
-version. The app component inventory records the local bundling patch; this is
-not a claim of an unchanged upstream binary.
+[browser-release.ts](browser-release.ts) writes `browser-build.json` with asset hashes, a component/license inventory, revision and dirty status. This is build metadata, not a source attestation.
 
-## Release inventory
+[Tool versions](../../internal/toolcatalog/) and [license checks](../../internal/build/licensing/) live in Go. [build-command.ts](build-command.ts) is only the host-process/JSON adapter.
 
-`browser-release.ts` inventories the exact generated files, conservative
-production npm/Go-WASM/runtime components, lockfiles, applicable project Go
-sources, build scripts and local bundling patches. Revision and relevant-input
-dirty status are explicit. A normal pinned MISE build creates `browser-build.json`;
-an explicit development runtime override does not become release-eligible.
-Asset hashes prove only those bytes, npm integrity identifies the locked source
-archive, and publisher license supplements prove text only. No signed source
-provenance, reproducibility or exact tree-shaken dependency claim is made.
-
-Go/WASM notices are generated from the selected `go.mod`/`go.sum` dependencies with the MISE-pinned `go-licenses` tool and the shared `cmd/build/third-party-license-policy.json`. License and NOTICE texts come from those module versions; there are no additional version or license-text hash lists to update for Dependabot. Missing, unrecognized or policy-disallowed licenses fail the build.
+The `source-info` query reads source identity and project-file inventory through [internal/sourcebundle](../../internal/sourcebundle/). The root `source-bundle.json` is authoritative in bundles; Git is used only for ordinary checkouts. Invalid bundle metadata never falls back to Git.

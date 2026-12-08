@@ -29,6 +29,7 @@ func TestPolicyWorkflowRunsNativeCLIOnAllThreePlatformsAndKeepsFailedReports(t *
 			} `yaml:"matrix"`
 		} `yaml:"strategy"`
 		Steps []struct {
+			Name            string            `yaml:"name"`
 			Uses            string            `yaml:"uses"`
 			Run             string            `yaml:"run"`
 			If              string            `yaml:"if"`
@@ -65,15 +66,15 @@ func TestPolicyWorkflowRunsNativeCLIOnAllThreePlatformsAndKeepsFailedReports(t *
 		if step.Uses == "./.github/actions/cache-go" {
 			require.Equal(t, "test-policy", step.With["scope"])
 			require.Equal(t, "cgo0", step.With["context"])
+		} else if step.Uses == "./.github/actions/source-bundle" {
+			require.Equal(t, sourceBundleExtractionStepName, step.Name)
 		} else if step.Uses != "" {
 			require.Regexp(t, `@[a-f0-9]{40}$`, step.Uses)
 		}
-		if strings.HasPrefix(step.Uses, "actions/checkout@") {
+		if step.Name == sourceBundleExtractionStepName {
 			checkout = i
-			require.Empty(t, step.With["path"])
-			require.Equal(t, "${{ inputs.commit || inputs.ref }}", step.With["ref"])
-			require.Equal(t, false, step.With["persist-credentials"])
 		}
+		require.False(t, strings.HasPrefix(step.Uses, "actions/checkout@"))
 		if strings.Contains(step.Run, "mise run install:go") {
 			install = i
 		}
