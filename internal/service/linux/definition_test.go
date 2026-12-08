@@ -25,7 +25,9 @@ func TestTargetsAndDefinitionEscaping(t *testing.T) {
 			d := defaultDefinition(manager)
 			d.Scope = scope
 			d.Executable = `/opt/Bifroest's $cash/%exec/bifroest`
-			if manager == Systemd { d.Executable = "/opt/Bifroest executable/bifroest" }
+			if manager == Systemd {
+				d.Executable = "/opt/Bifroest executable/bifroest"
+			}
 			d.Configuration = `/etc/quotes '" $ (not-a-command) %config.yaml`
 			d.RuntimeDirectory = "/run/user/1000"
 			rendered, err := Render(d)
@@ -58,8 +60,18 @@ func TestOpenRCPassesLiteralArgumentsWithoutEval(t *testing.T) {
 	if err != nil {
 		t.Skip("requires POSIX sh")
 	}
-	for _, mode := range []string{"standalone","package-conf","package-custom"} {
+	for _, mode := range []string{"standalone", "package-conf", "package-custom"} {
 		root := t.TempDir()
+		bin := filepath.Join(root, "test-bin")
+		if err := os.Mkdir(bin, 0755); err != nil {
+			t.Fatal(err)
+		}
+		// A hyphenated command is valid, but not a POSIX shell function name.
+		// Use a real stub executable so this also exercises Ubuntu's dash.
+		stub := "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$TEST_ARGUMENTS\"\n"
+		if err := os.WriteFile(filepath.Join(bin, "start-stop-daemon"), []byte(stub), 0755); err != nil {
+			t.Fatal(err)
+		}
 		executable := filepath.Join(root, `bin ' "$; %`)
 		configuration := filepath.Join(root, `config ' "$; $(touch pwned).yaml`)
 		definition := defaultDefinition(OpenRC)
@@ -78,22 +90,26 @@ func TestOpenRCPassesLiteralArgumentsWithoutEval(t *testing.T) {
 		if mode == "package-conf" {
 			script += string(openRCOverride(definition, ""))
 		} else if mode == "package-custom" {
-			custom := filepath.Join(root,`service ' "$; %`)
-			content,err := Render(definition)
-			if err != nil { t.Fatal(err) }
-			if err := os.WriteFile(custom,content,0700); err != nil { t.Fatal(err) }
-			script += string(openRCOverride(definition,custom))
+			custom := filepath.Join(root, `service ' "$; %`)
+			content, err := Render(definition)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(custom, content, 0700); err != nil {
+				t.Fatal(err)
+			}
+			script += string(openRCOverride(definition, custom))
 		}
 		script += string(raw) + `
 ebegin() { :; }
 eend() { return "$1"; }
-start-stop-daemon() { printf '%s\n' "$@" > "$TEST_ARGUMENTS"; }
 start
 `
 		arguments := filepath.Join(root, "arguments")
 		command := exec.CommandContext(t.Context(), sh)
 		command.Dir = root
-		command.Env = append(os.Environ(), "TEST_ARGUMENTS="+arguments)
+		command.Env = append(os.Environ(), "TEST_ARGUMENTS="+arguments,
+			"PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 		command.Stdin = strings.NewReader(script)
 		if output, err := command.CombinedOutput(); err != nil {
 			t.Fatalf("%v: %s", err, output)
