@@ -17,20 +17,20 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const testToolCatalog = "# Keep comments and precision.\ntool_version_node: \"22.0.0\"\ntool_version_python: \"3.14\" # Python series\ntool_version_go_licenses: \"2.0.1\"\n"
+const testToolCatalog = "# Keep comments and precision.\ntool_version_node: \"22.0.0\"\ntool_version_python: \"3.14\" # Python series\ntool_version_go_example: \"2.0.1\"\n"
 
 func testToolFiles() map[string][]byte {
 	return map[string][]byte{
 		dependencyToolsPath: []byte(testToolCatalog),
-		dependencyMisePath:  []byte("[tool_alias]\ngo_licenses = \"go:github.com/google/go-licenses/v2\"\n[tasks.example]\nrun = \"must not execute\"\n"),
+		dependencyMisePath:  []byte("[tool_alias]\ngo_example = \"go:github.com/google/go-licenses/v2\"\n[tasks.example]\nrun = \"must not execute\"\n"),
 	}
 }
 
 func testToolResults() map[string]any {
 	return map[string]any{
-		"node":        map[string]any{"name": "node", "requested": "22.0.0", "bump": "26.13.1", "latest": "26.13.1"},
-		"python":      map[string]any{"name": "python", "requested": "3.14", "bump": "3.15", "latest": "3.15.2"},
-		"go_licenses": map[string]any{"name": "go_licenses", "requested": "2.0.1", "bump": nil, "latest": "2.0.1"},
+		"node":       map[string]any{"name": "node", "requested": "22.0.0", "bump": "26.13.1", "latest": "26.13.1"},
+		"python":     map[string]any{"name": "python", "requested": "3.14", "bump": "3.15", "latest": "3.15.2"},
+		"go_example": map[string]any{"name": "go_example", "requested": "2.0.1", "bump": nil, "latest": "2.0.1"},
 	}
 }
 
@@ -64,8 +64,8 @@ func TestApplyToolUpdatesUsesOnlyCatalogAndMiseBumps(t *testing.T) {
 		_, err = toml.Decode(string(raw), &manifest)
 		require.NoError(t, err)
 		require.Len(t, manifest, 2, "never copy tasks, environment, hooks, or settings into the temporary config")
-		require.Equal(t, map[string]any{"go_licenses": "go:github.com/google/go-licenses/v2"}, manifest["tool_alias"])
-		require.Equal(t, map[string]any{"node": "22.0.0", "python": "3.14", "go_licenses": "2.0.1"}, manifest["tools"])
+		require.Equal(t, map[string]any{"go_example": "go:github.com/google/go-licenses/v2"}, manifest["tool_alias"])
+		require.Equal(t, map[string]any{"node": "22.0.0", "python": "3.14", "go_example": "2.0.1"}, manifest["tools"])
 		return json.Marshal(testToolResults())
 	}}
 
@@ -324,7 +324,7 @@ func TestToolUpdatesWithNativeMiseWithoutInstallingTools(t *testing.T) {
 	}
 	files := testToolFiles()
 	files[dependencyToolsPath] = append(files[dependencyToolsPath], []byte("tool_version_go: \"1.27.4\"\ntool_version_docker_cli: \"29.7.2\"\ntool_version_luacheck: \"1.2.0\"\n")...)
-	files[dependencyMisePath] = []byte("[tool_alias]\ngo_licenses = \"go:github.com/google/go-licenses/v2\"\ndocker_cli = \"docker-cli\"\nluacheck = \"github:lunarmodules/luacheck\"\n")
+	files[dependencyMisePath] = []byte("[tool_alias]\ngo_example = \"go:github.com/google/go-licenses/v2\"\ndocker_cli = \"docker-cli\"\nluacheck = \"github:lunarmodules/luacheck\"\n")
 	dependencies := &dependencies{miseCommand: func(ctx context.Context, directory string, args ...string) ([]byte, error) {
 		raw, err := runDependencyMise(ctx, directory, args...)
 		_, statErr := gos.Stat(filepath.Join(directory, "data", "installs"))

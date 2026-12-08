@@ -62,6 +62,28 @@ func exeSuffix() string {
 	return ""
 }
 
+func nativePowerShell(t *testing.T) string {
+	t.Helper()
+	names := []string{"pwsh"}
+	if runtime.GOOS == "windows" {
+		names = append(names, "powershell.exe")
+	}
+	for _, name := range names {
+		path, err := exec.LookPath(name)
+		if err != nil {
+			continue
+		}
+		// A package-manager shim without an active installation is not an
+		// available native runtime. Never install a runtime from a fixture.
+		if raw, err := exec.CommandContext(t.Context(), path, "-NoLogo", "-NoProfile", "-Command", "exit 0").CombinedOutput(); err != nil {
+			t.Logf("%s is not a usable native PowerShell: %v\n%s", path, err, raw)
+			continue
+		}
+		return path
+	}
+	return ""
+}
+
 func environmentWith(values map[string]string) []string {
 	result := make([]string, 0, len(os.Environ())+len(values))
 	for _, entry := range os.Environ() {
@@ -110,7 +132,7 @@ func bootstrapFixture(t *testing.T, tool, missing string) (root, bin, capture st
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"go", "bun", "go-licenses"} {
+	for _, name := range []string{"go", "bun"} {
 		if name != missing {
 			if err := os.WriteFile(filepath.Join(bin, name+exeSuffix()), raw, 0755); err != nil {
 				t.Fatal(err)
@@ -132,17 +154,10 @@ func TestOfflineBuildBootstraps(t *testing.T) {
 			return exec.CommandContext(ctx, script, args...)
 		}})
 	}
-	powershellNames := []string{"pwsh"}
-	if runtime.GOOS == "windows" {
-		powershellNames = append(powershellNames, "powershell.exe")
-	}
-	for _, name := range powershellNames {
-		if path, err := exec.LookPath(name); err == nil {
-			drivers = append(drivers, driver{name, "build.ps1", func(ctx context.Context, script string, args []string) *exec.Cmd {
-				return exec.CommandContext(ctx, path, append([]string{"-NoLogo", "-NoProfile", "-ExecutionPolicy", "RemoteSigned", "-File", script}, args...)...)
-			}})
-			break
-		}
+	if path := nativePowerShell(t); path != "" {
+		drivers = append(drivers, driver{"powershell", "build.ps1", func(ctx context.Context, script string, args []string) *exec.Cmd {
+			return exec.CommandContext(ctx, path, append([]string{"-NoLogo", "-NoProfile", "-ExecutionPolicy", "RemoteSigned", "-File", script}, args...)...)
+		}})
 	}
 	if runtime.GOOS == "windows" {
 		path, err := exec.LookPath("cmd.exe")
@@ -157,7 +172,7 @@ func TestOfflineBuildBootstraps(t *testing.T) {
 	}
 	for _, d := range drivers {
 		t.Run(d.name, func(t *testing.T) {
-			for _, missing := range []string{"", "go", "bun", "go-licenses", "bundle", "vendor"} {
+			for _, missing := range []string{"", "go", "bun", "bundle", "vendor"} {
 				t.Run(missing, func(t *testing.T) {
 					root, bin, capture := bootstrapFixture(t, tool, missing)
 					if missing == "bundle" {
@@ -260,11 +275,8 @@ func TestOfflineBuildBootstraps(t *testing.T) {
 }
 
 func TestPowerShellBootstrapRestoresCallerState(t *testing.T) {
-	powershell, err := exec.LookPath("pwsh")
-	if err != nil && runtime.GOOS == "windows" {
-		powershell, err = exec.LookPath("powershell.exe")
-	}
-	if err != nil {
+	powershell := nativePowerShell(t)
+	if powershell == "" {
 		t.Skip("native PowerShell is required")
 	}
 	tool := compileBootstrapTool(t)
@@ -304,10 +316,9 @@ func TestOfflineToolChecksRejectMissingAndWrongTools(t *testing.T) {
 	for _, test := range []struct{ name, missing, goVersion, bunVersion, want string }{
 		{"missing Go", "go", licensing.GoToolchainVersion, bifroest.ToolVersion("bun"), `"go"`},
 		{"missing Bun", "bun", licensing.GoToolchainVersion, bifroest.ToolVersion("bun"), `"bun"`},
-		{"missing licenses", "go-licenses", licensing.GoToolchainVersion, bifroest.ToolVersion("bun"), `"go-licenses"`},
 		{"wrong Go", "", "go0.0.0", bifroest.ToolVersion("bun"), "go version mismatch"},
 		{"wrong Bun", "", licensing.GoToolchainVersion, "0.0.0", "bun version mismatch"},
-		{"wrong license tool", "", licensing.GoToolchainVersion, bifroest.ToolVersion("bun"), "go-licenses must be"},
+		{"missing vendored tool sources", "", licensing.GoToolchainVersion, bifroest.ToolVersion("bun"), "cannot build vendored go-licenses"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			_, bin, _ := bootstrapFixture(t, tool, test.missing)

@@ -150,9 +150,11 @@ export function writeBrowserRelease(
     const runtime = sha256(readFileSync(join(target, 'go-wasm-exec.js')));
     for (const component of [key, transfer, evidence]) {
         if (
-            component.toolchain !== `go${tools.go}` ||
+            component.toolchain !== key.toolchain ||
+            (process.env.BIFROEST_SKIP_TOOL_VERSION_CHECKS !== '1' &&
+                component.toolchain !== `go${tools.go}`) ||
             component.runtimeSHA256 !== runtime ||
-            component.runtimeSource !== 'MISE-selected GOROOT/lib/wasm/wasm_exec.js'
+            component.runtimeSource !== 'selected GOROOT/lib/wasm/wasm_exec.js'
         ) {
             throw new Error('Release browser assets require the pinned normal GOROOT runtime');
         }
@@ -232,10 +234,11 @@ export function writeBrowserRelease(
     components.push({
         ecosystem: 'go-runtime',
         name: 'Go runtime and standard library',
-        version: tools.go ?? '',
+        version: key.toolchain.match(/^go(\d+\.\d+\.\d+)(?:[-+ ].*)?$/u)?.[1] ?? '',
         license: 'BSD-3-Clause',
         integrity: '',
-        licenseTextSource: 'reviewed Go 1.27.4 BSD notice',
+        licenseTextSource:
+            'selected compiler GOROOT/LICENSE; checked against the reviewed BSD notice',
         artifacts: [
             'go-wasm-exec.js',
             'browser-key.wasm',
@@ -288,6 +291,9 @@ export function captureBrowserInputs(
         'go.sum',
         'internal/build/licensing/browser.go',
         'internal/build/licensing/notices.go',
+        'internal/build/browsergo/build.go',
+        'internal/build/gotool/licenses.go',
+        'internal/build/gotool/compiler.go',
         'internal/toolcatalog/catalog.go',
         'internal/sourcebundle/manifest.go',
         'internal/sourcebundle/source.go',

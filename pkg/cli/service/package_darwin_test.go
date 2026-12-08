@@ -21,8 +21,8 @@ func TestPackageOperationsRefuseAnExecutableOutsideTheInstalledLocation(t *testi
 	require.ErrorContains(t, err, "package operations must run from")
 	require.ErrorContains(t, validateDarwinPackageServiceSource(), "package operations must run from")
 	require.Error(t, finishDarwinPackage())
-	require.Error(t, installPreparedDarwinPackageService(true))
-	require.Error(t, installPreparedDarwinPackageService(false))
+	require.Error(t, installPreparedDarwinPackageService(true, true))
+	require.Error(t, installPreparedDarwinPackageService(false, false))
 	require.Error(t, uninstallDarwinPackage())
 }
 
@@ -33,21 +33,25 @@ func TestServiceInstallParsesInstallerPreparationWithoutExecutingIt(t *testing.T
 		WithCommand(CreateCommands(nil)...).MustCreate()
 	t.Cleanup(func() { require.NoError(t, app.Close()) })
 	for _, test := range []struct {
-		flags          []string
-		prepare, start bool
+		flags                   []string
+		prepare, start, enabled bool
 	}{
-		{nil, false, true},
-		{[]string{"--prepare-environment"}, true, true},
-		{[]string{"--prepare-environment", "--start=false"}, true, false},
-		{[]string{"--prepare-environment=false"}, false, true},
+		{nil, false, true, true},
+		{[]string{"--prepare-environment"}, true, true, true},
+		{[]string{"--prepare-environment", "--start=false"}, true, false, true},
+		{[]string{"--prepare-environment=false"}, false, true, true},
+		{[]string{"--enabled=false"}, false, true, false},
+		{[]string{"--enabled=false", "--start=false"}, false, false, false},
 	} {
 		invocation, err := app.Parse(t.Context(), &cli.ParseOpts{Profiles: []string{common.ProfileExecutable}},
 			append([]string{"service", "install"}, test.flags...)...)
 		require.NoError(t, err)
 		_, prepare := invocation.Flag("prepare-environment")
 		_, start := invocation.Flag("start")
+		_, enabled := invocation.Flag("enabled")
 		require.Equal(t, test.prepare, prepare)
 		require.Equal(t, test.start, start)
+		require.Equal(t, test.enabled, enabled)
 		require.NoError(t, invocation.Close())
 	}
 	for _, start := range []string{"true", "false"} {

@@ -1,10 +1,10 @@
 ---
-description: Stop the Bifröst Windows service or macOS LaunchDaemon.
+description: Stop a Bifröst service without changing automatic startup.
 ---
 
 # `bifroest service stop`
 
-Stops an installed Bifröst service if it is running.
+Stops an installed Bifröst service if it is running. **Its autostart policy is unchanged.**
 
 ## Syntax
 
@@ -18,31 +18,33 @@ None.
 
 Includes [all general flags](../index.md#general-flags).
 
-<<flag("serviceName", "string", default="engity-bifroest", id_prefix="service-stop-", heading=3)>>
-Name of the service on Windows. This flag is not available on macOS.
+<<flag("serviceName", "string", default="<os specific>", id_prefix="service-stop-", heading=3)>>
+Service name:
+
+* Linux: `bifroest`
+* macOS: unavailable; fixed label `com.engity.bifroest`
+* Windows: `engity-bifroest`
+
+<<flag("serviceManager", "auto | systemd | openrc", default="auto", id_prefix="service-stop-", heading=3)>>
+Linux only. `auto` reuses the saved manager or detects the active init system.
+
+<<flag("serviceScope", "system | user", default="system", id_prefix="service-stop-", heading=3)>>
+Linux only. Selects the system or current user's service.
 
 ## Output
 
-Requests service shutdown through the platform service manager. A service-manager error is logged to stderr and returns a nonzero exit status.
+Errors go to stderr and return a nonzero exit status.
 
 ## Examples
 
-### Stop the installed service
-
-Run locally in an elevated terminal:
-
-```powershell title="Windows"
+```shell
 bifroest service stop
 ```
 
-```shell title="macOS"
-sudo bifroest service stop
-```
-
-Use [`service start`](start.md) to start it again, or [`service remove`](remove.md) to remove its registration.
-
 ## Availability
 
-<<cli_availability(linux=False)>>
+<<cli_availability()>>
 
-Requires Administrator privileges on Windows and root privileges on macOS.
+* Linux: root for system scope; current user for user scope
+* macOS: root
+* Windows: elevated Administrator terminal

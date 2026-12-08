@@ -32,7 +32,7 @@ Unlike Windows MSI, PKG does not provide an Apps-style removal entry. To [uninst
 
 <<package_downloads("darwin")>>
 
-Use the SBOMs on the same row as your download: a PKG installer and a TGZ archive have different contents and their own SPDX and CycloneDX inventories. Verify your download with [the SHA-256 checksum file](<<release_asset_url("bifroest-checksums.txt")>>). Older releases may offer only the TGZ archive; the table reflects that release's actual packages.
+Downloads and SBOMs show **Generic | Extended**. PKG and TGZ have their own inventories. Verify your download with [the SHA-256 checksums](<<release_asset_url("bifroest-checksums.txt")>>). Older releases may offer only TGZ.
 
 ## PKG installation {: #installation}
 

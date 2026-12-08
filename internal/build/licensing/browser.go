@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/engity-com/bifroest/internal/build/gotool"
 )
 
 type browserLicenseFile struct {
@@ -32,7 +34,7 @@ func CollectBrowserLicenses(ctx context.Context, entry string) (_ []browserLicen
 	if err != nil {
 		return nil, err
 	}
-	tool, err := verifiedGoTool("go-licenses", "github.com/google/go-licenses/v2", goLicensesVersion)
+	tool, _, err := gotool.Ensure(ctx, ".")
 	if err != nil {
 		return nil, err
 	}

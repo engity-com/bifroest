@@ -228,6 +228,7 @@ func TestToolPackageDownloadFailureCannotPublishAnyDependencyUpdate(t *testing.T
 		}
 	})
 	dependencies := newDependencies(newDependencyTestRepo(client).base)
+	var licensingVersion string
 	dependencies.miseCommand = func(_ context.Context, directory string, _ ...string) ([]byte, error) {
 		raw, err := os.ReadFile(filepath.Join(directory, "mise.toml"))
 		require.NoError(t, err)
@@ -238,10 +239,15 @@ func TestToolPackageDownloadFailureCannotPublishAnyDependencyUpdate(t *testing.T
 		require.Contains(t, string(raw), "[tools]")
 		results := map[string]any{}
 		for name, version := range parsed.versions {
+			if name == "go_licenses" {
+				licensingVersion = "v" + strings.TrimPrefix(version.Value, "v")
+				continue
+			}
 			results[name] = map[string]any{"name": name, "requested": version.Value, "bump": nil, "latest": version.Value}
 		}
 		return json.Marshal(results)
 	}
+	dependencies.goLicensesLatest = func(context.Context) (string, error) { return licensingVersion, nil }
 	dependencies.toolHTTPClient = testConptyHTTPClient(t, func(*http.Request) ([]byte, int) {
 		return nil, http.StatusServiceUnavailable
 	})

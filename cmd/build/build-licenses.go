@@ -2,14 +2,11 @@ package main
 
 import (
 	"fmt"
-	"io/fs"
-	gos "os"
 	"path"
-	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/engity-com/bifroest/internal/build/images"
+	"github.com/engity-com/bifroest/internal/build/licensing"
 	"github.com/engity-com/bifroest/pkg/sys"
 )
 
@@ -19,64 +16,14 @@ type releaseLicenseFile struct {
 }
 
 func releaseLicenseFiles(root string) ([]releaseLicenseFile, error) {
-	add := func(result []releaseLicenseFile, source string, info fs.FileInfo) ([]releaseLicenseFile, error) {
-		if !info.Mode().IsRegular() {
-			return nil, fmt.Errorf("release license %q is not a regular file", source)
-		}
-		name, err := filepath.Rel(root, source)
-		if err != nil {
-			return nil, fmt.Errorf("cannot resolve release license %q: %w", source, err)
-		}
-		return append(result, releaseLicenseFile{
-			source: source,
-			name:   filepath.ToSlash(name),
-		}), nil
-	}
-
-	license := filepath.Join(root, "LICENSE")
-	info, err := gos.Stat(license)
-	if err != nil {
-		return nil, fmt.Errorf("cannot inspect release license %q: %w", license, err)
-	}
-	result, err := add(nil, license, info)
+	files, err := licensing.LocalFiles(root)
 	if err != nil {
 		return nil, err
 	}
-
-	licenses := filepath.Join(root, "LICENSES")
-	err = filepath.WalkDir(licenses, func(source string, entry fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return walkErr
-		}
-		if entry.IsDir() {
-			return nil
-		}
-		info, err := entry.Info()
-		if err != nil {
-			return err
-		}
-		result, err = add(result, source, info)
-		return err
-	})
-	if err != nil {
-		return nil, fmt.Errorf("cannot collect release licenses from %q: %w", licenses, err)
+	result := make([]releaseLicenseFile, 0, len(files))
+	for _, file := range files {
+		result = append(result, releaseLicenseFile{source: file.Source, name: file.Name})
 	}
-	if len(result) == 1 {
-		return nil, fmt.Errorf("release license directory %q contains no files", licenses)
-	}
-	goLicense := filepath.Join(root, "cmd", "build", "third-party-licenses", goToolchainLicenseFile)
-	info, err = gos.Stat(goLicense)
-	if err != nil {
-		return nil, fmt.Errorf("cannot inspect Go standard library license %q: %w", goLicense, err)
-	}
-	if !info.Mode().IsRegular() {
-		return nil, fmt.Errorf("license for Go standard library %q is not a regular file", goLicense)
-	}
-	result = append(result, releaseLicenseFile{
-		source: goLicense,
-		name:   "LICENSES/" + goToolchainLicenseFile,
-	})
-	slices.SortFunc(result, func(a, b releaseLicenseFile) int { return strings.Compare(a.name, b.name) })
 	return result, nil
 }
 

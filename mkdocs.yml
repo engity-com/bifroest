@@ -37,6 +37,8 @@ markdown_extensions:
   - pymdownx.mark
   - pymdownx.tilde
   - pymdownx.details
+  - pymdownx.tabbed:
+      alternate_style: true
   - pymdownx.snippets
   - pymdownx.highlight:
       linenums: true
@@ -281,6 +283,8 @@ nav:
               - remove: reference/cli/service/remove.md
               - start: reference/cli/service/start.md
               - stop: reference/cli/service/stop.md
+              - enable: reference/cli/service/enable.md
+              - disable: reference/cli/service/disable.md
           - version: reference/cli/version.md
       - Templating:
           - reference/templating/index.md

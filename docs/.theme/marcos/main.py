@@ -258,7 +258,7 @@ def load_release_manifest() -> dict:
 
     referenced = set()
     for variant in variants:
-        for key in ('archive', 'installer', 'notice'):
+        for key in ('archive', 'installer', 'deb', 'rpm', 'archlinux', 'apk', 'notice'):
             if variant.get(key):
                 referenced.add(variant[key])
         for subject in variant.get('sboms', {}).values():
@@ -274,6 +274,12 @@ def load_release_manifest() -> dict:
         source_bundle = manifest['sourceBundle']
         if not isinstance(source_bundle, str) or re.fullmatch(r'bifroest-[A-Za-z0-9._-]+-source-bundle\.tzst', source_bundle) is None:
             raise Exception("release manifest has an invalid source bundle")
+        referenced.add(source_bundle)
+    if 'sourceWithWebUIBundle' in manifest:
+        source_bundle = manifest['sourceWithWebUIBundle']
+        expected = f'bifroest-{manifest["version"]}-source-with-webui-bundle.tzst'
+        if source_bundle != expected:
+            raise Exception("release manifest has an invalid source-with-webui bundle")
         referenced.add(source_bundle)
     missing_inventory = referenced - asset_names
     if missing_inventory:
@@ -314,6 +320,17 @@ def load_release_manifest() -> dict:
                 raise Exception(f"release variant {key} has incomplete installer SBOMs")
         elif installer_sboms is not None:
             raise Exception(f"release variant {key} has installer SBOMs without an installer")
+        for format, extension in [('deb', '.deb'), ('rpm', '.rpm'),
+                                  ('archlinux', '.pkg.tar.zst'), ('apk', '.apk')]:
+            package = variant.get(format)
+            sboms = variant.get('sboms', {}).get(format)
+            if package:
+                if key[0] != 'linux' or key not in expected_variants or (format == 'apk' and key[2] != 'generic') or not isinstance(package, str) or not package.endswith(extension):
+                    raise Exception(f"release variant {key} has an invalid {format.upper()} package")
+                if not sboms or not sboms.get('spdx') or not sboms.get('cycloneDx'):
+                    raise Exception(f"release variant {key} has incomplete {format.upper()} SBOMs")
+            elif sboms is not None:
+                raise Exception(f"release variant {key} has {format.upper()} SBOMs without a package")
         if variant.get('image') is not None:
             actual_images.add(key)
             image_sboms = variant.get('sboms', {}).get('image', {})
@@ -342,7 +359,7 @@ def load_release_manifest() -> dict:
 def fallback_release_manifest() -> dict:
     # Local previews without a release manifest show this checkout's package
     # formats. Explicit release manifests remain authoritative and are never
-    # supplemented with installers missing from that release.
+    # supplemented with packages missing from that release.
     variants = []
     version = raw_version[1:] if raw_version is not None and raw_version.startswith('v') else raw_version
     for o, by_os in support_matrix.entries.items():
@@ -371,6 +388,17 @@ def fallback_release_manifest() -> dict:
                         'spdx': installer + '.spdx.json',
                         'cycloneDx': installer + '.cdx.json',
                     }
+                if o == Os.linux:
+                    for format, extension in [('deb', '.deb'), ('rpm', '.rpm'),
+                                              ('archlinux', '.pkg.tar.zst'), ('apk', '.apk')]:
+                        if format == 'apk' and kind != EditionKind.generic:
+                            continue
+                        package = prefix + extension
+                        variant[format] = package
+                        variant['sboms'][format] = {
+                            'spdx': package + '.spdx.json',
+                            'cycloneDx': package + '.cdx.json',
+                        }
                 if edition.image_supported:
                     image_name = f"bifroest-image-{o.value}-{arch.value}-{kind.value}"
                     tag = kind.value if version is None or version.__len__() == 0 else f"{kind.value}-{version}"
@@ -391,6 +419,7 @@ def fallback_release_manifest() -> dict:
     }
     if release != 'latest':
         result['sourceBundle'] = f'bifroest-{release}-source-bundle.tzst'
+        result['sourceWithWebUIBundle'] = f'bifroest-{release}-source-with-webui-bundle.tzst'
     return result
 
 
@@ -738,23 +767,31 @@ def define_env(env: MacrosPlugin):
         return f'[{label}]({release_asset_url(chart["asset"])})'
 
     @env.macro
-    def source_bundle_download() -> dict | None:
+    def source_bundle_download(prepared_webui: bool = False) -> dict | None:
         manifest = load_release_manifest()
-        name = manifest.get('sourceBundle')
+        name = manifest.get('sourceWithWebUIBundle' if prepared_webui else 'sourceBundle')
         if not name:
             return None
         return {
             'name': name,
             'url': release_asset_url(name),
             'checksum_url': release_asset_url(manifest['checksumAsset']),
+            'prepared_webui': prepared_webui,
+            'label': 'Prepared WebUI (Go only)' if prepared_webui else 'Complete (Go + Bun)',
         }
 
     @env.macro
-    def source_downloads() -> str:
-        bundle = source_bundle_download()
+    def source_downloads(prepared_webui: bool | None = None) -> str:
+        bundle = source_bundle_download() if prepared_webui is not True else None
+        prepared = source_bundle_download(prepared_webui=True) if prepared_webui is not False else None
+        choices = []
         if bundle:
-            return (f'Download [the source archive]({bundle["url"]}). Find its expected hash in '
-                    f"[the release's SHA-256 checksums]({bundle['checksum_url']}).")
+            choices.append(f'Download [the complete source bundle]({bundle["url"]}) to rebuild the frontend with Go and Bun.')
+        if prepared:
+            choices.append(f'Download [the source bundle with prepared WebUI]({prepared["url"]}) to build without Bun; Go rebuilds the backend and WASM.')
+        if choices:
+            checksum_url = (bundle or prepared)['checksum_url']
+            return ' '.join(choices) + f" Find each archive's expected hash in [the release's SHA-256 checksums]({checksum_url})."
         if pos.getenv('RELEASE_MANIFEST_FILE'):
             return f'No source bundle is published for this release. Browse [the release page]({release_url()}).'
         # A local, unversioned preview cannot know the versioned asset filename.
@@ -803,14 +840,15 @@ def define_env(env: MacrosPlugin):
 
     def package_entries(variant: dict) -> list:
         entries = []
-        for subject in ('installer', 'archive'):
+        for subject in ('deb', 'rpm', 'archlinux', 'apk', 'installer', 'archive'):
             name = variant.get(subject)
             if not name:
                 continue
-            suffix = 'tgz' if name.endswith('.tar.gz') else name.rsplit('.', 1)[-1]
-            if suffix not in ('msi', 'pkg', 'zip', 'tgz', 'deb', 'rpm'):
+            suffix = ('archlinux' if name.endswith('.pkg.tar.zst') else
+                      'tgz' if name.endswith('.tar.gz') else name.rsplit('.', 1)[-1])
+            if suffix not in ('msi', 'pkg', 'zip', 'tgz', 'deb', 'rpm', 'archlinux', 'apk'):
                 raise ValueError(f'unsupported release package format {name}')
-            format = suffix.upper()
+            format = 'Arch' if suffix == 'archlinux' else suffix.upper()
             kind = 'installer' if format in ('MSI', 'PKG') else 'package'
             description = f'Bifröst {variant["edition"].title()} {format} {kind} for {Os(variant["os"]).display_name} {variant["architecture"]}'
             entries.append((subject, name, suffix + '.svg', format + ' ' + kind, description))
@@ -850,17 +888,22 @@ def define_env(env: MacrosPlugin):
                 result += ('<td align="center"><span class="distribution-editions">'
                            + inline_download_icon('separator.svg').join(halves) + '</span></td>')
             result += '</tr>'
-        bundle = source_bundle_download()
-        if bundle:
+        bundles = [
+            (source_bundle_download(), 'source.svg', 'Download complete TZST source bundle (Go + Bun; all platforms)'),
+            (source_bundle_download(prepared_webui=True), 'source-webui.svg',
+             'Download TZST source bundle with prepared WebUI (no Bun; all platforms)'),
+        ]
+        links = [icon_link(filename, description, bundle['url'])
+                 for bundle, filename, description in bundles if bundle]
+        if links:
             result += (
                 '<tr data-kind="source-bundle"><th scope="row">Source</th>'
                 f'<td colspan="{len(oses)}" align="center">'
-                + icon_link('source.svg', 'Download complete TZST source bundle (all platforms)', bundle['url'])
-                + ' All platforms</td></tr>'
+                + ''.join(links) + '</td></tr>'
             )
         return result + '</tbody></table>'
 
-    def sbom_links(variant: dict, subject: str, description: str) -> str:
+    def sbom_icons(variant: dict, subject: str, description: str) -> str:
         sboms = variant.get('sboms', {}).get(subject, {})
         result = ''
         for key, filename, format in [('spdx', 'spdx.svg', 'SPDX'), ('cycloneDx', 'cyclonedx.svg', 'CycloneDX')]:
@@ -868,31 +911,61 @@ def define_env(env: MacrosPlugin):
             content = (icon_link(filename, f'Download {format} SBOM for {description}', release_asset_url(name))
                        if name else described_marker('unavailable.svg', f'No {format} SBOM is available for {description}'))
             result += content
-        return f'<td><span class="distribution-sboms">{result}</span></td>'
+        return result
+
+    def sbom_links(variant: dict, subject: str, description: str) -> str:
+        return f'<td><span class="distribution-sboms">{sbom_icons(variant, subject, description)}</span></td>'
 
     @env.macro
     def package_downloads(os: Os | str | None = None) -> str:
         manifest = load_release_manifest()
-        result = ('<table data-kind="package_downloads"><thead><tr>'
-                  + ('<th>Platform</th>' if os is None else '')
-                  + '<th>Architecture</th><th>Edition</th>'
-                  '<th>Download</th><th>SBOM</th></tr></thead><tbody>')
-        variants = {(v['os'], v['architecture'], v['edition']): v for v in manifest['variants']}
-        for target_os in ([Os(os)] if os is not None else Os):
-            for arch in Arch:
-                for edition in EditionKind:
-                    variant = variants.get((target_os.value, arch.value, edition.value), {})
-                    entries = package_entries(variant)
-                    for index, (subject, name, filename, _, description) in enumerate(entries):
-                        result += '<tr>'
-                        if index == 0:
-                            span = f' rowspan="{len(entries)}"' if len(entries) > 1 else ''
-                            if os is None:
-                                result += f'<td{span}>{target_os.display_name}</td>'
-                            result += f'<td{span}><code>{arch.value}</code></td><td{span}>{edition.value.title()}</td>'
-                        result += (f'<td>{icon_link(filename, "Download " + description, release_asset_url(name))}</td>'
-                                   + sbom_links(variant, subject, description) + '</tr>')
-        return result + '</tbody></table>'
+        oses = [Os(os)] if os is not None else list(Os)
+        variants = {(v['os'], v['architecture'], v['edition']): v
+                    for v in manifest['variants'] if Os(v['os']) in oses}
+        formats = {}
+        for key, variant in variants.items():
+            for entry in package_entries(variant):
+                format = entry[2].removesuffix('.svg')
+                formats.setdefault(format, {})[key] = entry
+
+        tables = []
+        for format, label in [('deb', 'DEB'), ('rpm', 'RPM'), ('archlinux', 'Arch'),
+                              ('apk', 'APK'), ('pkg', 'PKG'), ('msi', 'MSI'),
+                              ('tgz', 'TGZ'), ('zip', 'ZIP')]:
+            if format not in formats:
+                continue
+            entries = formats[format]
+            table = (f'<table data-kind="package_downloads" data-format="{format}"><thead><tr>'
+                     + ('<th>Platform</th>' if os is None else '')
+                     + '<th>Architecture</th><th>Download</th><th>SBOMs</th></tr></thead><tbody>')
+            for target_os in oses:
+                for arch in Arch:
+                    keys = [(target_os.value, arch.value, edition.value) for edition in EditionKind]
+                    if not any(key in entries for key in keys):
+                        continue
+                    table += '<tr>' + (f'<td>{target_os.display_name}</td>' if os is None else '')
+                    table += f'<td><code>{arch.value}</code></td>'
+                    for column in ('download', 'sboms'):
+                        halves = []
+                        for key in keys:
+                            entry = entries.get(key)
+                            if entry:
+                                subject, name, filename, _, description = entry
+                                content = (icon_link(filename, 'Download ' + description, release_asset_url(name))
+                                           if column == 'download' else sbom_icons(variants[key], subject, description))
+                            else:
+                                content = described_marker(
+                                    'unavailable.svg',
+                                    f'No {label} package is available for Bifröst {key[2].title()} on {target_os.display_name} {arch.value}',
+                                )
+                            halves.append(f'<span class="distribution-edition" data-edition="{key[2]}">{content}</span>')
+                        table += (f'<td data-kind="{column}"><span class="distribution-editions">'
+                                  + inline_download_icon('separator.svg').join(halves) + '</span></td>')
+                    table += '</tr>'
+            tables.append((label, table + '</tbody></table>'))
+        if len(tables) == 1:
+            return tables[0][1]
+        return '\n\n'.join(f'=== "{label}"\n\n    {table}' for label, table in tables)
 
     @env.macro
     def image_downloads() -> str:

@@ -13,6 +13,7 @@ import (
 	gos "os"
 	osexec "os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -24,6 +25,7 @@ import (
 
 	"github.com/engity-com/bifroest"
 	bib "github.com/engity-com/bifroest/internal/build"
+	linuxpackage "github.com/engity-com/bifroest/internal/build/linux"
 	macpackage "github.com/engity-com/bifroest/internal/build/macos"
 	windowspackage "github.com/engity-com/bifroest/internal/build/windows"
 	"github.com/engity-com/bifroest/pkg/common"
@@ -58,7 +60,8 @@ func (this *buildSbom) create(ctx context.Context, artifacts buildArtifacts) (bu
 		}
 	}
 	sources := slices.Collect(artifacts.filter(func(artifact *buildArtifact) bool {
-		return artifact.t == buildArtifactTypeArchive || artifact.t == buildArtifactTypeImage || artifact.t == buildArtifactTypeMSI || artifact.t == buildArtifactTypePKG
+		_, native := nativeLinuxPackage(artifact.t)
+		return artifact.t == buildArtifactTypeArchive || artifact.t == buildArtifactTypeImage || artifact.t == buildArtifactTypeMSI || artifact.t == buildArtifactTypePKG || native
 	}))
 	created, err := createBuildArtifactsInParallel(ctx, sources, this.createForArtifact)
 	if err != nil {
@@ -183,6 +186,31 @@ func (this *buildSbom) createForArtifact(ctx context.Context, source *buildArtif
 
 func (this *buildSbom) sourceFor(ctx context.Context, artifact *buildArtifact) (reference, name, digest string, cleanup func() error, rErr error) {
 	cleanup = func() error { return nil }
+	if _, native := nativeLinuxPackage(artifact.t); native {
+		digest, err := sha256File(artifact.filepath)
+		if err != nil {
+			return "", "", "", cleanup, err
+		}
+		work, err := gos.MkdirTemp("", "bifroest-sbom-linux-")
+		if err != nil {
+			return "", "", "", cleanup, err
+		}
+		cleanup = func() error { return gos.RemoveAll(work) }
+		sevenzip := "7zz"
+		if runtime.GOOS == "windows" {
+			sevenzip = "7z"
+		}
+		payload := filepath.Join(work, "payload")
+		if err := linuxpackage.Extract(ctx, sevenzip, artifact.filepath, payload); err != nil {
+			_ = cleanup()
+			return "", "", "", func() error { return nil }, err
+		}
+		if err := linuxpackage.ValidateELF(filepath.Join(payload, linuxpackage.BinaryPath), artifact.Arch.String(), artifact.Edition.String()); err != nil {
+			_ = cleanup()
+			return "", "", "", func() error { return nil }, err
+		}
+		return "dir:" + payload, artifact.name(), digest, cleanup, nil
+	}
 	if artifact.t == buildArtifactTypePKG {
 		digest, err := sha256File(artifact.filepath)
 		if err != nil {
@@ -314,7 +342,7 @@ func normalizeSbom(filename string, platform bib.Platform, artifactType buildArt
 				continue
 			}
 			rootFound = true
-			if artifactType == buildArtifactTypeMSI || artifactType == buildArtifactTypePKG {
+			if _, native := nativeLinuxPackage(artifactType); artifactType == buildArtifactTypeMSI || artifactType == buildArtifactTypePKG || native {
 				pkg["primaryPackagePurpose"] = "FILE"
 				pkg["checksums"] = []map[string]string{{
 					"algorithm": "SHA256", "checksumValue": strings.TrimPrefix(subjectDigest, "sha256:"),
@@ -370,7 +398,7 @@ func normalizeSbom(filename string, platform bib.Platform, artifactType buildArt
 		if !ok {
 			return fmt.Errorf("generated CycloneDX SBOM %q has no metadata component", filename)
 		}
-		if artifactType == buildArtifactTypeMSI || artifactType == buildArtifactTypePKG {
+		if _, native := nativeLinuxPackage(artifactType); artifactType == buildArtifactTypeMSI || artifactType == buildArtifactTypePKG || native {
 			component["type"] = "file"
 		}
 		oldRef, _ := component["bom-ref"].(string)

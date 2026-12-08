@@ -298,17 +298,19 @@ func TestTLSIntegrationTasksUsePinnedToolsAndFocusedSelection(t *testing.T) {
 func TestGoWorkflowPackageGateRequiresAllChecksButAllowsReleaseLintSkip(t *testing.T) {
 	job := readGoJobsWorkflow(t)["package"]
 	mandatory := map[string]string{
-		"source-bundle":    "SOURCE_BUNDLE_RESULT",
-		"assemble":         "ASSEMBLE_RESULT",
-		"browser":          "BROWSER_RESULT",
-		"test-static":      "TEST_STATIC_RESULT",
-		"test-web":         "TEST_WEB_RESULT",
-		"test-browser":     "TEST_BROWSER_RESULT",
-		"test-host":        "TEST_HOST_RESULT",
-		"test-container":   "TEST_CONTAINER_RESULT",
-		"test-race":        "TEST_RACE_RESULT",
-		"binary-host":      "BINARY_HOST_RESULT",
-		"binary-container": "BINARY_CONTAINER_RESULT",
+		"source-bundle":       "SOURCE_BUNDLE_RESULT",
+		"assemble":            "ASSEMBLE_RESULT",
+		"browser":             "BROWSER_RESULT",
+		"test-static":         "TEST_STATIC_RESULT",
+		"test-web":            "TEST_WEB_RESULT",
+		"test-browser":        "TEST_BROWSER_RESULT",
+		"test-host":           "TEST_HOST_RESULT",
+		"test-container":      "TEST_CONTAINER_RESULT",
+		"test-race":           "TEST_RACE_RESULT",
+		"test-linux-packages": "TEST_LINUX_PACKAGES_RESULT",
+		"build-minimum-go":    "BUILD_MINIMUM_GO_RESULT",
+		"binary-host":         "BINARY_HOST_RESULT",
+		"binary-container":    "BINARY_CONTAINER_RESULT",
 	}
 	lint := map[string]string{
 		"lint-go-host":      "LINT_GO_HOST_RESULT",

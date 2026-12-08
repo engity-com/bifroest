@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+# Registration does not require OpenRC to be running, and never enables/starts.
+if [ -x /usr/bin/bifroest ]; then
+    /usr/bin/bifroest service install --serviceManager=openrc --serviceScope=system \
+        --serviceName=bifroest --configuration=/etc/engity/bifroest/configuration.yaml \
+        --enabled=false --start=false || {
+        echo "Bifroest service registration was preserved or could not be prepared; review it manually with --serviceManager=openrc --enabled=false --start=false." >&2
+    }
+fi

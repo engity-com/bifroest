@@ -19,6 +19,10 @@ const (
 	buildStagePublish
 	buildStageMSI
 	buildStagePKG
+	buildStageDEB
+	buildStageRPM
+	buildStageArchLinux
+	buildStageAPK
 )
 
 func (this buildStage) String() string {
@@ -86,15 +90,19 @@ func (x buildStages) Swap(i, j int)      { x[i], x[j] = x[j], x[i] }
 
 var (
 	buildStageToString = map[buildStage]string{
-		buildStageBinary:  "binary",
-		buildStageArchive: "archive",
-		buildStageImage:   "image",
-		buildStageChart:   "chart",
-		buildStageSbom:    "sbom",
-		buildStageDigest:  "digest",
-		buildStagePublish: "publish",
-		buildStageMSI:     "msi",
-		buildStagePKG:     "pkg",
+		buildStageBinary:    "binary",
+		buildStageArchive:   "archive",
+		buildStageImage:     "image",
+		buildStageChart:     "chart",
+		buildStageSbom:      "sbom",
+		buildStageDigest:    "digest",
+		buildStagePublish:   "publish",
+		buildStageMSI:       "msi",
+		buildStagePKG:       "pkg",
+		buildStageDEB:       "deb",
+		buildStageRPM:       "rpm",
+		buildStageArchLinux: "archlinux",
+		buildStageAPK:       "apk",
 	}
 	stringToBuildStage = func(in map[buildStage]string) map[string]buildStage {
 		result := make(map[string]buildStage, len(in))

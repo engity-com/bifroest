@@ -10,7 +10,9 @@ if [ ! -f source-bundle.json ] || [ ! -d vendor ]; then
     exit 1
 fi
 
-for tool in go bun go-licenses; do
+tools=go
+if [ ! -f offline/webui-build.json ]; then tools="$tools bun"; fi
+for tool in $tools; do
     if ! command -v "$tool" >/dev/null 2>&1; then
         printf 'Missing required tool: %s. See source-bundle.md; no tools are downloaded.\n' "$tool" >&2
         exit 1

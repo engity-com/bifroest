@@ -1,10 +1,10 @@
 ---
-description: Start the Bifröst Windows service or macOS LaunchDaemon.
+description: Start a Bifröst service without changing automatic startup.
 ---
 
 # `bifroest service start`
 
-Starts an installed Bifröst service.
+Starts an installed Bifröst service **without changing its autostart policy**. This also starts a service installed with `--enabled=false`.
 
 ## Syntax
 
@@ -18,30 +18,33 @@ None.
 
 Includes [all general flags](../index.md#general-flags).
 
-<<flag("serviceName", "string", default="engity-bifroest", id_prefix="service-start-", heading=3)>>
-Name of the service on Windows. This flag is not available on macOS.
+<<flag("serviceName", "string", default="<os specific>", id_prefix="service-start-", heading=3)>>
+Service name:
+
+* Linux: `bifroest`
+* macOS: unavailable; fixed label `com.engity.bifroest`
+* Windows: `engity-bifroest`
+
+<<flag("serviceManager", "auto | systemd | openrc", default="auto", id_prefix="service-start-", heading=3)>>
+Linux only. `auto` reuses the saved manager or detects the active init system.
+
+<<flag("serviceScope", "system | user", default="system", id_prefix="service-start-", heading=3)>>
+Linux only. Selects the system or current user's service.
 
 ## Output
 
-Requests service startup. A service-manager error is logged to stderr and returns a nonzero exit status.
+Errors go to stderr and return a nonzero exit status.
 
 ## Examples
 
-### Start after an installation without immediate startup
-
-1. Install with [`service install --start=false`](install.md#examples).
-2. Start locally in an elevated terminal:
-
-    ```powershell title="Windows"
-    bifroest service start
-    ```
-
-    ```shell title="macOS"
-    sudo bifroest service start
-    ```
+```shell
+bifroest service start
+```
 
 ## Availability
 
-<<cli_availability(linux=False)>>
+<<cli_availability()>>
 
-The service must already be installed. Requires Administrator privileges on Windows and root privileges on macOS.
+* Linux: root for system scope; current user for user scope
+* macOS: root
+* Windows: elevated Administrator terminal

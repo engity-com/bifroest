@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 
 	cli "github.com/echocat/cli4g"
 
@@ -49,7 +50,8 @@ type installOpts struct {
 	configuration.StrOpts
 	common.ServiceRunOptions
 	setupOptions
-	Start bool `flag:"start" default:"true" description:"If enabled, the service will be started afterwards, automatically."`
+	Start   bool `flag:"start" default:"true" description:"If enabled, the service will be started afterwards, automatically."`
+	Enabled bool `flag:"enabled" default:"true" description:"Enable automatic startup independently of immediate startup."`
 }
 
 func CreateCommands(_ sys.Version) []cli.CommandRequirementLike {
@@ -60,13 +62,13 @@ func CreateCommands(_ sys.Version) []cli.CommandRequirementLike {
 				WithProfiles(common.ProfileExecutable).
 				WithHandler(func(ctx context.Context, o installOpts) error {
 					if o.PrepareEnvironment {
-						return installPreparedDarwinPackageService(o.Start)
+						return installPreparedDarwinPackageService(o.Start, o.Enabled)
 					}
 					c, err := o.GetAbsoluteConfiguration()
 					if err != nil {
 						return err
 					}
-					return (darwinService{}).install(c, o.Start, o.ServiceRunOptions)
+					return (darwinService{}).install(c, o.Start, o.Enabled, o.ServiceRunOptions)
 				}),
 			).
 			WithCommand(cli.NewCommand[opts]("remove", "Removes the service.").
@@ -86,15 +88,27 @@ func CreateCommands(_ sys.Version) []cli.CommandRequirementLike {
 				WithHandler(func(context.Context, opts) error {
 					return (darwinService{}).stop()
 				}),
+			).
+			WithCommand(cli.NewCommand[opts]("enable", "Enables automatic startup without starting the service.").
+				WithProfiles(common.ProfileExecutable).
+				WithHandler(func(ctx context.Context, _ opts) error { return (darwinService{}).setEnabled(ctx, true) }),
+			).
+			WithCommand(cli.NewCommand[opts]("disable", "Disables automatic startup without stopping the service.").
+				WithProfiles(common.ProfileExecutable).
+				WithHandler(func(ctx context.Context, _ opts) error { return (darwinService{}).setEnabled(ctx, false) }),
 			),
 	}
 }
 
-func (darwinService) install(conf string, start bool, options ...common.ServiceRunOptions) error {
-	return (darwinService{}).installWithMode(conf, start, darwinServiceExplicitInstall, options...)
+func (darwinService) install(conf string, start, enabled bool, options ...common.ServiceRunOptions) error {
+	return (darwinService{}).installWithActivation(conf,start,enabled,darwinServiceExplicitInstall,options...)
 }
 
 func (darwinService) installWithMode(conf string, start bool, mode darwinServiceInstallMode, options ...common.ServiceRunOptions) error {
+	return (darwinService{}).installWithActivation(conf, start, true, mode, options...)
+}
+
+func (darwinService) installWithActivation(conf string, start, enabled bool, mode darwinServiceInstallMode, options ...common.ServiceRunOptions) error {
 	if err := requireDarwinServiceRoot(); err != nil {
 		return err
 	}
@@ -137,13 +151,17 @@ func (darwinService) installWithMode(conf string, start bool, mode darwinService
 			return err
 		}
 		options = []common.ServiceRunOptions{current}
+		enabled, err = darwinServiceEnabledContext(context.Background())
+		if err != nil {
+			return err
+		}
 	}
-	return (darwinService{}).installLocked(conf, start, mode, marked, options...)
+	return (darwinService{}).installLocked(conf, start, enabled, mode, marked, options...)
 }
 
 // installLocked includes the package association in the same deployment as the
 // executable, plist and configuration reference. Call only with the service lock.
-func (darwinService) installLocked(conf string, start bool, mode darwinServiceInstallMode, marked bool, options ...common.ServiceRunOptions) error {
+func (darwinService) installLocked(conf string, start, enabled bool, mode darwinServiceInstallMode, marked bool, options ...common.ServiceRunOptions) error {
 	sourceBinaryPath, err := gos.Executable()
 	if err != nil {
 		return fmt.Errorf("cannot resolve own executable: %w", err)
@@ -211,7 +229,12 @@ func (darwinService) installLocked(conf string, start bool, mode darwinServiceIn
 	if err != nil {
 		return err
 	}
+	wasEnabled, err := darwinServiceEnabledContext(ctx)
+	if err != nil {
+		return err
+	}
 	deployment := darwinServiceDeployment{
+		enabledBefore: &wasEnabled,
 		files: []darwinServiceDeploymentFile{
 			{target: darwinServiceBinary, staged: stagedBinary},
 			{target: darwinServicePlist, staged: stagedPlist},
@@ -246,9 +269,14 @@ func (darwinService) installLocked(conf string, start bool, mode darwinServiceIn
 		return deployment.fail(fmt.Errorf("service installation interrupted: %w", err), wasLoaded)
 	}
 	if start {
+		if err := setDarwinServiceEnabledContext(ctx, enabled); err != nil {
+			return deployment.fail(err, wasLoaded)
+		}
 		if err := startDarwinServiceContext(ctx, conf); err != nil {
 			return deployment.fail(err, wasLoaded)
 		}
+	} else if err := setDarwinServiceEnabledContext(ctx, enabled); err != nil {
+		return deployment.fail(err, wasLoaded)
 	}
 	if err := ctx.Err(); err != nil {
 		return deployment.fail(fmt.Errorf("service installation interrupted: %w", err), wasLoaded)
@@ -334,19 +362,81 @@ func startDarwinServiceContext(ctx context.Context, configurationFilename string
 	if err := validateDarwinServiceConfiguration(configurationFilename); err != nil {
 		return err
 	}
-	loaded, err := darwinServiceLoadedContext(ctx)
+	enabled, err := darwinServiceEnabledContext(ctx)
 	if err != nil {
 		return err
 	}
-	if loaded {
-		_, err = runDarwinServiceCommandContext(ctx, darwinServiceLaunchctl, "kickstart", darwinServiceSystemTarget)
-	} else {
-		if _, err := runDarwinServiceCommandContext(ctx, darwinServiceLaunchctl, "enable", darwinServiceSystemTarget); err != nil {
+	return startWithLaunchdPolicy(enabled, func(value bool) error {
+		restore := ctx
+		if !value {
+			var cancel context.CancelFunc
+			restore, cancel = context.WithTimeout(context.WithoutCancel(ctx), 45*time.Second)
+			defer cancel()
+		}
+		return setDarwinServiceEnabledContext(restore, value)
+	}, func() error {
+		loaded, err := darwinServiceLoadedContext(ctx)
+		if err != nil {
 			return err
 		}
-		_, err = runDarwinServiceCommandContext(ctx, darwinServiceLaunchctl, "bootstrap", "system", darwinServicePlist)
+		if loaded {
+			_, err = runDarwinServiceCommandContext(ctx, darwinServiceLaunchctl, "kickstart", darwinServiceSystemTarget)
+		} else {
+			_, err = runDarwinServiceCommandContext(ctx, darwinServiceLaunchctl, "bootstrap", "system", darwinServicePlist)
+		}
+		return err
+	})
+}
+
+func darwinServiceEnabledContext(ctx context.Context) (bool, error) {
+	output, err := runDarwinServiceCommandContext(ctx, darwinServiceLaunchctl, "print-disabled", "system")
+	if err != nil {
+		return false, err
 	}
+	return parseLaunchdEnabled(output, darwinServiceLabel)
+}
+
+func setDarwinServiceEnabledContext(ctx context.Context, enabled bool) error {
+	action := "disable"
+	if enabled {
+		action = "enable"
+	}
+	_, err := runDarwinServiceCommandContext(ctx, darwinServiceLaunchctl, action, darwinServiceSystemTarget)
 	return err
+}
+
+func (darwinService) setEnabled(ctx context.Context, enabled bool) error {
+	if err := requireDarwinServiceRoot(); err != nil {
+		return err
+	}
+	lock, err := acquireDarwinServiceLock()
+	if err != nil {
+		return err
+	}
+	defer lock.release()
+	if err := validateDarwinServicePathAncestors(filepath.Dir(darwinServicePlist)); err != nil {
+		return err
+	}
+	info, err := gos.Lstat(darwinServicePlist)
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("installed service plist is not a regular file")
+	}
+	if err := validateDarwinServiceOwnershipAndMode(darwinServicePlist, info, 0022); err != nil {
+		return err
+	}
+	if enabled {
+		configuration, err := installedDarwinServiceConfiguration()
+		if err != nil {
+			return err
+		}
+		if err := validateDarwinServiceConfiguration(configuration); err != nil {
+			return err
+		}
+	}
+	return setDarwinServiceEnabledContext(ctx, enabled)
 }
 
 func (darwinService) stop() error {
@@ -666,7 +756,17 @@ func (this *darwinServiceDeployment) rollback(wasLoaded bool) error {
 		failures = append(failures, err.Error())
 	}
 	if wasLoaded {
+		if this.enabledBefore != nil {
+			if err := setDarwinServiceEnabledContext(context.Background(), true); err != nil {
+				failures = append(failures, err.Error())
+			}
+		}
 		if _, err := runDarwinServiceCommand(darwinServiceLaunchctl, "bootstrap", "system", darwinServicePlist); err != nil {
+			failures = append(failures, err.Error())
+		}
+	}
+	if this.enabledBefore != nil {
+		if err := setDarwinServiceEnabledContext(context.Background(), *this.enabledBefore); err != nil {
 			failures = append(failures, err.Error())
 		}
 	}

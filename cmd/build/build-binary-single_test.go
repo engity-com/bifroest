@@ -176,14 +176,7 @@ func TestSingleBinaryMiseTaskCannotEnterTheReleaseGraph(t *testing.T) {
 	require.True(t, task.RawArgs)
 	require.Empty(t, task.Depends, "the single build owns only its necessary frontend/compiler steps")
 	require.Equal(t, map[string]any{
-		"go": "{{ vars.tool_version_go }}",
-		"go_licenses": map[string]any{
-			"version": "{{ vars.tool_version_go_licenses }}",
-			"install_env": map[string]any{
-				"GOOS": "", "GOARCH": "", "GOARM": "", "GOARM64": "", "GOAMD64": "", "GO386": "", "GORISCV64": "",
-				"CGO_ENABLED": "0", "GOENV": "off", "GOWORK": "off", "GOTOOLCHAIN": "local",
-			},
-		},
+		"go":  "{{ vars.tool_version_go }}",
 		"bun": "{{ vars.tool_version_bun }}",
 	}, task.Tools)
 }

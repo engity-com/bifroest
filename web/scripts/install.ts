@@ -14,7 +14,11 @@ export async function installWeb(root = fileURLToPath(new URL('../../', import.m
         return;
     }
     const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
-    if (manifest.schemaVersion !== 1 || manifest.tools?.bun !== process.versions.bun) {
+    if (
+        manifest.schemaVersion !== 1 ||
+        (process.env.BIFROEST_SKIP_TOOL_VERSION_CHECKS !== '1' &&
+            manifest.tools?.bun !== process.versions.bun)
+    ) {
         throw new Error('Offline frontend install requires the source bundle’s pinned Bun');
     }
     const pack = `offline/frontend/${process.platform}.pack`;

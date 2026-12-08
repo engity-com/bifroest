@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, isAbsolute, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type ParseError, parse } from 'jsonc-parser';
 
@@ -48,7 +48,7 @@ interface BunLock {
 const packageName = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/;
 const version = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 
-function productionDependencies(root: string) {
+function productionDependencies(root: string, bundledModules: readonly string[] = []) {
     const errors: ParseError[] = [];
     const lock = parse(readFileSync(join(root, 'bun.lock'), 'utf8'), errors, {
         allowTrailingComma: true,
@@ -162,6 +162,43 @@ function productionDependencies(root: string) {
     for (const name of Object.keys(direct)) {
         visit(name);
     }
+    // A package declared as a devDependency can still contribute browser code.
+    // Retain every real npm package seen in emitted chunks, without pulling its
+    // unrelated build-tool dependency graph back into the prepared source bundle.
+    for (const module of bundledModules) {
+        const path = module.split('?')[0] ?? '';
+        if (!isAbsolute(path) || !path.replaceAll('\\', '/').includes('/node_modules/')) {
+            continue;
+        }
+        let directory = dirname(path);
+        while (relative(root, directory).replaceAll('\\', '/').startsWith('node_modules/')) {
+            const filename = join(directory, 'package.json');
+            if (existsSync(filename)) {
+                const metadata = JSON.parse(readFileSync(filename, 'utf8')) as PackageMetadata;
+                if (typeof metadata.name === 'string' && typeof metadata.version === 'string') {
+                    const identity = `${metadata.name}@${metadata.version}`;
+                    const entry = Object.values(lock.packages).find(
+                        (entry) => entry[0] === identity,
+                    );
+                    const integrity = entry?.[3];
+                    if (
+                        !packageName.test(metadata.name) ||
+                        !version.test(metadata.version) ||
+                        typeof metadata.license !== 'string' ||
+                        typeof integrity !== 'string' ||
+                        !/^sha512-[A-Za-z0-9+/]{86}==$/.test(integrity)
+                    ) {
+                        throw new Error(
+                            `Emitted npm source lacks locked license evidence: ${identity}`,
+                        );
+                    }
+                    selected.set(identity, { directory, metadata, integrity });
+                    break;
+                }
+            }
+            directory = dirname(directory);
+        }
+    }
     return [...selected].sort(([left], [right]) => left.localeCompare(right, 'en-US'));
 }
 
@@ -170,12 +207,16 @@ function productionDependencies(root: string) {
 export function writeFrontendNotices(
     output: URL,
     root = fileURLToPath(new URL('../', import.meta.url)),
+    bundledModules: readonly string[] = [],
 ): void {
     const supplements = JSON.parse(readFileSync(join(root, 'licenses/supplements.json'), 'utf8'));
     const components: FrontendComponent[] = [];
     const sections = [];
     const vendoredAssets: VendoredAsset[] = [];
-    for (const [, { directory, metadata, integrity }] of productionDependencies(root)) {
+    for (const [, { directory, metadata, integrity }] of productionDependencies(
+        root,
+        bundledModules,
+    )) {
         const files = readdirSync(directory)
             .filter((name) => /^(?:licen[sc]e|copying)(?:$|[._-])/i.test(name))
             .sort();
@@ -253,6 +294,10 @@ export function writeFrontendNotices(
     }
     writeFileSync(
         new URL('third-party-licenses.txt', output),
+        `Browser UI production dependency notices\n\n${sections.join('\n\n====================\n\n')}`,
+    );
+    writeFileSync(
+        new URL('frontend-licenses.txt', output),
         `Browser UI production dependency notices\n\n${sections.join('\n\n====================\n\n')}`,
     );
     writeFileSync(

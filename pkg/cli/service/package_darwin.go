@@ -156,7 +156,7 @@ func addDarwinPackageLink(target string) error {
 	return os.Symlink(target, darwinPackageLink)
 }
 
-func installPreparedDarwinPackageService(start bool) error {
+func installPreparedDarwinPackageService(start, enabled bool) error {
 	directory, system, err := darwinInstalledPackageDirectory()
 	if err != nil {
 		return err
@@ -247,13 +247,8 @@ func installPreparedDarwinPackageService(start bool) error {
 			}
 		}
 	}
-	if err := (darwinService{}).installLocked(conf, start, darwinServicePackageInstall, marked, options); err != nil {
+	if err := (darwinService{}).installLocked(conf, start, enabled, darwinServicePackageInstall, marked, options); err != nil {
 		return err
-	}
-	if !start {
-		if _, err := runDarwinServiceCommand(darwinServiceLaunchctl, "disable", darwinServiceSystemTarget); err != nil {
-			return err
-		}
 	}
 	return nil
 }

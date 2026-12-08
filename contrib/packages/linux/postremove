@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+# Package managers own conffile/RPM noreplace handling. Never delete user data.
+if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
+    systemctl daemon-reload || :
+fi

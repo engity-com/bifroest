@@ -10,14 +10,15 @@ class SourceBuildInstructionsTest(TestCase):
         page = (ROOT / 'docs/setup/source-builds.md').read_text()
         quickstart = (ROOT / 'source-bundle.md').read_text()
         self.assertIn('--8<-- "source-bundle.md:build"', page)
-        self.assertIn('--8<-- "source-bundle.md:requirements"', page)
+        for snippet in ['requirement-go', 'requirement-bun', 'offline-tools']:
+            self.assertIn(f'--8<-- "source-bundle.md:{snippet}"', page)
         self.assertIn('toc_depth: 3', page)
         for heading in ['# Building Bifröst from source', '## Download',
                         '## Build a development checkout', '## Next steps']:
             self.assertIn(heading, page)
         for heading in ['## Requirements', '## Build a release', '## Select another target']:
             self.assertIn(heading, quickstart)
-        self.assertLess(len(page.splitlines()), 130)
+        self.assertLess(len(page.splitlines()), 150)
         for detail in ['GOCACHE', 'BIFROEST_TEST_', 'LicenseRef-', 'source-bundle.json',
                        'TarExcludes', '7z x -so', 'awk ', '[regex]', 'try {', 'finally',
                        'Push-Location', 'set -eu']:
@@ -26,8 +27,9 @@ class SourceBuildInstructionsTest(TestCase):
             self.assertIn(step, quickstart)
         self.assertIn('<<source_downloads()>>', page)
         self.assertNotIn('[table above]', page)
-        for heading in ['### Linux', '### macOS', '### Windows (PowerShell)']:
-            self.assertIn(heading, page)
+        self.assertIn('### <<title>>', page)
+        for platform, title in [('linux', 'Linux'), ('macos', 'macOS'), ('windows', 'Windows')]:
+            self.assertIn(f"('{platform}', '{title}')", page)
         self.assertNotIn('bifroest-source/source', quickstart)
         self.assertIn('https://bifroest.engity.org/setup/source-builds/#download', quickstart)
 
@@ -41,13 +43,29 @@ class SourceBuildInstructionsTest(TestCase):
         for tool, name, url in [
             ('Go', 'go', 'https://go.dev/dl/'),
             ('Bun', 'bun', 'https://bun.sh/docs/installation'),
-            ('go-licenses', 'go_licenses', 'https://github.com/google/go-licenses'),
         ]:
-            self.assertIn(f'| [{tool}]({url}) | `{catalog[name]}` |', page)
+            self.assertIn(f'* [{tool}]({url}) `{catalog[name]}`', page)
+        self.assertIn('isolated vendor tree', page)
+        self.assertIn('source-with-webui-bundle.tzst', page)
         for command in ['./build.sh', 'build.cmd', r'.\build.ps1', '--os linux --arch amd64']:
             self.assertIn(command, page)
         self.assertNotIn('mise run', page)
-        self.assertLess(len(page.splitlines()), 70)
+        self.assertLess(len(page.splitlines()), 85)
+
+    def test_distribution_instructions_distinguish_release_pins_and_native_prerequisites(self):
+        quickstart = (ROOT / 'source-bundle.md').read_text()
+        overview = (ROOT / 'docs/setup/index.md').read_text()
+        minimum = next(line.split()[1] for line in (ROOT / 'go.mod').read_text().splitlines()
+                       if line.startswith('go '))
+        self.assertIn(f'**Go {minimum}+**', quickstart)
+        self.assertIn('BIFROEST_SKIP_TOOL_VERSION_CHECKS=1 ./build.sh --edition extended', quickstart)
+        for phrase in ['complete bundle only', 'compiler/WASM-runtime pairing',
+                       "Extended's C/PAM development dependencies", 'preferred source form for Debian',
+                       'build stays offline']:
+            self.assertIn(phrase, quickstart)
+        self.assertIn('source-builds.md#distribution-toolchains', overview)
+        for label in ['**SRC / Complete**', '**WEB / Prepared WebUI**']:
+            self.assertIn(label, overview)
 
     def test_build_scripts_are_materialized_only_in_source_bundles(self):
         for name in ['build.sh', 'build.cmd', 'build.ps1']:

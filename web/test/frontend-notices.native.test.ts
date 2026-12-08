@@ -96,8 +96,8 @@ function fixture(t: TestContext) {
             `// Bun lockfile\n${JSON.stringify(lock).slice(0, -1)},}`,
         );
     }
-    function run() {
-        writeFrontendNotices(pathToFileURL(`${output}${sep}`), root);
+    function run(bundledModules: readonly string[] = []) {
+        writeFrontendNotices(pathToFileURL(`${output}${sep}`), root, bundledModules);
         return (
             JSON.parse(
                 readFileSync(join(output, 'frontend-components.json'), 'utf8'),
@@ -207,6 +207,23 @@ test('dev-only nested resolutions are not shipped or inventoried', (t) => {
     assert.deepEqual(
         f.run().map((entry) => entry.name),
         ['app'],
+    );
+});
+
+test('emitted devDependency code retains its sources without unrelated frontend tools', (t) => {
+    const f = fixture(t);
+    f.dependency('compiler', { dependencies: { 'native-compiler': '*' } });
+    f.dependency('native-compiler');
+    const runtime = join(f.root, 'node_modules/compiler/runtime.js');
+    writeFileSync(runtime, 'export const emittedRuntime = true;\n');
+    f.save();
+    assert.deepEqual(
+        f.run([runtime]).map((entry) => entry.name),
+        ['app', 'compiler'],
+    );
+    assert.equal(
+        readFileSync(join(f.output, 'frontend-licenses.txt'), 'utf8'),
+        readFileSync(join(f.output, 'third-party-licenses.txt'), 'utf8'),
     );
 });
 

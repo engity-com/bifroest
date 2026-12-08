@@ -1,12 +1,10 @@
 ---
-description: Remove the Bifröst Windows service or macOS LaunchDaemon.
+description: Remove a Bifröst Linux, Windows or macOS service.
 ---
 
 # `bifroest service remove`
 
-Removes an installed Bifröst service from the Windows Service Control Manager or macOS `launchd`. On macOS, configuration, state, keys, recordings and logs are preserved.
-
-On macOS this also works for a PKG-managed service. The installed program stays available, and later PKG updates do not recreate the service unless service installation is explicitly selected again.
+Removes an installed Bifröst service without deleting configuration, keys, recordings or logs.
 
 ## Syntax
 
@@ -20,35 +18,36 @@ None.
 
 Includes [all general flags](../index.md#general-flags).
 
-<<flag("serviceName", "string", default="engity-bifroest", id_prefix="service-remove-", heading=3)>>
-Name of the service on Windows. This flag is not available on macOS.
+<<flag("serviceName", "string", default="<os specific>", id_prefix="service-remove-", heading=3)>>
+Service name:
+
+* Linux: `bifroest`
+* macOS: unavailable; fixed label `com.engity.bifroest`
+* Windows: `engity-bifroest`
+
+<<flag("serviceManager", "auto | systemd | openrc", default="auto", id_prefix="service-remove-", heading=3)>>
+Linux only. `auto` reuses the saved manager or detects the active init system.
+
+<<flag("serviceScope", "system | user", default="system", id_prefix="service-remove-", heading=3)>>
+Linux only. Selects the system or current user's service.
 
 <<flag("stop", "bool", default=True, id_prefix="service-remove-", heading=3)>>
-Stops the service before removing it on Windows. Use `--stop=false` to remove it without first stopping it. This flag is not available on macOS, where removing a LaunchDaemon always stops and unregisters it first.
+Windows only. Stops the service before removal; false skips that request. Linux and macOS always stop it first.
 
 ## Output
 
-Removes the service registration. On macOS, configuration, state, keys, Recordings and logs are preserved. Errors are logged to stderr and return a nonzero exit status.
+Errors go to stderr and return a nonzero exit status.
 
 ## Examples
 
-### Remove an installed service
-
-1. Select the host where the service was installed and open an elevated terminal.
-2. On Windows, run:
-
-    ```powershell
-    bifroest service remove
-    ```
-
-    On macOS, run:
-
-    ```shell
-    sudo bifroest service remove
-    ```
+```shell
+bifroest service remove
+```
 
 ## Availability
 
-<<cli_availability(linux=False)>>
+<<cli_availability()>>
 
-Requires Administrator privileges on Windows and root privileges on macOS.
+* Linux: root for system scope; current user for user scope
+* macOS: root
+* Windows: elevated Administrator terminal

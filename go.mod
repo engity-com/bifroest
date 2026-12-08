@@ -1,6 +1,6 @@
 module github.com/engity-com/bifroest
 
-go 1.27.4
+go 1.26.9
 
 require (
 	dario.cat/mergo v1.0.2
@@ -24,10 +24,10 @@ require (
 	github.com/docker/go-connections v0.8.2
 	github.com/docker/go-units v0.5.0
 	github.com/ebitengine/purego v0.11.3
-	github.com/echocat/cli4g v0.3.1
+	github.com/echocat/cli4g v0.4.0
 	github.com/echocat/slf4g v1.9.1
 	github.com/echocat/slf4g/native v1.9.1
-	github.com/engity-com/ssh-server-go v0.5.0
+	github.com/engity-com/ssh-server-go v0.6.0
 	github.com/felixge/httpsnoop v1.1.0
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/fxamacker/cbor/v2 v2.10.0
@@ -62,7 +62,8 @@ require (
 	github.com/tg123/go-htpasswd v1.2.5
 	github.com/vmihailenco/msgpack/v5 v5.4.1
 	github.com/xtaci/smux v1.5.57
-	golang.org/x/crypto v0.59.0
+	golang.org/x/crypto v0.60.0
+	golang.org/x/mod v0.43.0
 	golang.org/x/net v0.63.0
 	golang.org/x/oauth2 v0.38.0
 	golang.org/x/sys v0.50.0

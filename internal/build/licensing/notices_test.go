@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"golang.org/x/mod/semver"
 
 	bib "github.com/engity-com/bifroest/internal/build"
 	"github.com/engity-com/bifroest/pkg/sys"
@@ -27,7 +28,8 @@ func TestGoToolchainMetadataMatchesRepository(t *testing.T) {
 			require.NoError(t, err)
 			for line := range strings.Lines(string(contents)) {
 				if fields := strings.Fields(line); len(fields) == 2 && fields[0] == directive {
-					require.Equal(t, version, fields[1], "toolchain pin and release build metadata must agree")
+					require.GreaterOrEqual(t, semver.Compare("v"+version, "v"+fields[1]), 0,
+						"the release compiler may be newer than the supported module minimum")
 					return
 				}
 			}

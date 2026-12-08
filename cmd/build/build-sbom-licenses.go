@@ -19,7 +19,7 @@ const (
 	mozillaCaDataCycloneDxRef     = "urn:bifroest:component:mozilla-nss-ca-data"
 )
 
-var licenseDetectionComment = "validated from the built binary with go-licenses " + goLicensesVersion
+const licenseDetectionComment = "validated from the built binary against its generated go-licenses inventory; generator version is recorded in THIRD_PARTY_NOTICES"
 
 type bundledLicenseComponent struct {
 	spdxID       string

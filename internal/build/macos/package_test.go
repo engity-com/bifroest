@@ -133,8 +133,8 @@ func TestInstallerArtworkUsesNativeLightAndDarkBackgroundsWithoutCoveringTheUI(t
 func TestInstallerHooksOnlyDispatchFixedGoOperations(t *testing.T) {
 	for name, operation := range map[string]string{
 		"core/postinstall":    ".internal setup postinstall",
-		"service/postinstall": "service install --prepare-environment --start=false",
-		"start/postinstall":   "service install --prepare-environment --start=true",
+		"service/postinstall": "service install --prepare-environment --enabled=false --start=false",
+		"start/postinstall":   "service install --prepare-environment --enabled=true --start=true",
 		"uninstall":           ".internal setup uninstall",
 	} {
 		raw, err := os.ReadFile(filepath.Join("../../../contrib/packages/macos", name))

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"net/http"
 	"time"
 )
@@ -12,6 +13,7 @@ func newDependencies(b *base) *dependencies {
 		conptyHTTPClient:   &http.Client{Timeout: time.Minute},
 		toolHTTPClient:     &http.Client{Timeout: time.Minute},
 		miseCommand:        runDependencyMise,
+		goLicensesLatest:   resolveGoLicensesVersion,
 	}
 
 	result.caCerts = newDependenciesCaCerts(result)
@@ -27,4 +29,5 @@ type dependencies struct {
 	conptyHTTPClient   *http.Client
 	toolHTTPClient     *http.Client
 	miseCommand        dependencyMiseCommand
+	goLicensesLatest   func(context.Context) (string, error)
 }

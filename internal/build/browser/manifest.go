@@ -16,12 +16,28 @@ import (
 	"strings"
 
 	"github.com/engity-com/bifroest"
+	"github.com/engity-com/bifroest/internal/toolcatalog"
 )
 
 const Filename = "browser-build.json"
 const ArchiveFilename = "BROWSER_BUILD.json"
 const MaximumManifestBytes = 512 << 10
 const Scope = "built-assets-and-conservative-components-not-source-attestation"
+const PreparedSchema = "bifroest-browser-ui-v1"
+
+// GoAsset identifies outputs which must be regenerated with the distribution's
+// compiler. In particular, never reuse the release compiler's runtime or notices.
+func GoAsset(name string) bool {
+	switch name {
+	case "browser-key.wasm", "browser-transfer.wasm", "browser-evidence.wasm.gz",
+		"go-wasm-exec.js", "third-party-licenses.txt",
+		"browser-key-components.json", "browser-transfer-components.json", "browser-evidence-components.json",
+		"browser-key-licenses.txt", "browser-transfer-licenses.txt", "browser-evidence-licenses.txt":
+		return true
+	default:
+		return false
+	}
+}
 
 type File struct {
 	Name   string `json:"name"`
@@ -122,7 +138,15 @@ func Read(root fs.FS, name string) (*Manifest, []byte, error) {
 }
 
 func (m *Manifest) Validate() error {
-	if m == nil || m.Schema != "bifroest-browser-build-v2" || m.Scope != Scope || !revisionPattern.MatchString(m.Revision) || m.Bun != bifroest.ToolVersion("bun") || m.Go != "go"+bifroest.ToolVersion("go") {
+	if m == nil {
+		return fmt.Errorf("missing browser manifest")
+	}
+	prepared := m.Schema == PreparedSchema
+	if (!prepared && m.Schema != "bifroest-browser-build-v2") || m.Scope != Scope ||
+		!revisionPattern.MatchString(m.Revision) || !versionPattern.MatchString(m.Bun) ||
+		(!prepared && toolcatalog.GoRelease(m.Go) == "") ||
+		prepared && m.Go != "" ||
+		!toolcatalog.SkipVersionChecks() && (m.Bun != bifroest.ToolVersion("bun") || !prepared && m.Go != "go"+bifroest.ToolVersion("go")) {
 		return fmt.Errorf("unsupported browser manifest or toolchain")
 	}
 	for _, group := range []struct {
@@ -148,11 +172,20 @@ func (m *Manifest) Validate() error {
 	assets := map[string]bool{}
 	for _, file := range m.Assets {
 		assets[file.Name] = true
+		if prepared && GoAsset(file.Name) {
+			return fmt.Errorf("prepared browser UI contains a Go-generated output: %s", file.Name)
+		}
 	}
 	if assets[Filename] {
 		return fmt.Errorf("browser inventory cannot recursively inventory itself")
 	}
+	if prepared && !assets["frontend-licenses.txt"] {
+		return fmt.Errorf("prepared browser UI lacks standalone frontend license notices")
+	}
 	for _, name := range []string{"README.txt", "index.html", "go-wasm-exec.js", "browser-key-worker.js", "browser-transfer-worker.js", "browser-evidence-worker.js", "browser-key.wasm", "browser-transfer.wasm", "browser-evidence.wasm.gz", "third-party-licenses.txt", "browser-key-licenses.txt", "browser-transfer-licenses.txt", "browser-evidence-licenses.txt", "frontend-components.json", "browser-key-components.json", "browser-transfer-components.json", "browser-evidence-components.json"} {
+		if prepared && GoAsset(name) {
+			continue
+		}
 		if !assets[name] {
 			return fmt.Errorf("browser inventory lacks %s", name)
 		}
@@ -194,11 +227,11 @@ func (m *Manifest) Validate() error {
 				return fmt.Errorf("invalid npm component integrity %q", key)
 			}
 		case "golang":
-			if !strings.Contains(component.Name, ".") || strings.ContainsAny(component.Name, " @?#%\\") || component.Integrity != "" {
+			if prepared || !strings.Contains(component.Name, ".") || strings.ContainsAny(component.Name, " @?#%\\") || component.Integrity != "" {
 				return fmt.Errorf("invalid browser Go component %q", key)
 			}
 		case "go-runtime":
-			if component.Name != "Go runtime and standard library" || component.Version != bifroest.ToolVersion("go") || component.License != "BSD-3-Clause" || component.Integrity != "" {
+			if prepared || component.Name != "Go runtime and standard library" || component.Version != toolcatalog.GoRelease(m.Go) || component.License != "BSD-3-Clause" || component.Integrity != "" {
 				return fmt.Errorf("invalid browser runtime component")
 			}
 		default:

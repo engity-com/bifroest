@@ -10,8 +10,9 @@ import (
 // The file transaction is independent of launchd so rollback can be tested
 // without root privileges or an actual service on any build platform.
 type darwinServiceDeployment struct {
-	files    []darwinServiceDeploymentFile
-	finished bool
+	files         []darwinServiceDeploymentFile
+	finished      bool
+	enabledBefore *bool
 }
 
 type darwinServiceDeploymentFile struct {

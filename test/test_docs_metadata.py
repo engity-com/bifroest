@@ -125,6 +125,20 @@ class DocumentationMetadataTest(TestCase):
             self.assertIn(term, metadata['description'])
         self.assertNotIn('dummy', metadata['description'])
 
+    def test_package_tabs_use_named_fragments_in_the_built_site(self):
+        for platform, formats in [
+            ('linux', ['deb', 'rpm', 'arch', 'apk', 'tgz']),
+            ('macos', ['pkg', 'tgz']),
+            ('windows', ['msi', 'zip']),
+        ]:
+            with self.subTest(platform=platform):
+                page = (self.site / f'setup/{platform}/index.html').read_text(encoding='utf-8')
+                anchors = ['package-' + format for format in formats]
+                self.assertEqual(anchors, re.findall(r'\bid="(package-[^"]+)"', page))
+                for anchor in anchors:
+                    self.assertIn(f'for="{anchor}"', page)
+                self.assertNotRegex(page, r'\bid="__tabbed_')
+
     def test_legacy_installation_pages_are_noindex_and_excluded_from_search(self):
         self.assertTrue((DOCS / 'setup/distribution.md').is_file())
         self.assertFalse(any((DOCS / 'setup/distribution').glob('*.md')))

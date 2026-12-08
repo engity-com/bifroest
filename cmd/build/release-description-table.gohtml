@@ -4,5 +4,6 @@
 </thead>
 <tbody>
 {{range .Rows}}<tr><td align="left"><code>{{.Architecture}}</code></td>{{range .Cells}}<td align="center">{{range $index, $edition := .Editions}}{{if $index}}<picture><img src="{{$.SeparatorIconURL}}" width="16" height="16" alt="|" aria-hidden="true"></picture>{{end}}{{range $edition}}{{template "icon" .}}{{end}}{{end}}</td>{{end}}</tr>
+{{end}}{{if .SourceBundles}}<tr data-kind="source-bundle"><th align="left" scope="row">Source</th><td colspan="{{len .OperatingSystems}}" align="center">{{range .SourceBundles}}{{template "icon" .}}{{end}}</td></tr>
 {{end}}</tbody>
 </table>

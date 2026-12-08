@@ -48,6 +48,15 @@ type Manifest struct {
 	Tools           map[string]string `json:"tools"`
 	Files           []File            `json:"files"`
 	Components      []Component       `json:"components"`
+	Variant         string            `json:"variant,omitempty"`
+	ParentSHA256    string            `json:"parentSHA256,omitempty"`
+}
+
+const WebUIManifest = "offline/webui-build.json"
+
+func HasWebUI(root fs.FS) bool {
+	_, err := fs.Stat(root, WebUIManifest)
+	return err == nil
 }
 
 var revisionPattern = regexp.MustCompile(`^[0-9a-f]{40}$`)
@@ -87,6 +96,10 @@ func (m *Manifest) Validate() error {
 	if m.SchemaVersion != SchemaVersion || !revisionPattern.MatchString(m.Revision) ||
 		!versionPattern.MatchString(m.Version) || m.SourceDateEpoch < 0 || len(m.Files) == 0 {
 		return fmt.Errorf("incomplete or unsupported source bundle manifest")
+	}
+	if m.Variant != "" && m.Variant != "with-webui" ||
+		m.Variant == "with-webui" && !digestPattern.MatchString(m.ParentSHA256) {
+		return fmt.Errorf("invalid source bundle variant or parent identity")
 	}
 	previous := ""
 	for _, file := range m.Files {

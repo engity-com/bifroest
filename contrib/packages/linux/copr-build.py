@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Native, offline COPR build from the prepared WebUI source bundle."""
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import subprocess
+
+
+ROOT = Path(__file__).resolve().parents[3]
+RELEASE = re.compile(r'^v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-(?:alpha|beta)[1-9][0-9]*)?$')
+
+
+def architecture(machine=None):
+    machine = machine or platform.machine()
+    try:
+        return {'x86_64': 'amd64', 'aarch64': 'arm64'}[machine]
+    except KeyError:
+        raise ValueError(f'unsupported COPR build host: {machine}') from None
+
+
+def run(args, root, env=None, capture=False):
+    return subprocess.run([str(arg) for arg in args], cwd=root, env=env, check=True,
+                          text=True, capture_output=capture)
+
+
+def release_bundle(root, version):
+    if not RELEASE.fullmatch(version):
+        raise ValueError('a fixed release tag is required')
+    snapshot = json.loads((root / 'source-bundle.json').read_text(encoding='utf-8'))
+    if snapshot.get('schemaVersion') != 1 or snapshot.get('dirty') is not False or \
+            snapshot.get('version') != version or snapshot.get('variant') != 'with-webui' or \
+            not re.fullmatch(r'[0-9a-f]{64}', snapshot.get('parentSHA256', '')):
+        raise ValueError('expected a clean source-with-webui bundle for the selected release')
+    if not (root / 'offline/webui-build.json').is_file() or \
+            not (root / 'offline/tools/go-licenses/vendor/modules.txt').is_file():
+        raise ValueError('prepared WebUI and vendored licensing tool sources are required')
+    return snapshot
+
+
+def build(root, version, edition, work):
+    if edition != 'extended':
+        raise ValueError('COPR supports Extended only')
+    snapshot = release_bundle(root, version)
+    arch = architecture()
+    work.mkdir(parents=True, exist_ok=False)
+    binaries = work / 'bin'
+    binaries.mkdir()
+    env = {name: value for name, value in os.environ.items()
+           if name not in {'GITHUB_TOKEN', 'GH_TOKEN', 'MISE_GITHUB_TOKEN', 'GOROOT'}
+           and not name.startswith(('BIFROEST_DARWIN_', 'BIFROEST_AZURE_'))}
+    env.update(GOPATH=str(work / 'gopath'), GOBIN=str(binaries),
+               GOCACHE=str(work / 'go-cache'), GOMODCACHE=str(work / 'go-modules'),
+               GOENV='off', GOWORK='off', GOTOOLCHAIN='local',
+               GOFLAGS='-mod=vendor -buildvcs=false',
+               GOPROXY='off', GOSUMDB='off', CGO_ENABLED='0',
+               GOPRIVATE='', GONOPROXY='', GONOSUMDB='', GOINSECURE='',
+               GOOS='linux', GOARCH=arch, GOARM='', GOARM64='', GOAMD64='v1',
+               SOURCE_DATE_EPOCH=str(snapshot['sourceDateEpoch']),
+               BIFROEST_SKIP_TOOL_VERSION_CHECKS='1')
+    run(['go', 'run', './cmd/source-bundle', 'verify', '--profile=all'], root, env)
+    stager = binaries / 'package-linux'
+    run(['go', 'build', '-o', stager, './cmd/package-linux'], root, env)
+    executable = work / 'bifroest'
+    # build.sh selects the Go-only WebUI finalizer from the bundle metadata.
+    # go-licenses is compiled from its own vendor tree; no tools are fetched.
+    run(['sh', './build.sh', '--os=linux', '--arch=' + arch, '--edition=' + edition,
+         '--vendor=Engity GmbH (COPR)', '--output=' + str(executable)], root, env)
+    run([stager, '--root=' + str(root), '--binary=' + str(executable), '--arch=' + arch,
+         '--edition=' + edition, '--output=' + str(work / 'payload')], root, env)
+    (work / 'build.json').write_text(json.dumps({
+        'version': version, 'edition': edition, 'architecture': arch,
+        'revision': snapshot['revision'],
+    }, indent=2) + '\n', encoding='utf-8')
+
+
+def check(root, version, edition, work):
+    snapshot = release_bundle(root, version)
+    metadata = json.loads((work / 'build.json').read_text(encoding='utf-8'))
+    expected = {'version': version, 'edition': edition,
+                'architecture': architecture(), 'revision': snapshot['revision']}
+    if metadata != expected:
+        raise ValueError('COPR build metadata mismatch')
+    binary, installed = work / 'bifroest', work / 'payload/usr/bin/bifroest'
+    with binary.open('rb') as original, installed.open('rb') as staged:
+        if hashlib.file_digest(original, 'sha256').digest() != hashlib.file_digest(staged, 'sha256').digest():
+            raise ValueError('staged executable differs from the compiled executable')
+    result = run([binary, 'version'], root, capture=True)
+    if version not in result.stdout + result.stderr:
+        raise ValueError('compiled version does not match the source bundle')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest='command', required=True)
+    for name in ('build', 'check'):
+        command = commands.add_parser(name)
+        command.add_argument('--version', required=True)
+        command.add_argument('--edition', choices=('extended',), required=True)
+        command.add_argument('--work', type=Path, required=True)
+    options = parser.parse_args()
+    action = build if options.command == 'build' else check
+    action(ROOT, options.version, options.edition, options.work.resolve())
+
+
+if __name__ == '__main__':
+    main()

@@ -252,11 +252,15 @@ func releaseDescriptionTestAttributes(node *html.Node) map[string]string {
 }
 
 func TestReleaseDescriptionPackageFormats(t *testing.T) {
-	for _, name := range []string{"a.tgz", "a.tar.gz", "a.zip", "a.msi", "a.pkg", "a.deb", "a.rpm"} {
+	for _, name := range []string{"a.tgz", "a.tar.gz", "a.zip", "a.msi", "a.pkg", "a.deb", "a.rpm", "a.pkg.tar.zst", "a.apk"} {
 		t.Run(name, func(t *testing.T) {
 			filename, format, err := releaseDescriptionPackageIcon(name)
 			require.NoError(t, err)
-			require.Equal(t, strings.ToLower(format)+".github.svg", filename)
+			expected := strings.ToLower(format) + ".github.svg"
+			if format == "Arch" {
+				expected = "archlinux.github.svg"
+			}
+			require.Equal(t, expected, filename)
 			raw, err := readReleaseDescriptionIcon(filename)
 			require.NoError(t, err)
 			require.Contains(t, string(raw), `width="16" height="16"`)

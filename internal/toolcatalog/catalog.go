@@ -1,4 +1,4 @@
-// Package toolcatalog reads the deliberately restricted, flat MISE tool catalog.
+// Package toolcatalog reads the restricted, flat build-tool catalog shared with MISE.
 // It uses only the standard library, including during source-bundle bootstrap.
 package toolcatalog
 
@@ -11,6 +11,23 @@ import (
 )
 
 var entryPattern = regexp.MustCompile(`^tool_version_([a-z][a-z0-9_]*):\s*"((?:v?[0-9]+)(?:\.[0-9]+)*(?:[-+][0-9A-Za-z.-]+)?)"\s*(?:#.*)?$`)
+var goReleasePattern = regexp.MustCompile(`^go([0-9]+\.[0-9]+\.[0-9]+)(?:[-+ ][^\r\n]*)?$`)
+
+// GoRelease extracts the upstream release number without losing the complete
+// compiler identity stored separately in build metadata (including distro tags).
+func GoRelease(version string) string {
+	matches := goReleasePattern.FindStringSubmatch(version)
+	if len(matches) != 2 {
+		return ""
+	}
+	return matches[1]
+}
+
+// SkipVersionChecks permits distribution toolchains without weakening source,
+// license, artifact-integrity or compiler/runtime-pairing checks.
+func SkipVersionChecks() bool {
+	return os.Getenv("BIFROEST_SKIP_TOOL_VERSION_CHECKS") == "1"
+}
 
 func Parse(raw []byte) (map[string]string, error) {
 	result := map[string]string{}

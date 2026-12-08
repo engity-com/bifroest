@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+# Debian passes "remove"; RPM passes 0 on final removal and 1 on upgrade.
+# Never stop the service while replacing the package during an upgrade.
+case "${1:-}" in
+    remove|0)
+        if [ -x /usr/bin/bifroest ]; then
+            /usr/bin/bifroest service remove --serviceManager=systemd --serviceScope=system --serviceName=bifroest || {
+                echo "Bifroest service was modified or could not be removed; review its remaining registration manually." >&2
+            }
+        fi
+        ;;
+esac

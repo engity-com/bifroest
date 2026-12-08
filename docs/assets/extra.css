@@ -374,8 +374,14 @@ footer .md-footer-meta.md-typeset ul.md-footer-links > li:last-child::after {
     text-align: center;
 }
 
-.md-typeset table[data-kind=package_downloads] td[rowspan] {
-    vertical-align: middle;
+.md-typeset table[data-kind=package_downloads] .distribution-edition {
+    justify-content: center;
+    min-width: 16px;
+}
+
+.md-typeset table[data-kind=package_downloads] td[data-kind=sboms] .distribution-edition {
+    gap: 4px;
+    min-width: 36px;
 }
 
 .md-typeset .distribution-sboms {

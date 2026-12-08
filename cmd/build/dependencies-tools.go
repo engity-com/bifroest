@@ -17,6 +17,8 @@ import (
 	"github.com/BurntSushi/toml"
 	"github.com/Masterminds/semver/v3"
 	log "github.com/echocat/slf4g"
+	"github.com/engity-com/bifroest/internal/build/gotool"
+	modsemver "golang.org/x/mod/semver"
 	"gopkg.in/yaml.v3"
 )
 
@@ -121,6 +123,9 @@ func (this *dependencyToolCatalog) manifest(configuration []byte) ([]byte, map[s
 	}
 	tools := make(map[string]string, len(this.versions))
 	for name, version := range this.versions {
+		if name == "go_licenses" {
+			continue // Vendored Go tool, not installed or resolved by MISE.
+		}
 		tools[name] = version.Value
 	}
 	var result bytes.Buffer
@@ -197,8 +202,12 @@ func (this *dependencies) applyToolUpdates(ctx context.Context, files map[string
 	if err := json.Unmarshal(raw, &resolved); err != nil {
 		return nil, fmt.Errorf("decode MISE outdated results: %w", err)
 	}
-	if len(resolved) != len(catalog.versions) {
-		return nil, fmt.Errorf("MISE returned %d tools, expected %d", len(resolved), len(catalog.versions))
+	miseCount := len(catalog.versions)
+	if catalog.versions["go_licenses"] != nil {
+		miseCount--
+	}
+	if len(resolved) != miseCount {
+		return nil, fmt.Errorf("MISE returned %d tools, expected %d", len(resolved), miseCount)
 	}
 	names := make([]string, 0, len(catalog.versions))
 	for name := range catalog.versions {
@@ -209,6 +218,33 @@ func (this *dependencies) applyToolUpdates(ctx context.Context, files map[string
 	changed := false
 	for _, name := range names {
 		version := catalog.versions[name]
+		if name == "go_licenses" {
+			resolve := this.goLicensesLatest
+			if resolve == nil {
+				resolve = resolveGoLicensesVersion
+			}
+			latest, err := resolve(ctx)
+			if err != nil {
+				return nil, fmt.Errorf("resolve vendored go-licenses: %w", err)
+			}
+			current := "v" + strings.TrimPrefix(version.Value, "v")
+			if !modsemver.IsValid(latest) || modsemver.Major(latest) != "v2" {
+				return nil, fmt.Errorf("invalid go-licenses module version %q", latest)
+			}
+			next := current
+			if modsemver.Compare(latest, current) > 0 {
+				next = latest
+			}
+			check := dependencyCheck{
+				name: "Go build tool go-licenses", source: gotool.Module,
+				previous: version.Value, current: strings.TrimPrefix(next, "v"),
+				files: []string{dependencyToolsPath}, changed: next != current,
+			}
+			checks = append(checks, check)
+			changed = changed || check.changed
+			version.Value = check.current
+			continue
+		}
 		result, exists := resolved[name]
 		if !exists || result.Name != name || result.Requested != version.Value || !toolVersionPattern.MatchString(result.Latest) {
 			return nil, fmt.Errorf("unexpected MISE result for %q", name)
@@ -307,6 +343,29 @@ func (this *dependencies) reviewedWixUpdate(ctx context.Context, directory, prev
 	return current, []string{
 		"Upstream release: `" + proposed + "`; automatic WiX updates stay within the pinned major. Major migrations require a separate compatibility/EULA review.",
 	}, nil
+}
+
+// Only Go module metadata is fetched; this never installs or executes the tool.
+func resolveGoLicensesVersion(ctx context.Context) (string, error) {
+	directory, err := gos.MkdirTemp("", "bifroest-go-tool-version-")
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = gos.RemoveAll(directory) }()
+	cmd := goexec.CommandContext(ctx, "go", "list", "-m", "-json", gotool.Module+"@latest")
+	cmd.Dir, cmd.Env = directory, gotool.Environment(gos.Environ(), false)
+	raw, err := cmd.CombinedOutput()
+	if err != nil {
+		return "", fmt.Errorf("%s: %w\n%s", cmd, err, raw)
+	}
+	var result struct{ Path, Version string }
+	if err := json.Unmarshal(raw, &result); err != nil {
+		return "", err
+	}
+	if result.Path != gotool.Module {
+		return "", fmt.Errorf("unexpected Go tool module")
+	}
+	return result.Version, nil
 }
 
 func (this *dependencies) checkToolUpdates(ctx context.Context) error {

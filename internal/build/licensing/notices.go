@@ -23,6 +23,8 @@ import (
 	"github.com/engity-com/bifroest"
 	bib "github.com/engity-com/bifroest/internal/build"
 	bbin "github.com/engity-com/bifroest/internal/build/binary"
+	"github.com/engity-com/bifroest/internal/build/gotool"
+	"github.com/engity-com/bifroest/internal/toolcatalog"
 )
 
 const (
@@ -110,6 +112,10 @@ type thirdPartyComponent struct {
 }
 
 func CreateThirdPartyNotices(ctx context.Context, req bbin.BuildRequest, binaryFile, targetName string, accept func([]ModuleLicense)) (rErr error) {
+	_, generatorVersion, err := gotool.Ensure(ctx, ".")
+	if err != nil {
+		return err
+	}
 	req.ModuleMode = req.EffectiveModuleMode()
 	policy, err := readThirdPartyLicensePolicy(thirdPartyLicensePolicyRaw)
 	if err != nil {
@@ -179,7 +185,7 @@ func CreateThirdPartyNotices(ctx context.Context, req bbin.BuildRequest, binaryF
 			_ = gos.Remove(targetName)
 		}
 	}()
-	if err := renderThirdPartyNotices(target, req.Platform, info, components); err != nil {
+	if err := renderThirdPartyNotices(target, req.Platform, info, components, generatorVersion); err != nil {
 		_ = target.Close()
 		return err
 	}
@@ -224,27 +230,13 @@ func (this thirdPartyLicensePolicy) Decision(license string) string {
 }
 func NormalizeText(text string) string { return normalizeNoticeText(text) }
 
-func verifiedGoTool(name, module, version string) (string, error) {
-	filename, err := osexec.LookPath(name)
-	if err != nil {
-		return "", err
-	}
-	info, err := buildinfo.ReadFile(filename)
-	if err != nil {
-		return "", err
-	}
-	if info.Main.Path != module || info.Main.Version != version {
-		return "", fmt.Errorf("required tool %q is %s %s instead of %s %s", filename, info.Main.Path, info.Main.Version, module, version)
-	}
-	return filename, nil
-}
-
-func VerifyGoLicenses() (string, error) {
-	return verifiedGoTool("go-licenses", "github.com/google/go-licenses/v2", goLicensesVersion)
+func VerifyGoLicenses(ctx context.Context) (string, error) {
+	executable, _, err := gotool.Ensure(ctx, ".")
+	return executable, err
 }
 
 func runThirdPartyLicenseTool(ctx context.Context, req bbin.BuildRequest, stdout, stderr io.Writer, args ...string) error {
-	executable, err := verifiedGoTool("go-licenses", "github.com/google/go-licenses/v2", goLicensesVersion)
+	executable, _, err := gotool.Ensure(ctx, ".")
 	if err != nil {
 		return err
 	}
@@ -334,7 +326,7 @@ func thirdPartyModules(info *debug.BuildInfo, platform bib.Platform, policy thir
 	if info.Path != projectModule+"/cmd/bifroest" {
 		return nil, fmt.Errorf("built binary contains unexpected main package %q", info.Path)
 	}
-	if info.GoVersion != goToolchainVersion {
+	if !toolcatalog.SkipVersionChecks() && info.GoVersion != goToolchainVersion {
 		return nil, fmt.Errorf("built binary uses Go %q instead of %q", info.GoVersion, goToolchainVersion)
 	}
 	settings := make(map[string]string, len(info.Settings))
@@ -607,15 +599,20 @@ func normalizeNoticeText(value string) string {
 	return strings.TrimRight(value, "\n") + "\n"
 }
 
-func renderThirdPartyNotices(target io.Writer, platform bib.Platform, info *debug.BuildInfo, components []thirdPartyComponent) error {
+func renderThirdPartyNotices(target io.Writer, platform bib.Platform, info *debug.BuildInfo, components []thirdPartyComponent, generators ...string) error {
+	generator := goLicensesVersion
+	if len(generators) != 0 {
+		generator = generators[0]
+	}
+	goLicense := "BSD-3-Clause-Go-" + toolcatalog.GoRelease(info.GoVersion) + ".txt"
 	write := func(format string, args ...any) error {
 		_, err := fmt.Fprintf(target, format, args...)
 		return err
 	}
-	if err := write("Bifroest THIRD_PARTY_NOTICES\nFormat-Version: %s\nTarget: %s/%s/%s\nGo-Version: %s\nGenerator: github.com/google/go-licenses/v2 %s\n\n", thirdPartyNoticesFormat, platform.Os, platform.Arch, platform.Edition, info.GoVersion, goLicensesVersion); err != nil {
+	if err := write("Bifroest THIRD_PARTY_NOTICES\nFormat-Version: %s\nTarget: %s/%s/%s\nGo-Version: %s\nGenerator: github.com/google/go-licenses/v2 %s\n\n", thirdPartyNoticesFormat, platform.Os, platform.Arch, platform.Edition, info.GoVersion, generator); err != nil {
 		return err
 	}
-	if err := write("Bundled components not represented as external Go modules:\n- Go standard library %s; BSD-3-Clause; license: LICENSES/%s\n- Modified Go standard library sources from %s; BSD-3-Clause; license: LICENSES/BSD-3-Clause.txt\n- Mozilla NSS CA certificate data; MPL-2.0; license: LICENSES/MPL-2.0.txt; provenance: pkg/crypto/ca-certs.crt\n\n", info.GoVersion, goToolchainLicenseFile, modifiedGoSourcesVersion); err != nil {
+	if err := write("Bundled components not represented as external Go modules:\n- Go standard library %s; BSD-3-Clause; license: LICENSES/%s\n- Modified Go standard library sources from %s; BSD-3-Clause; license: LICENSES/BSD-3-Clause.txt\n- Mozilla NSS CA certificate data; MPL-2.0; license: LICENSES/MPL-2.0.txt; provenance: pkg/crypto/ca-certs.crt\n\n", info.GoVersion, goLicense, modifiedGoSourcesVersion); err != nil {
 		return err
 	}
 	for _, component := range components {

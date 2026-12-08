@@ -456,7 +456,7 @@ func TestUpdatePrDoesNotWriteWhenEveryDependencyIsCurrent(t *testing.T) {
 		"mcr.microsoft.com/windows/servercore:ltsc2025": "sha256:" + strings.Repeat("b", 64),
 	}
 	files := map[string]string{
-		dependencyToolsPath:         "tool_version_go: \"1.27.4\"\n",
+		dependencyToolsPath:         "tool_version_go: \"1.27.4\"\ntool_version_bun: \"1.4.5\"\n",
 		dependencyMisePath:          "[tasks.example]\nrun = \"go version\"\n",
 		defaultCaCertsTargetFn:      certificates.String(),
 		dependencyBuildWorkflowPath: dependencyImages[0].source + "@" + digests[dependencyImages[0].source],
@@ -520,7 +520,8 @@ func TestUpdatePrDoesNotWriteWhenEveryDependencyIsCurrent(t *testing.T) {
 	dependencies.miseCommand = func(_ context.Context, _ string, args ...string) ([]byte, error) {
 		miseChecks++
 		require.Equal(t, []string{"outdated", "--bump", "--json"}, args)
-		return []byte(`{"go":{"name":"go","requested":"1.27.4","bump":null,"latest":"1.27.4"}}`), nil
+		return []byte(`{"go":{"name":"go","requested":"1.27.4","bump":null,"latest":"1.27.4"},
+			"bun":{"name":"bun","requested":"1.4.5","bump":null,"latest":"1.4.5"}}`), nil
 	}
 	dependencies.caCerts.now = func() time.Time { return now }
 	dependencies.resolveImageDigest = func(_ context.Context, image string) (string, error) { return digests[image], nil }

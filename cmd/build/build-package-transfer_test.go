@@ -146,17 +146,18 @@ func TestPreparedPackagesRejectChangedContextAndIncompleteArtifactList(t *testin
 	var original preparedPackages
 	require.NoError(t, json.Unmarshal(raw, &original))
 	mutations := map[string]func(*preparedPackages){
-		"schema":       func(p *preparedPackages) { p.SchemaVersion++ },
-		"project":      func(p *preparedPackages) { p.Project = "other/project" },
-		"version":      func(p *preparedPackages) { p.Version = "v9.9.9" },
-		"revision":     func(p *preparedPackages) { p.Revision = "another-commit" },
-		"vendor":       func(p *preparedPackages) { p.Vendor = "other" },
-		"time":         func(p *preparedPackages) { p.BuildTime = p.BuildTime.Add(time.Second) },
-		"stages":       func(p *preparedPackages) { p.Stages = nil },
-		"platforms":    func(p *preparedPackages) { p.Platforms = nil },
-		"duplicate":    func(p *preparedPackages) { p.Artifacts = append(p.Artifacts, p.Artifacts[0]) },
-		"path":         func(p *preparedPackages) { p.Artifacts[0].Filename = "../outside" },
-		"unknown type": func(p *preparedPackages) { p.Artifacts[0].Type = 255 },
+		"schema":                   func(p *preparedPackages) { p.SchemaVersion++ },
+		"project":                  func(p *preparedPackages) { p.Project = "other/project" },
+		"version":                  func(p *preparedPackages) { p.Version = "v9.9.9" },
+		"revision":                 func(p *preparedPackages) { p.Revision = "another-commit" },
+		"vendor":                   func(p *preparedPackages) { p.Vendor = "other" },
+		"time":                     func(p *preparedPackages) { p.BuildTime = p.BuildTime.Add(time.Second) },
+		"stages":                   func(p *preparedPackages) { p.Stages = nil },
+		"platforms":                func(p *preparedPackages) { p.Platforms = nil },
+		"duplicate":                func(p *preparedPackages) { p.Artifacts = append(p.Artifacts, p.Artifacts[0]) },
+		"path":                     func(p *preparedPackages) { p.Artifacts[0].Filename = "../outside" },
+		"unknown type":             func(p *preparedPackages) { p.Artifacts[0].Type = 255 },
+		"source-with-webui digest": func(p *preparedPackages) { p.SourceWithWebUIBundleSHA256 = strings.Repeat("0", 64) },
 		"image digest": func(p *preparedPackages) {
 			for i := range p.Artifacts {
 				if p.Artifacts[i].Type == buildArtifactTypeImagePlatform {
@@ -213,7 +214,8 @@ func testPreparedPackageBuild(t *testing.T, publish bool) (*build, buildArtifact
 	b, bc := testReleaseManifestBuild(t)
 	b.buildContextP.Store(bc)
 	b.rawStages = allBuildStageVariants.filter(func(stage buildStage) bool {
-		return stage != buildStageMSI && stage != buildStagePKG && (publish || stage != buildStagePublish)
+		_, native := nativeStage(stage)
+		return stage != buildStageMSI && stage != buildStagePKG && !native && (publish || stage != buildStagePublish)
 	})
 	b.chart.source = filepath.Join("..", "..", "charts", "bifroest")
 	chart, err := b.chart.create(t.Context(), false)
@@ -224,6 +226,11 @@ func testPreparedPackageBuild(t *testing.T, publish bool) (*build, buildArtifact
 	digest := sha256.Sum256([]byte("exact immutable source archive"))
 	t.Setenv("BIFROEST_SOURCE_BUNDLE_SHA256", hex.EncodeToString(digest[:]))
 	artifacts = append(artifacts, source)
+	preparedSource := testReleaseManifestFile(t, bc, &bib.Platform{}, buildArtifactTypeSourceBundle,
+		"bifroest-"+bc.version.String()+"-source-with-webui-bundle.tzst", "exact immutable prepared WebUI source archive", nil)
+	preparedDigest := sha256.Sum256([]byte("exact immutable prepared WebUI source archive"))
+	t.Setenv("BIFROEST_SOURCE_WITH_WEBUI_BUNDLE_SHA256", hex.EncodeToString(preparedDigest[:]))
+	artifacts = append(artifacts, preparedSource)
 	indexes := make(map[sys.Edition][]mutate.IndexAddendum)
 	platformCount := 0
 	for p := range b.distributablePlatforms(false) {

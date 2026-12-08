@@ -6,6 +6,7 @@ import (
 	osexec "os/exec"
 
 	"github.com/echocat/slf4g"
+	"github.com/engity-com/bifroest/internal/build/licensing"
 )
 
 // Local builds use the normal artifact pipeline, without initializing GitHub,
@@ -23,7 +24,7 @@ func (this *build) prepareLocalCompilation(ctx context.Context, revision string)
 		this.binaryMode = binaryUseExisting
 		return nil
 	}
-	if _, err := verifiedGoTool("go-licenses", "github.com/google/go-licenses/v2", goLicensesVersion); err != nil {
+	if _, err := licensing.VerifyGoLicenses(ctx); err != nil {
 		log.With("stage", buildStageBinary).WithError(err).Warn("compilation skipped: pinned licensing tool unavailable; attempting existing binaries instead")
 		this.binaryMode = binaryUseExisting
 		return nil
