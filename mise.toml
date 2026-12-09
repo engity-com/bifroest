@@ -137,9 +137,10 @@ run = [
 tools = { go = "{{ vars.tool_version_go }}", gotestsum = "{{ vars.tool_version_gotestsum }}", bun = "{{ vars.tool_version_bun }}", helm = "{{ vars.tool_version_helm }}" }
 depends = ["build:var"]
 # GO_TEST_PARALLELISM=1 restores serial compilation/testing on smaller runners.
+# Omit GO_TEST_COUNT by default; explicit -count=1 bypasses only test-result caching.
 run = [
-    'gotestsum --format standard-verbose --jsonfile var/test-report/core.jsonl --junitfile var/test-report/core.xml -- -p={{env.GO_TEST_PARALLELISM | default(value="2")}} -tags={{env.GO_TEST_TAGS | default(value="")}} ./...',
-    'gotestsum --format standard-verbose --jsonfile var/test-report/alternatives.jsonl --junitfile var/test-report/alternatives.xml -- -p={{env.GO_TEST_PARALLELISM | default(value="2")}} -tags=local_build,local_kind,{{env.GO_TEST_TAGS | default(value="")}} ./pkg/alternatives'
+    'gotestsum --format standard-verbose --jsonfile var/test-report/core.jsonl --junitfile var/test-report/core.xml -- -p={{env.GO_TEST_PARALLELISM | default(value="2")}} -tags={{env.GO_TEST_TAGS | default(value="")}} {% if env.GO_TEST_COUNT | default(value="") %}-count={{env.GO_TEST_COUNT}} {% endif %}./...',
+    'gotestsum --format standard-verbose --jsonfile var/test-report/alternatives.jsonl --junitfile var/test-report/alternatives.xml -- -p={{env.GO_TEST_PARALLELISM | default(value="2")}} -tags=local_build,local_kind,{{env.GO_TEST_TAGS | default(value="")}} {% if env.GO_TEST_COUNT | default(value="") %}-count={{env.GO_TEST_COUNT}} {% endif %}./pkg/alternatives'
 ]
 
 [tasks."test:go:coverage"]

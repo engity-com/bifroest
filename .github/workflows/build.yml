@@ -559,6 +559,8 @@ jobs:
       - name: Test
         env:
           MISE_GITHUB_TOKEN: ""
+          # Skip test-result logging/rehashing on Windows, not the build cache.
+          GO_TEST_COUNT: ${{ matrix.os == 'windows' && '1' || '' }}
         run: mise run test:go:native
 
       - *summarize-go-tests
