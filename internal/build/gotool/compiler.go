@@ -45,7 +45,7 @@ func (c Compiler) License(root string) (source, name string, err error) {
 	if err != nil {
 		return "", "", err
 	}
-	source, err = filepath.EvalSymlinks(filepath.Join(c.Root, "LICENSE"))
+	source, err = c.licenseSource()
 	if err != nil {
 		return "", "", err
 	}
@@ -61,4 +61,23 @@ func (c Compiler) License(root string) (source, name string, err error) {
 		return "", "", fmt.Errorf("selected Go standard library license changed; review the bundled notice")
 	}
 	return source, "BSD-3-Clause-Go-" + toolcatalog.GoRelease(c.Version) + ".txt", nil
+}
+
+func (c Compiler) licenseSource() (string, error) {
+	root, err := filepath.EvalSymlinks(c.Root)
+	if err != nil {
+		return "", err
+	}
+	source := filepath.Join(root, "LICENSE")
+	if _, err := os.Lstat(source); err != nil {
+		// Fedora relocates the notice from <prefix>/lib/golang to
+		// <prefix>/share/licenses/golang. Tie that lookup to the selected,
+		// resolved SDK, never to another Go installation on the host.
+		if !os.IsNotExist(err) || filepath.Base(root) != "golang" || filepath.Base(filepath.Dir(root)) != "lib" {
+			return "", err
+		}
+		source = filepath.Join(filepath.Dir(filepath.Dir(root)), "share", "licenses", "golang", "LICENSE")
+	}
+	// A present but broken SDK notice must fail, not fall back to another file.
+	return filepath.EvalSymlinks(source)
 }

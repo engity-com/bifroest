@@ -186,7 +186,11 @@ func TestDistributionCompilerReportsItsActualVersionAndLicense(t *testing.T) {
 	if err != nil || compiler.Version != runtime.Version() {
 		t.Fatal("actual compiler provenance was replaced with the catalog pin", compiler, err)
 	}
-	standard, err := os.ReadFile(filepath.Join(compiler.Root, "LICENSE"))
+	source, err := compiler.licenseSource()
+	if err != nil {
+		t.Fatal(err)
+	}
+	standard, err := os.ReadFile(source)
 	if err != nil {
 		t.Fatal(err)
 	}

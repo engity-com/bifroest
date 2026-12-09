@@ -316,7 +316,7 @@ func Finalize(ctx context.Context, revision string) error {
 	prepared.Components = append(prepared.Components, browser.Component{
 		Ecosystem: "go-runtime", Name: "Go runtime and standard library",
 		Version: toolcatalog.GoRelease(compiler.Version), License: "BSD-3-Clause",
-		LicenseTextSource: "selected compiler GOROOT/LICENSE; checked against the reviewed BSD notice",
+		LicenseTextSource: "original license of the selected compiler; checked against the reviewed BSD notice",
 		Artifacts:         []string{"browser-evidence.wasm.gz", "browser-key.wasm", "browser-transfer.wasm", "go-wasm-exec.js"},
 	})
 	slices.SortFunc(prepared.Components, func(a, b browser.Component) int {

@@ -238,7 +238,7 @@ export function writeBrowserRelease(
         license: 'BSD-3-Clause',
         integrity: '',
         licenseTextSource:
-            'selected compiler GOROOT/LICENSE; checked against the reviewed BSD notice',
+            'original license of the selected compiler; checked against the reviewed BSD notice',
         artifacts: [
             'go-wasm-exec.js',
             'browser-key.wasm',

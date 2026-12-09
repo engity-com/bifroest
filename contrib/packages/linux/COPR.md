@@ -32,6 +32,12 @@ and `sudo dnf install bifroest`. There is no edition-specific package to select.
 - Backend, WASM and the isolated vendored `go-licenses` tool are built locally.
   WASM uses that compiler's matching `wasm_exec.js`, license and actual version
   metadata; release compiler metadata is not copied into the COPR inventory.
+- The original Go license comes from `GOROOT/LICENSE`. For Fedora's
+  `<prefix>/lib/golang` SDK layout, a missing SDK notice is resolved at
+  `<prefix>/share/licenses/golang/LICENSE` instead (normally
+  `/usr/share/licenses/golang/LICENSE`). The selected SDK is not modified;
+  changed or broken existing notices are never hidden by this fallback.
+  The license text must still match the reviewed BSD notice byte for byte.
 - Existing file policy, license collection, systemd rendering and service hooks
   are shared with release packaging. Installation does not enable/start a service.
 - COPR is a **native distribution build**. RPM derives its actual ABI requirements
