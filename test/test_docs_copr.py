@@ -52,6 +52,16 @@ class CoprReleaseDocumentationTest(TestCase):
         self.assertNotIn('COPR_WEBHOOK_URL', self.release['jobs']['build']['secrets'])
         self.assertNotIn('COPR_WEBHOOK_URL', job['steps'][-1]['run'], 'do not embed the secret in shell arguments')
 
+    def test_submission_uses_dedicated_environment_without_an_application_deployment(self):
+        job = self.release['jobs']['copr']
+        self.assertEqual({'name': 'copr', 'deployment': False}, job['environment'])
+        self.assertIn("vars.COPR_ENABLED == 'true'", job['if'])
+        for token in ['Settings → Environments', 'Environment secret', 'repository variable',
+                      'not an environment variable', 'deployment: false',
+                      'fallback outside the environment']:
+            self.assertIn(token, self.guide)
+        self.assertNotIn('Add repository secret **`COPR_WEBHOOK_URL`**', self.guide)
+
     def test_release_task_uses_the_existing_go_cli_and_small_tests_gate_publication(self):
         raw = (ROOT / 'mise.toml').read_text()
         # Other tasks use TOML 1.1 inline tables; inspect these TOML 1.0 sections

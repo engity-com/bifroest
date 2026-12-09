@@ -96,21 +96,33 @@ documentation for the underlying protocol.
 
 ## One-time GitHub setup
 
-Under **Settings → Secrets and variables → Actions** in `engity-com/bifroest`:
+In `engity-com/bifroest`:
 
-1. Add repository secret **`COPR_WEBHOOK_URL`** containing the complete URL above.
-2. After reviewing/testing the COPR configuration, add repository variable
-   **`COPR_ENABLED`** with the exact value **`true`**.
+1. Under **Settings → Environments**, create the environment **`copr`**.
+   Add **`COPR_WEBHOOK_URL`** as an **Environment secret** containing the complete
+   Custom webhook URL above. Keep this secret only in that environment: if a
+   repository/organization copy already exists, migrate it and remove its access
+   from this repository so it cannot act as a fallback outside the environment.
+2. Configure optional required reviewers and allowed branches/tags there.
+   For manual `workflow_dispatch`, protection rules evaluate the selected workflow
+   ref, not the release version input; account for this when restricting refs.
+   The job uses `deployment: false`: environment protection and secret scoping
+   apply without creating an application deployment.
+3. After reviewing/testing the COPR configuration, under
+   **Settings → Secrets and variables → Actions → Variables**, add repository
+   variable **`COPR_ENABLED`** with the exact value **`true`**.
+   This must remain a repository variable, not an environment variable: the
+   job-level `if` is evaluated before environment variables are available.
 
 Without that variable the new job is skipped; nothing is submitted. If enabled,
 a missing/invalid secret fails the job rather than silently skipping COPR.
 No COPR API login/token is needed by GitHub Actions.
 
 The `copr` job in `.github/workflows/release.yml` depends on the successful
-`build` job, not just the `release.published` event or a tag push. It consumes
-the same verified source snapshot as the other jobs and receives only the
-webhook secret in its final step. Documentation and release-description updates
-do not depend on COPR availability.
+`build` job, not just the `release.published` event or a tag push. It selects the
+`copr` environment, consumes the same verified source snapshot as the other jobs
+and receives the webhook secret only in its final step. Documentation and
+release-description updates do not depend on COPR availability.
 
 Submission reports a COPR build link in the job summary. It **does not wait for
 the COPR product build**; check that linked build before announcing Fedora
