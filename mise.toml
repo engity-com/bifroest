@@ -65,7 +65,7 @@ run = ["go test -count=1 ./internal/service/linux", "go test -count=1 -run '^Tes
 [tasks."test:packages:copr"]
 description = "Check COPR's Extended-only bootstrap and shared RPM staging with small offline fixtures; no product builds."
 tools = { go = "{{ vars.tool_version_go }}", python = "{{ vars.tool_version_python }}" }
-run = ["python -m unittest discover -s test -p 'test_copr_packages.py'", "go test -p=1 -count=1 ./cmd/package-linux ./internal/build/gotool ./internal/build/licensefiles ./internal/build/linux"]
+run = ["python -m unittest discover -s test -p 'test_copr_*.py'", "go test -p=1 -count=1 ./internal/build/copr ./cmd/package-linux ./internal/build/gotool ./internal/build/licensefiles ./internal/build/linux"]
 
 [tasks."install:web:browser"]
 tools = { bun = "{{ vars.tool_version_bun }}" }
@@ -353,6 +353,13 @@ description = "Update a published release description: <version>. Requires a wri
 raw = true
 raw_args = true
 run = "go run ./cmd/build release-description update"
+
+[tasks."release:copr"]
+tools = { go = "{{ vars.tool_version_go }}" }
+description = "Verify published release metadata and submit one COPR custom-source build; requires explicit opt-in."
+raw = true
+raw_args = true
+run = "go run ./cmd/build copr submit"
 
 [tasks."build:web"]
 tools = { go = "{{ vars.tool_version_go }}", bun = "{{ vars.tool_version_bun }}" }

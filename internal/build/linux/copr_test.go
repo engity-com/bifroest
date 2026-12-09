@@ -10,7 +10,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"strings"
 	"testing"
@@ -106,7 +105,10 @@ else:
 		if err := os.WriteFile(filepath.Join(root, "SOURCES", "checksums-"+version), []byte(digest+"  "+filename+"\n"), 0644); err != nil {
 			t.Fatal(err)
 		}
-		raw := regexp.MustCompile(`(?m)^%global upstream_version .+$`).ReplaceAllString(string(spec), "%global upstream_version "+version)
+		if strings.Count(string(spec), "@UPSTREAM_VERSION@") != 1 {
+			t.Fatal("expected a single version placeholder in the COPR spec template")
+		}
+		raw := strings.Replace(string(spec), "@UPSTREAM_VERSION@", version, 1)
 		if err := os.WriteFile(filepath.Join(root, "SPECS", version+".spec"), []byte(raw), 0644); err != nil {
 			t.Fatal(err)
 		}

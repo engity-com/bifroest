@@ -46,6 +46,8 @@ on:
         value: ${{ jobs.source-bundle.outputs.filename }}
       source-bundle-sha256:
         value: ${{ jobs.source-bundle.outputs.sha256 }}
+      source-with-webui-bundle-sha256:
+        value: ${{ jobs.browser.outputs.webui-source-sha256 }}
     # Callers must authorize these names even when values exist only in the
     # environment selected by binary-host. Unsigned builds need none of them.
     secrets:

@@ -6,6 +6,8 @@ The Linux assembly job provisions the nFPM version pinned in `mise.tools.yaml`, 
 
 For native Extended builds and repository hosting by COPR, see [COPR setup](COPR.md).
 That recipe builds from sources in COPR; it does not upload/reuse the release RPM.
+An opt-in release webhook supplies the version, revision and source digest;
+COPR renders the Spec template during SRPM preparation.
 
 ## Layout and lifecycle
 

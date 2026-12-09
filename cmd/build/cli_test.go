@@ -15,6 +15,7 @@ func TestBuildCLIHelpIsAvailableWithoutCredentials(t *testing.T) {
 	for _, args := range [][]string{
 		{"--help"}, {"build", "--help"}, {"build-binary", "--help"},
 		{"release-description", "preview", "--help"}, {"build-binary-single", "--help"},
+		{"copr", "submit", "--help"},
 	} {
 		t.Run(args[0], func(t *testing.T) {
 			require.NoError(t, runBuildCLI(t.Context(), newBase(), args))
@@ -35,6 +36,19 @@ func TestBuildCLIScopesCannotEnableAnotherOperation(t *testing.T) {
 		t.Run(args[0], func(t *testing.T) {
 			require.Error(t, runBuildCLI(t.Context(), newBase(), args))
 		})
+	}
+}
+
+func TestCoprCommandRequiresIdentityAndHasNoSecretFlag(t *testing.T) {
+	t.Setenv("GITHUB_TOKEN", "")
+	t.Setenv("GH_TOKEN", "")
+	t.Setenv("COPR_WEBHOOK_URL", "")
+	for _, args := range [][]string{
+		{"copr", "submit"},
+		{"copr", "submit", "--tag=v1.2.3"},
+		{"copr", "submit", "--webhook-url=not-a-command-line-secret"},
+	} {
+		require.Error(t, runBuildCLI(t.Context(), newBase(), args))
 	}
 }
 

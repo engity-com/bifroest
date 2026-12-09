@@ -116,6 +116,8 @@ class CoprPackagesTest(TestCase):
 
     def test_spec_requires_module_minimum_and_reuses_passive_service_hooks(self):
         spec = (PACKAGES / 'bifroest.spec').read_text()
+        self.assertIn('%global upstream_version @UPSTREAM_VERSION@\n', spec)
+        self.assertNotRegex(spec, r'(?m)^%global upstream_version [0-9]')
         minimum = re.search(r'^go (\S+)$', (ROOT / 'go.mod').read_text(), re.M)[1]
         self.assertIn('BuildRequires:  golang >= ' + minimum + '\n', spec)
         self.assertIn('Name:           bifroest\n', spec)
