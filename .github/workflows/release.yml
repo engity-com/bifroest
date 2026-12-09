@@ -133,6 +133,46 @@ jobs:
       # evaluate already requires an existing, published release (also on manual reruns).
       package-sign: true
 
+  copr:
+    name: Submit native COPR build
+    needs: [evaluate, build, source-bundle]
+    if: ${{ vars.COPR_ENABLED == 'true' && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    concurrency:
+      group: copr-release-${{ github.repository }}-${{ needs.evaluate.outputs.release_tag }}
+      cancel-in-progress: false
+    steps:
+      - name: Download snapshot bootstrap action
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: source-bundle-action
+          path: .github/actions/source-bundle
+      - name: Verify snapshot bootstrap action
+        shell: bash
+        env:
+          BOOTSTRAP_SHA256: ${{ fromJSON(needs.source-bundle.outputs.metadata).bootstrap-sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
+          printf '%s  .github/actions/source-bundle/action.yml\n' "$BOOTSTRAP_SHA256" | sha256sum --check -
+      - name: Verify and selectively extract source bundle
+        uses: ./.github/actions/source-bundle
+        with:
+          bundle: ${{ needs.source-bundle.outputs.metadata }}
+          profile: backend
+      - name: Install MISE
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with: *mise-options
+      - name: Submit the published release sources
+        env:
+          COPR_WEBHOOK_URL: ${{ secrets.COPR_WEBHOOK_URL }}
+          RELEASE_TAG: ${{ needs.evaluate.outputs.release_tag }}
+          RELEASE_REVISION: ${{ needs.evaluate.outputs.commit }}
+          SOURCE_SHA256: ${{ needs.build.outputs.source-with-webui-bundle-sha256 }}
+        run: mise run release:copr -- --tag "$RELEASE_TAG" --revision "$RELEASE_REVISION" --source-sha256 "$SOURCE_SHA256"
+
   documentation:
     name: "Documentation"
     needs: [evaluate, build, source-bundle]
@@ -211,7 +251,7 @@ jobs:
 
   description:
     name: Update release description
-    needs: [evaluate, build, documentation, source-bundle]
+    needs: [evaluate, build, source-bundle]
     runs-on: ubuntu-latest
     env:
       GITHUB_REF_NAME: ${{ needs.evaluate.outputs.release_tag }}

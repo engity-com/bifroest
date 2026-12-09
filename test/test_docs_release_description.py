@@ -22,10 +22,10 @@ class ReleaseDescriptionToolsTest(TestCase):
                 self.assertTrue(task['raw_args'])
                 self.assertNotIn('depends', task)
 
-    def test_description_update_runs_after_build_and_documentation(self):
+    def test_description_update_runs_after_build_independently_of_documentation(self):
         workflow = yaml.load((ROOT / '.github/workflows/release.yml').read_text(), Loader=yaml.BaseLoader)
         job = workflow['jobs']['description']
-        self.assertCountEqual(['evaluate', 'build', 'documentation', 'source-bundle'], job['needs'])
+        self.assertCountEqual(['evaluate', 'build', 'source-bundle'], job['needs'])
         self.assertEqual({'contents': 'write'}, job['permissions'])
         self.assertNotIn('if', job)
         self.assertEqual('false', job['concurrency']['cancel-in-progress'])

@@ -65,7 +65,7 @@ func TestBuildJobsUseOnlyTheImmutableSourceBundle(t *testing.T) {
 func TestEachPipelinePreparesOnceAndAllDownstreamBuildsUseItsSnapshot(t *testing.T) {
 	consumers := map[string][]string{
 		"ci.yml":         {"documentation"},
-		"release.yml":    {"documentation", "description"},
+		"release.yml":    {"documentation", "description", "copr"},
 		"e2e.yml":        {"runtime", "authorization", "pam", "darwin", "kind"},
 		"nanoserver.yml": {"windows-local"},
 	}

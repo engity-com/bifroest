@@ -1,6 +1,6 @@
-# COPR builds Extended only. Update upstream_version for a published release;
-# never use a moving "latest" source.
-%global upstream_version 1.0.0
+# Template: copr-source.py renders the validated webhook tag before SRPM creation.
+# Do not submit this template directly through COPR's URLs source method.
+%global upstream_version @UPSTREAM_VERSION@
 %global upstream_tag v%{upstream_version}
 %global bifroest_edition extended
 %global debug_package %{nil}

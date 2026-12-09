@@ -15,6 +15,7 @@ import (
 	"github.com/echocat/slf4g/native/facade/value"
 
 	bib "github.com/engity-com/bifroest/internal/build"
+	"github.com/engity-com/bifroest/internal/build/copr"
 	"github.com/engity-com/bifroest/internal/build/licensing"
 	"github.com/engity-com/bifroest/internal/build/single"
 	windowspackage "github.com/engity-com/bifroest/internal/build/windows"
@@ -227,7 +228,7 @@ func runBuildCLI(ctx context.Context, b *base, args []string) error {
 				})).CreateParseAndExecute(ctx, nil, args...)
 	}
 	local := mode == "build" || mode == "package"
-	special := local || mode == "release-description" || mode == "inspect-msi" || mode == "browser-licenses"
+	special := local || mode == "release-description" || mode == "copr" || mode == "inspect-msi" || mode == "browser-licenses"
 	app := cli.NewApplication[*rootCLIOptions]("build", "Build and release Bifröst.").
 		WithErrorHandlerEnabled(false).
 		WithCreateOptionsHandler(func(context.Context) (*rootCLIOptions, error) {
@@ -259,6 +260,8 @@ func runBuildCLI(ctx context.Context, b *base, args []string) error {
 		app.WithCommand(localCommand("build", b.build, false), localCommand("package", b.build, true))
 	case mode == "release-description":
 		app.WithCommand(releaseDescriptionCommand(b.repo))
+	case mode == "copr":
+		app.WithCommand(coprCommand())
 	case mode == "browser-licenses":
 		type options struct {
 			Package string `flag:"package" required:"true"`
@@ -340,6 +343,14 @@ func runBuildCLI(ctx context.Context, b *base, args []string) error {
 			WithCommand(cli.NewSimpleCommand("update", "Update the CA bundle.").WithHandler(func(ctx context.Context, _ cli.NoOptions) error { return b.dependencies.caCerts.update(ctx) })))
 	}
 	return app.CreateParseAndExecute(ctx, nil, args...)
+}
+
+func coprCommand() cli.CommandRequirementLike {
+	return cli.NewSimpleCommand("copr", "Manage the native COPR release handoff.").
+		WithCommand(cli.NewCommand[coprSubmitOptions]("submit", "Submit verified release sources to COPR.").
+			WithHandler(func(ctx context.Context, o coprSubmitOptions) error {
+				return o.run(ctx, copr.Client{}, os.Stdout, os.Getenv("GITHUB_STEP_SUMMARY"))
+			}))
 }
 
 func releaseDescriptionCommand(repository *repo) cli.CommandRequirementLike {
