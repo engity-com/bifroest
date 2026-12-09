@@ -109,7 +109,7 @@ func TestMiseTaskToolsUseTheSingleVersionCatalog(t *testing.T) {
 }
 
 func TestMiseWorkflowsHaveNoJobSpecificToolListsAndSaveTaskInstalls(t *testing.T) {
-	for _, name := range []string{"build.yml", "ci.yml", "release.yml", "e2e.yml", "nanoserver.yml", "pr-update.yml", "dependencies.yml"} {
+	for _, name := range []string{"build.yml", "ci.yml", "release.yml", "e2e.yml", "go-cache.yml", "nanoserver.yml", "pr-update.yml", "dependencies.yml"} {
 		for jobName, job := range readGoJobsWorkflowFile(t, name) {
 			for _, step := range job.Steps {
 				if step.Name == sourceBundleExtractionStepName || step.Name == sourceBundleBootstrapStepName {

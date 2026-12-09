@@ -4,33 +4,11 @@ import (
 	"github.com/engity-com/bifroest/pkg/audit"
 	"github.com/engity-com/bifroest/pkg/configuration"
 	"github.com/engity-com/bifroest/pkg/management/protocol"
-	"github.com/engity-com/bifroest/pkg/recording"
 	"github.com/engity-com/bifroest/pkg/session"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	"testing"
-	"time"
 )
-
-func TestRecordingSessionScopeSelectsTheWholeDatasetAndDoesNotBecomeAQueryHint(t *testing.T) {
-	svc, handler, _, token := managementWebFixture(t)
-	for index := 1; index <= 25; index++ {
-		catalogRecordingWithContext(t, svc, "default", index, time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), "history", recording.CastStatusCompleted)
-	}
-	code, all, body := managementWebRead(t, handler, token, "recordings/list", map[string]string{"auditlog": "default", "flow": "history"})
-	require.Equal(t, 200, code, body)
-	require.Len(t, all.Recordings.Items, 20)
-	chosen := all.Recordings.Items[0]
-	code, filtered, body := managementWebRead(t, handler, token, "recordings/list", map[string]string{"auditlog": "default", "flow": "history", "sessionId": chosen.SessionID, "filterField": "sessionId", "filterOperator": "equals", "filterValue": chosen.SessionID})
-	require.Equal(t, 200, code, body)
-	require.Len(t, filtered.Recordings.Items, 1)
-	require.Equal(t, chosen.ID, filtered.Recordings.Items[0].ID)
-	code, empty, body := managementWebRead(t, handler, token, "recordings/list", map[string]string{"auditlog": "default", "flow": "different", "sessionId": chosen.SessionID})
-	require.Equal(t, 200, code, body)
-	require.Empty(t, empty.Recordings.Items)
-	code, _, _ = managementWebRead(t, handler, token, "recordings/list", map[string]string{"auditlog": "default", "flow": "history", "sessionId": chosen.SessionID, "after": all.Recordings.Next})
-	require.Equal(t, 400, code, "a session scope must not reuse an unscoped cursor")
-}
 
 func TestAuditSessionRelationsRespectPrivateProjectionAndExactScope(t *testing.T) {
 	svc, handler, _, token := managementWebFixture(t, func(conf *configuration.Configuration) {

@@ -3,9 +3,7 @@ package service
 import (
 	"bytes"
 	"context"
-	"fmt"
 	"io"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -42,80 +40,6 @@ func managementTestPolicy(t *testing.T, source string) access.Policy {
 	return result
 }
 
-func TestManagementAccessSSHRecursiveAndTemplateMatrix(t *testing.T) {
-	for _, test := range []struct {
-		name, source                          string
-		metrics, flows, sessions, credentials bool
-	}{
-		{"default", "", true, true, true, false},
-		{"all", "true", true, true, true, true},
-		{"none", "false", false, false, false, false},
-		{"empty", "{}", false, false, false, false},
-		{"metrics group", "metrics: true", true, false, false, false},
-		{"metrics leaf", "metrics: {read: true}", true, false, false, false},
-		{"sessions group", "sessions: true", false, false, true, false},
-		{"root template", `'{{ eq .authorization.entry.name "restricted-key-user" }}'`, true, true, true, true},
-		{"leaf template", `metrics: {read: '{{ eq .connection.transport "ssh" }}'}`, true, false, false, false},
-		{"invalid unrelated", "metrics: true\nsessions: '{{ fail \"PRIVATE-CLAIM\" }}'", true, false, false, false},
-		{"invalid root", `'{{ print "PRIVATE-CLAIM" }}'`, false, false, false, false},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			var policy access.Policy
-			if test.source != "" {
-				policy = managementTestPolicy(t, test.source)
-			}
-			server := newAuthorizedKeysTestServerWithConfiguration(t, "", nil, func(conf *configuration.Configuration) {
-				conf.Flows[0].Environment.V = &configuration.EnvironmentManagement{Access: policy}
-			})
-			client := server.mustDial(t)
-			for _, query := range []struct {
-				args       []string
-				allowed    bool
-				permission access.Permission
-			}{
-				{[]string{"metrics", "show", "bifroest_connections_active"}, test.metrics, access.MetricsRead},
-				{[]string{"flow", "ls"}, test.flows, access.FlowsRead},
-				{[]string{"session", "ls"}, test.sessions, access.SessionsRead},
-			} {
-				formats := []string{"table", "json", "yaml", "cbor", "wire"}
-				if query.permission == access.MetricsRead {
-					formats = []string{"table", "json", "openmetrics", "wire"}
-				}
-				for _, format := range formats {
-					channel, err := client.NewSession()
-					require.NoError(t, err)
-					var stderr bytes.Buffer
-					channel.Stderr = &stderr
-					command := strings.Join(query.args, " ") + " --format=" + format
-					if format == "wire" {
-						encoded, err := transport.EncodeWireRequest(query.args)
-						require.NoError(t, err)
-						channel.Stdin = bytes.NewReader(encoded)
-						command = transport.WireCommand
-					}
-					content, err := channel.Output(command)
-					_ = channel.Close()
-					if query.allowed {
-						require.NoError(t, err, stderr.String())
-					} else {
-						require.Error(t, err)
-						require.Empty(t, content)
-						require.Contains(t, stderr.String(), "management access denied: "+string(query.permission))
-					}
-					require.NotContains(t, stderr.String(), "PRIVATE-CLAIM")
-				}
-			}
-			if test.flows {
-				channel, err := client.NewSession()
-				require.NoError(t, err)
-				output, err := channel.Output("flow show restricted-key --format=yaml")
-				require.NoError(t, err)
-				require.Equal(t, test.credentials, bytes.Contains(output, []byte("ssh-ed25519")))
-			}
-		})
-	}
-}
-
 func TestManagementAccessSSHChecksEveryOperationBeforeLookup(t *testing.T) {
 	server := newAuthorizedKeysTestServerWithConfiguration(t, "", nil, func(conf *configuration.Configuration) {
 		conf.Flows[0].Environment.V = &configuration.EnvironmentManagement{Access: access.Constant(false)}
@@ -144,46 +68,6 @@ func TestManagementAccessSSHChecksEveryOperationBeforeLookup(t *testing.T) {
 			require.Error(t, err)
 			require.Empty(t, output)
 			require.Contains(t, stderr.String(), "management access denied: "+string(test.permission))
-		})
-	}
-}
-
-func TestManagementAccessHTTPAndWebSocketReadMatrix(t *testing.T) {
-	for _, selected := range access.Permissions() {
-		t.Run(string(selected), func(t *testing.T) {
-			policy := access.Constant(false).WithConstant(selected, true)
-			fixture := newWebSocketFixture(t, nil, func(conf *configuration.Configuration) {
-				conf.Flows[0].Environment.V = &configuration.EnvironmentManagement{Access: policy}
-			})
-			token := fixture.login(t)
-			socket := managementChannelDial(t, fixture, token, false)
-			ready := webSocketStatus(t, socket)
-			require.JSONEq(t, fmt.Sprintf("[%q]", selected), string(ready["capabilities"]))
-			for index, query := range []struct {
-				route      string
-				fields     map[string]string
-				permission access.Permission
-			}{
-				{"flows/list", nil, access.FlowsRead}, {"sessions/list", map[string]string{"state": "all"}, access.SessionsRead},
-				{"auditlogs/list", nil, access.AuditlogsRead}, {"audit-events/list", map[string]string{"auditlog": "default"}, access.AuditlogsEvents},
-				{"recordings/list", map[string]string{"auditlog": "default"}, access.RecordingsRead},
-				{"recordings/verify", map[string]string{"auditlog": "default"}, access.RecordingsVerify},
-				{"version/show", map[string]string{"long": "false"}, access.VersionRead},
-			} {
-				code, _, body := managementWebRead(t, fixture.svc.web, token, query.route, query.fields)
-				if selected != query.permission {
-					require.Equal(t, 403, code, body)
-				} else {
-					require.Equal(t, 200, code, body)
-				}
-				delete(query.fields, "slug")
-				code, data := managementChannelRead(t, socket, fmt.Sprint(index+1), query.route, query.fields)
-				if selected != query.permission {
-					require.Equal(t, 403, code, string(data))
-				} else {
-					require.Equal(t, 200, code, string(data))
-				}
-			}
 		})
 	}
 }

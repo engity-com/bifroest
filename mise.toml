@@ -138,8 +138,8 @@ tools = { go = "{{ vars.tool_version_go }}", gotestsum = "{{ vars.tool_version_g
 depends = ["build:var"]
 # GO_TEST_PARALLELISM=1 restores serial compilation/testing on smaller runners.
 run = [
-    'gotestsum --format standard-verbose --jsonfile var/test-report/core.jsonl --junitfile var/test-report/core.xml -- -p={{env.GO_TEST_PARALLELISM | default(value="2")}} ./...',
-    'gotestsum --format standard-verbose --jsonfile var/test-report/alternatives.jsonl --junitfile var/test-report/alternatives.xml -- -p={{env.GO_TEST_PARALLELISM | default(value="2")}} -tags=local_build,local_kind ./pkg/alternatives'
+    'gotestsum --format standard-verbose --jsonfile var/test-report/core.jsonl --junitfile var/test-report/core.xml -- -p={{env.GO_TEST_PARALLELISM | default(value="2")}} -tags={{env.GO_TEST_TAGS | default(value="")}} ./...',
+    'gotestsum --format standard-verbose --jsonfile var/test-report/alternatives.jsonl --junitfile var/test-report/alternatives.xml -- -p={{env.GO_TEST_PARALLELISM | default(value="2")}} -tags=local_build,local_kind,{{env.GO_TEST_TAGS | default(value="")}} ./pkg/alternatives'
 ]
 
 [tasks."test:go:coverage"]
@@ -147,14 +147,14 @@ tools = { go = "{{ vars.tool_version_go }}", gotestsum = "{{ vars.tool_version_g
 description = "Collect coverage once on native Linux; other test configurations remain uninstrumented."
 depends = ["build:var"]
 run = [
-    'gotestsum --format standard-verbose --jsonfile var/test-report/core.jsonl --junitfile var/test-report/core.xml -- -p={{env.GO_TEST_PARALLELISM | default(value="2")}} -covermode atomic -coverprofile=var/profile.cov ./...',
-    'gotestsum --format standard-verbose --jsonfile var/test-report/alternatives.jsonl --junitfile var/test-report/alternatives.xml -- -p={{env.GO_TEST_PARALLELISM | default(value="2")}} -tags=local_build,local_kind ./pkg/alternatives'
+    'gotestsum --format standard-verbose --jsonfile var/test-report/core.jsonl --junitfile var/test-report/core.xml -- -p={{env.GO_TEST_PARALLELISM | default(value="2")}} -tags={{env.GO_TEST_TAGS | default(value="")}} -covermode atomic -coverprofile=var/profile.cov ./...',
+    'gotestsum --format standard-verbose --jsonfile var/test-report/alternatives.jsonl --junitfile var/test-report/alternatives.xml -- -p={{env.GO_TEST_PARALLELISM | default(value="2")}} -tags=local_build,local_kind,{{env.GO_TEST_TAGS | default(value="")}} ./pkg/alternatives'
 ]
 
 [tasks."test:go:race"]
 tools = { go = "{{ vars.tool_version_go }}", gotestsum = "{{ vars.tool_version_gotestsum }}", bun = "{{ vars.tool_version_bun }}", helm = "{{ vars.tool_version_helm }}" }
 depends = ["build:var"]
-run = 'gotestsum --format standard-verbose --jsonfile var/test-report/race.jsonl --junitfile var/test-report/race.xml -- -p={{env.GO_TEST_PARALLELISM | default(value="2")}} -race ./...'
+run = 'gotestsum --format standard-verbose --jsonfile var/test-report/race.jsonl --junitfile var/test-report/race.xml -- -p={{env.GO_TEST_PARALLELISM | default(value="2")}} -tags={{env.GO_TEST_TAGS | default(value="")}} -race ./...'
 
 [tasks."test:policy"]
 tools = { go = "{{ vars.tool_version_go }}" }
@@ -464,6 +464,15 @@ hide = true
 tools = { go = "{{ vars.tool_version_go }}", gotestsum = "{{ vars.tool_version_gotestsum }}" }
 raw_args = true
 run = "gotestsum tool slowest"
+
+[tasks."ci:go:warm"]
+hide = true
+description = "Warm native test builds without executing tests; use the same tags and package variants as CI."
+tools = { go = "{{ vars.tool_version_go }}" }
+run = [
+    'go test -p={{env.GO_TEST_PARALLELISM | default(value="2")}} -tags={{env.GO_TEST_TAGS | default(value="")}} -run="^$" ./...',
+    'go test -p={{env.GO_TEST_PARALLELISM | default(value="2")}} -tags=local_build,local_kind,{{env.GO_TEST_TAGS | default(value="")}} -run="^$" ./pkg/alternatives'
+]
 
 [tasks."test:go:native"]
 description = "Run the full core suite with the pinned WebCrypto runtime."
