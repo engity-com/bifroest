@@ -17,29 +17,6 @@ Bug fixes, features and documentation improvements are welcome via [GitHub pull 
 
 Signing off a commit is different from cryptographically signing it, for example with GPG.
 
-### Go test selection and CI caches
-
-`mise run test:go:native` runs the full core suite by default, on every supported
-host OS. The optional `skip_generic_tests` build tag excludes only selected
-portable policy/format matrices, Helm rendering matrices and the long-running
-Pebble renewal integration test. Native filesystem, locking, process and
-transport checks remain enabled.
-
-To reproduce the narrower CI selection, set `GO_TEST_TAGS` to
-`skip_generic_tests` before running the task, or pass
-`-tags=skip_generic_tests` directly to `go test`. `GO_TEST_TAGS` is a comma-separated
-list and is also added to the separate `local_build,local_kind` test invocation.
-Linux CI keeps the full suite; the macOS and Windows matrix entries set the tag.
-`GO_TEST_PARALLELISM` controls package compilation/testing concurrency and defaults
-to `2`, including on Windows; use `1` when diagnosing resource contention.
-
-The `Warm native Go test caches` workflow compiles the macOS/Windows test packages
-on trusted pushes to `main`, without running their tests or packaging releases.
-It uses the same verified vendored source bundle and cache identity as the host
-test jobs. This provides a baseline for new PRs: GitHub's PR merge-ref caches
-cannot be restored by unrelated PRs. The baseline becomes available after the
-first successful warm-up on `main`; existing PR caches remain usable.
-
 ### PR Approval
 
 Engity's Bifröst team reviews the PR and may request changes. Once it is approved and the required checks pass, a reviewer merges it into [`main`](https://github.com/engity-com/bifroest/tree/main).
