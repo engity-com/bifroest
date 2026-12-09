@@ -83,7 +83,7 @@ func TestReleaseDescriptionSourceBundleChoicesMatchMarkdownAndHTML(t *testing.T)
 		t.Run(strings.Join(bundles, "+"), func(t *testing.T) {
 			source := testReleaseDescriptionSource()
 			for _, bundle := range bundles {
-				name := "bifroest-" + source.Manifest.Version + "-" + bundle + ".tzst"
+				name := "bifroest-" + bundle + ".tzst"
 				if bundle == "source-bundle" {
 					source.Manifest.SourceBundle = name
 				} else {
@@ -97,7 +97,7 @@ func TestReleaseDescriptionSourceBundleChoicesMatchMarkdownAndHTML(t *testing.T)
 			var preview bytes.Buffer
 			require.NoError(t, renderReleaseDescriptionPreview(&preview, view))
 			for _, text := range []string{renderReleaseDescription(view), preview.String()} {
-				require.Equal(t, len(bundles), strings.Count(text, "/releases/download/"+source.Manifest.Version+"/bifroest-"+source.Manifest.Version+"-source"))
+				require.Equal(t, len(bundles), strings.Count(text, "/releases/download/"+source.Manifest.Version+"/bifroest-source"))
 				require.NotContains(t, text, "Source build instructions")
 				document, err := html.Parse(strings.NewReader(text))
 				require.NoError(t, err)
@@ -153,5 +153,25 @@ func TestReleaseDescriptionSourceBundleChoicesMatchMarkdownAndHTML(t *testing.T)
 				require.Equal(t, expected, icons)
 			}
 		})
+	}
+}
+
+func TestReleaseDescriptionRetainsPublishedVersionedSourceBundleLinks(t *testing.T) {
+	source := testReleaseDescriptionSource()
+	source.Manifest.SourceBundle = "bifroest-" + source.Manifest.Version + "-source-bundle.tzst"
+	source.Manifest.SourceWithWebUIBundle = "bifroest-" + source.Manifest.Version + "-source-with-webui-bundle.tzst"
+	for _, name := range []string{source.Manifest.SourceBundle, source.Manifest.SourceWithWebUIBundle} {
+		addReleaseDescriptionDownloadAsset(&source, name)
+	}
+	require.NoError(t, validateReleaseDescriptionSource(source, "owner/repository", source.Manifest.Version))
+	view, err := newReleaseDescriptionView(source)
+	require.NoError(t, err)
+	var preview bytes.Buffer
+	require.NoError(t, renderReleaseDescriptionPreview(&preview, view))
+	for _, text := range []string{renderReleaseDescription(view), preview.String()} {
+		for _, name := range []string{source.Manifest.SourceBundle, source.Manifest.SourceWithWebUIBundle} {
+			require.Contains(t, text, "/releases/download/"+source.Manifest.Version+"/"+name)
+		}
+		require.NotContains(t, text, "/releases/download/"+source.Manifest.Version+"/bifroest-source-")
 	}
 }

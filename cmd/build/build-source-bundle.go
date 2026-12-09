@@ -20,9 +20,9 @@ func (this *build) stageSourceBundle(ctx context.Context) (*buildArtifact, error
 }
 
 func (this *build) stageSourceBundleVariant(ctx context.Context, withWebUI bool) (*buildArtifact, error) {
-	prefix, suffix := "BIFROEST_SOURCE_BUNDLE", "-source-bundle.tzst"
+	prefix, name := "BIFROEST_SOURCE_BUNDLE", sourcebundle.ArchiveFilename
 	if withWebUI {
-		prefix, suffix = "BIFROEST_SOURCE_WITH_WEBUI_BUNDLE", "-source-with-webui-bundle.tzst"
+		prefix, name = "BIFROEST_SOURCE_WITH_WEBUI_BUNDLE", sourcebundle.WebUIArchiveFilename
 	}
 	filename := os.Getenv(prefix + "_ARCHIVE")
 	if filename == "" {
@@ -50,7 +50,6 @@ func (this *build) stageSourceBundleVariant(ctx context.Context, withWebUI bool)
 		snapshot.SourceDateEpoch != bc.time.Unix() || snapshot.Dirty {
 		return nil, fmt.Errorf("source bundle metadata does not match the release")
 	}
-	name := "bifroest-" + snapshot.Version + suffix
 	if filepath.Base(filename) != name {
 		return nil, fmt.Errorf("unexpected source bundle filename")
 	}

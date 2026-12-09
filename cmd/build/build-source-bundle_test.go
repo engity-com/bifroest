@@ -29,7 +29,7 @@ func TestSourceBundleStagingPreservesTheExactInputAndManifestDigest(t *testing.T
 	raw, err := json.Marshal(snapshot)
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(sourcebundle.Filename, raw, 0644))
-	filename := filepath.Join(root, "bifroest-"+bc.version.String()+"-source-bundle.tzst")
+	filename := filepath.Join(root, sourcebundle.ArchiveFilename)
 	require.NoError(t, os.WriteFile(filename, payload, 0644))
 	t.Setenv("BIFROEST_SOURCE_BUNDLE_ARCHIVE", filename)
 	t.Setenv("BIFROEST_SOURCE_BUNDLE_SHA256", hex.EncodeToString(digest[:]))
@@ -52,7 +52,7 @@ func TestSourceBundleStagingPreservesTheExactInputAndManifestDigest(t *testing.T
 
 	webuiPayload := []byte("the browser job's exact prepared UI source archive")
 	webuiDigest := sha256.Sum256(webuiPayload)
-	webuiFile := filepath.Join(root, "bifroest-"+bc.version.String()+"-source-with-webui-bundle.tzst")
+	webuiFile := filepath.Join(root, sourcebundle.WebUIArchiveFilename)
 	require.NoError(t, os.WriteFile(webuiFile, webuiPayload, 0644))
 	t.Setenv("BIFROEST_SOURCE_WITH_WEBUI_BUNDLE_ARCHIVE", webuiFile)
 	t.Setenv("BIFROEST_SOURCE_WITH_WEBUI_BUNDLE_SHA256", hex.EncodeToString(webuiDigest[:]))

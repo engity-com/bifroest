@@ -105,20 +105,22 @@ func TestSourceBundleHandoffRejectsIncompleteOrUnsafeMetadata(t *testing.T) {
 	} {
 		require.Equal(t, "${{ fromJSON(inputs.source-bundle)."+value+" }}", step.Env[name])
 	}
-	for _, invalid := range []struct{ name, value string }{
+	for _, test := range []struct{ name, value string }{
 		{}, {"SCHEMA", ""}, {"SCHEMA", "2"}, {"FILE", ""}, {"FILE", "../sources.tzst"},
-		{"FILE", "bifroest-v1-source-bundle.tzst\ninjected"},
+		{"FILE", "bifroest-source-bundle.tzst\ninjected"},
+		{"FILE", "bifroest-source-with-webui-bundle.tzst"}, {"FILE", "bifroest-source-bundle.zip"},
+		{"FILE", "bifroest-v1.2.3-source-bundle.tzst"},
 		{"SHA256", ""}, {"SHA256", strings.Repeat("A", 64)}, {"EPOCH", ""}, {"EPOCH", "-1"},
 		{"BOOTSTRAP_SHA256", ""}, {"BOOTSTRAP_SHA256", "untrusted"},
 	} {
-		t.Run(invalid.name+"="+invalid.value, func(t *testing.T) {
+		t.Run(test.name+"="+test.value, func(t *testing.T) {
 			env := map[string]string{
-				"SCHEMA": "1", "FILE": "bifroest-v1.2.3-source-bundle.tzst",
+				"SCHEMA": "1", "FILE": "bifroest-source-bundle.tzst",
 				"SHA256": strings.Repeat("a", 64), "EPOCH": "1234567890",
 				"BOOTSTRAP_SHA256": strings.Repeat("b", 64),
 			}
-			if invalid.name != "" {
-				env[invalid.name] = invalid.value
+			if test.name != "" {
+				env[test.name] = test.value
 			}
 			// Bash 3 does not apply errexit to every failing compound command.
 			// Metadata rejection must be explicit, not depend on set -e.
@@ -134,7 +136,8 @@ func TestSourceBundleHandoffRejectsIncompleteOrUnsafeMetadata(t *testing.T) {
 				command.Env = append(command.Env, name+"="+value)
 			}
 			raw, err := command.CombinedOutput()
-			if invalid.name == "" {
+			// Old tagged snapshots must remain consumable without renaming them.
+			if test.name == "" || test.name == "FILE" && test.value == "bifroest-v1.2.3-source-bundle.tzst" {
 				require.NoError(t, err, string(raw))
 			} else {
 				require.Error(t, err, string(raw))
@@ -175,7 +178,7 @@ func TestSourceBundleActionOwnsTheVerifiedStreamingRestore(t *testing.T) {
 	require.Equal(t, "${{ inputs.profile }}", extract.Env["PROFILE"])
 	for _, check := range []string{
 		`test "$BUNDLE_SCHEMA" = 1`,
-		`[[ "$BUNDLE_FILE" =~ ^bifroest-[A-Za-z0-9._-]+-source-bundle\.tzst$ ]]`,
+		`[[ "$BUNDLE_FILE" =~ ^bifroest-([A-Za-z0-9._-]+-)?source-bundle\.tzst$ ]]`,
 		`[[ "$BUNDLE_SHA256" =~ ^[0-9a-f]{64}$ ]]`,
 		`[[ "$BUNDLE_EPOCH" =~ ^[0-9]+$ ]]`,
 		`[[ "$SEVENZIP_VERSION" =~ ^[0-9]+(\.[0-9]+)+$ ]]`,
@@ -273,4 +276,92 @@ func TestDocumentationDeploymentInitializesOnlyItsBuiltOutput(t *testing.T) {
 	require.NotContains(t, deploy.Run, "git clone")
 	require.NotContains(t, deploy.Run, "git fetch")
 	require.Contains(t, deploy.Run, `git push origin "docs/v${VERSION}"`)
+}
+
+func TestReleaseDocumentationDownloadsAssetsWithoutAGitCheckout(t *testing.T) {
+	bash, err := goexec.LookPath("bash")
+	if err != nil {
+		t.Skip("Bash is required to exercise release asset download")
+	}
+	job := readGoJobsWorkflowFile(t, "release.yml")["documentation"]
+	step := job.Steps[goJobsStepContaining(t, job, "gh release download")]
+	require.Equal(t, "${{ needs.evaluate.outputs.release_tag }}", step.Env["RELEASE_TAG"])
+	const gh = `gh() {
+  printf '%s\n' "$*" >> gh.calls
+  case "$1" in
+    release)
+      test "$2" = download
+      test "$3" = "$RELEASE_TAG"
+      shift 3
+      repository= pattern= directory=
+      while [ "$#" -gt 0 ]; do
+        case "$1" in
+          --repo) repository="$2" ;;
+          --pattern) pattern="$2" ;;
+          --dir) directory="$2" ;;
+          *) return 91 ;;
+        esac
+        shift 2
+      done
+      if [ "$repository" != "$GITHUB_REPOSITORY" ]; then
+        echo 'A checkout-free release download needs the explicit workflow repository.' >&2
+        return 92
+      fi
+      test "$pattern" = bifroest-release-manifest.json
+      test "$directory" = var/release
+      printf '{"fixture":true}\n' > "$directory/$pattern"
+      ;;
+    api)
+      shift
+      if [ "$1" = --paginate ]; then
+        test "$2" = "repos/$GITHUB_REPOSITORY/releases/42/assets?per_page=100"
+        test "$3" = --jq
+        test "$4" = '.[].name'
+        printf 'bifroest-release-manifest.json\nbifroest-checksums.txt\n'
+      else
+        test "$1" = "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG"
+        test "$2" = --jq
+        test "$3" = .id
+        printf '42\n'
+      fi
+      ;;
+    *) return 93 ;;
+  esac
+}
+`
+	for _, test := range []struct {
+		name, run string
+		valid     bool
+	}{
+		{"explicit-repository", step.Run, true},
+		{"missing-repository", strings.ReplaceAll(step.Run, ` --repo "${GITHUB_REPOSITORY}"`, ""), false},
+		{"wrong-repository", strings.ReplaceAll(step.Run, `--repo "${GITHUB_REPOSITORY}"`, `--repo other-owner/other-project`), false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			root := t.TempDir()
+			command := goexec.CommandContext(t.Context(), bash, "--noprofile", "--norc", "-e", "-o", "pipefail", "-c", gh+test.run)
+			command.Dir = root
+			command.Env = append(os.Environ(),
+				"GITHUB_REPOSITORY=fixture-owner/fixture-project", "RELEASE_TAG=v1.1.0",
+				"GITHUB_TOKEN=", "GH_TOKEN=")
+			output, err := command.CombinedOutput()
+			require.NoDirExists(t, filepath.Join(root, ".git"), "release sources must stay checkout-free")
+			if !test.valid {
+				require.Error(t, err, string(output))
+				require.Contains(t, string(output), "explicit workflow repository")
+				require.NoFileExists(t, filepath.Join(root, "var/release/assets.txt"))
+				return
+			}
+			require.NoError(t, err, string(output))
+			manifest, err := os.ReadFile(filepath.Join(root, "var/release/bifroest-release-manifest.json"))
+			require.NoError(t, err)
+			require.JSONEq(t, `{"fixture":true}`, string(manifest))
+			assets, err := os.ReadFile(filepath.Join(root, "var/release/assets.txt"))
+			require.NoError(t, err)
+			require.Equal(t, "bifroest-release-manifest.json\nbifroest-checksums.txt\n", string(assets))
+			calls, err := os.ReadFile(filepath.Join(root, "gh.calls"))
+			require.NoError(t, err)
+			require.Len(t, strings.Split(strings.TrimSpace(string(calls)), "\n"), 3)
+		})
+	}
 }

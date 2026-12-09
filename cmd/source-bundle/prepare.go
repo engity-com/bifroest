@@ -26,6 +26,13 @@ type prepareOptions struct {
 	allowDirty                              bool
 }
 
+func (options prepareOptions) archiveFilename(root string) string {
+	if options.output != "" {
+		return options.output
+	}
+	return filepath.Join(root, "var", "dist", sourcebundle.ArchiveFilename)
+}
+
 func prepare(ctx context.Context, options prepareOptions) error {
 	root, err := filepath.Abs(options.root)
 	if err != nil {
@@ -234,12 +241,7 @@ func prepare(ctx context.Context, options prepareOptions) error {
 		Version: options.version, SourceDateEpoch: options.epoch, Dirty: len(status) != 0,
 		Tools: tools, Files: entries, Components: components,
 	}
-	if options.output == "" {
-		if strings.ContainsAny(options.version, `/\:`) {
-			return fmt.Errorf("version must be safe for a release filename")
-		}
-		options.output = filepath.Join(root, "var", "dist", "bifroest-"+options.version+"-source-bundle.tzst")
-	}
+	options.output = options.archiveFilename(root)
 	if err := writeArchive(options.output, manifest, files); err != nil {
 		return err
 	}

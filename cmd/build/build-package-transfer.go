@@ -19,6 +19,7 @@ import (
 	"github.com/google/go-containerregistry/pkg/v1/layout"
 
 	bib "github.com/engity-com/bifroest/internal/build"
+	"github.com/engity-com/bifroest/internal/sourcebundle"
 	"github.com/engity-com/bifroest/pkg/sys"
 )
 
@@ -255,8 +256,8 @@ func (this *build) validatePreparedPackageArtifacts(plan preparedPackages) error
 		seen[key] = true
 		switch entry.Type {
 		case buildArtifactTypeSourceBundle:
-			valid := plan.SourceBundleSHA256 != "" && entry.Filename == "bifroest-"+plan.Version+"-source-bundle.tzst" ||
-				plan.SourceWithWebUIBundleSHA256 != "" && entry.Filename == "bifroest-"+plan.Version+"-source-with-webui-bundle.tzst"
+			valid := plan.SourceBundleSHA256 != "" && entry.Filename == sourcebundle.ArchiveFilename ||
+				plan.SourceWithWebUIBundleSHA256 != "" && entry.Filename == sourcebundle.WebUIArchiveFilename
 			if !valid ||
 				entry.Platform != (preparedPackagePlatform{}) {
 				return fmt.Errorf("invalid prepared source bundle")
@@ -333,11 +334,11 @@ func (this *build) validatePreparedPackageArtifacts(plan preparedPackages) error
 		return fmt.Errorf("missing prepared release manifest or checksums")
 	}
 	if plan.SourceBundleSHA256 != "" && plan.Stages.contains(buildStageArchive) &&
-		!seen["bifroest-"+plan.Version+"-source-bundle.tzst"] {
+		!seen[sourcebundle.ArchiveFilename] {
 		return fmt.Errorf("missing prepared source bundle")
 	}
 	if plan.SourceWithWebUIBundleSHA256 != "" && plan.Stages.contains(buildStageArchive) &&
-		!seen["bifroest-"+plan.Version+"-source-with-webui-bundle.tzst"] {
+		!seen[sourcebundle.WebUIArchiveFilename] {
 		return fmt.Errorf("missing prepared source-with-webui bundle")
 	}
 	if plan.Stages.contains(buildStageDigest) {
@@ -368,7 +369,7 @@ func (this *build) validatePreparedPackageManifest(plan preparedPackages, entrie
 		return fmt.Errorf("prepared artifacts do not match the release manifest")
 	}
 	if plan.SourceBundleSHA256 != "" {
-		if manifest.SourceBundle != "bifroest-"+plan.Version+"-source-bundle.tzst" {
+		if manifest.SourceBundle != sourcebundle.ArchiveFilename {
 			return fmt.Errorf("source bundle is missing from the release manifest")
 		}
 		entry, found := entries[manifest.SourceBundle]
@@ -383,7 +384,7 @@ func (this *build) validatePreparedPackageManifest(plan preparedPackages, entrie
 		return fmt.Errorf("unexpected source bundle in release manifest")
 	}
 	if plan.SourceWithWebUIBundleSHA256 != "" {
-		if manifest.SourceWithWebUIBundle != "bifroest-"+plan.Version+"-source-with-webui-bundle.tzst" {
+		if manifest.SourceWithWebUIBundle != sourcebundle.WebUIArchiveFilename {
 			return fmt.Errorf("source-with-webui bundle is missing from the release manifest")
 		}
 		entry, found := entries[manifest.SourceWithWebUIBundle]

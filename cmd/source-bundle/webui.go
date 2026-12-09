@@ -40,9 +40,10 @@ func withWebUI(ctx context.Context, root, output, parentDigest string) error {
 		return fmt.Errorf("build and validate the frontend before preparing its source bundle")
 	}
 	if output == "" {
-		output = filepath.Join(root, "var", "dist", "bifroest-"+snapshot.Version+"-source-with-webui-bundle.tzst")
+		output = filepath.Join(root, "var", "dist", sourcebundle.WebUIArchiveFilename)
 	}
-	if filepath.Base(output) == "bifroest-"+snapshot.Version+"-source-bundle.tzst" {
+	if filepath.Base(output) == sourcebundle.ArchiveFilename ||
+		filepath.Base(output) == "bifroest-"+snapshot.Version+"-source-bundle.tzst" {
 		return fmt.Errorf("the complete source archive must not be overwritten")
 	}
 	if err := os.MkdirAll(filepath.Dir(output), 0755); err != nil {

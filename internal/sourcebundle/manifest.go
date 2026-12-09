@@ -20,6 +20,8 @@ import (
 
 const Filename = "source-bundle.json"
 const SchemaVersion = 1
+const ArchiveFilename = "bifroest-source-bundle.tzst"
+const WebUIArchiveFilename = "bifroest-source-with-webui-bundle.tzst"
 
 type File struct {
 	Name   string `json:"name"`

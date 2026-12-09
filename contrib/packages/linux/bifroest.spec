@@ -18,7 +18,7 @@ URL:            https://bifroest.engity.org
 # Rebuilding the JS/CSS requires unpackaged Bun and its frontend-only npm build
 # toolchain. Retain the release assets with their npm input sources/licenses;
 # all Go/WASM components and their matching runtime metadata are rebuilt here.
-Source0:        https://github.com/engity-com/bifroest/releases/download/%{upstream_tag}/bifroest-%{upstream_tag}-source-with-webui-bundle.tzst
+Source0:        https://github.com/engity-com/bifroest/releases/download/%{upstream_tag}/bifroest-source-with-webui-bundle.tzst
 Source1:        https://github.com/engity-com/bifroest/releases/download/%{upstream_tag}/bifroest-checksums.txt
 ExclusiveArch:  x86_64 aarch64
 BuildRequires:  python3 >= 3.12
@@ -39,7 +39,7 @@ See the shipped LICENSES and THIRD_PARTY_NOTICES.txt for bundled components.
 
 %prep
 %setup -q -c -T -n bifroest-%{version}
-expected=$(awk '$2 == "bifroest-%{upstream_tag}-source-with-webui-bundle.tzst" { print $1 }' "%{SOURCE1}")
+expected=$(awk '$2 == "bifroest-source-with-webui-bundle.tzst" { print $1 }' "%{SOURCE1}")
 test "${#expected}" -eq 64
 printf '%%s  %%s\n' "$expected" "%{SOURCE0}" | sha256sum --check --strict -
 tar --zstd -xf "%{SOURCE0}" --no-same-owner

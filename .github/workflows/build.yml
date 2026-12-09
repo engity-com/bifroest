@@ -94,7 +94,8 @@ jobs:
         run: |
           set -euo pipefail
           test "$SCHEMA" = 1 || exit 1
-          [[ "$FILE" =~ ^bifroest-[A-Za-z0-9._-]+-source-bundle\.tzst$ ]] || exit 1
+          # Keep consuming older tagged snapshots with versioned archive names.
+          [[ "$FILE" =~ ^bifroest-([A-Za-z0-9._-]+-)?source-bundle\.tzst$ ]] || exit 1
           [[ "$SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
           [[ "$EPOCH" =~ ^[0-9]+$ ]] || exit 1
           [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
@@ -236,7 +237,8 @@ jobs:
           WEBUI_SHA256: ${{ needs.browser.outputs.webui-source-sha256 }}
         run: |
           set -euo pipefail
-          [[ "$WEBUI_SOURCE" =~ ^bifroest-[A-Za-z0-9._-]+-source-with-webui-bundle\.tzst$ ]] || exit 1
+          # Older tagged snapshots still produce versioned prepared archives.
+          [[ "$WEBUI_SOURCE" =~ ^bifroest-([A-Za-z0-9._-]+-)?source-with-webui-bundle\.tzst$ ]] || exit 1
           [[ "$WEBUI_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
           archive="$RUNNER_TEMP/bifroest-webui-source/$WEBUI_SOURCE"
           printf '%s  %s\n' "$WEBUI_SHA256" "$archive" | sha256sum --check -

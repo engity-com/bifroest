@@ -30,6 +30,7 @@ import (
 
 	bib "github.com/engity-com/bifroest/internal/build"
 	"github.com/engity-com/bifroest/internal/build/charts"
+	"github.com/engity-com/bifroest/internal/sourcebundle"
 	"github.com/engity-com/bifroest/pkg/sys"
 )
 
@@ -222,12 +223,12 @@ func testPreparedPackageBuild(t *testing.T, publish bool) (*build, buildArtifact
 	require.NoError(t, err)
 	artifacts := buildArtifacts{chart}
 	source := testReleaseManifestFile(t, bc, &bib.Platform{}, buildArtifactTypeSourceBundle,
-		"bifroest-"+bc.version.String()+"-source-bundle.tzst", "exact immutable source archive", nil)
+		sourcebundle.ArchiveFilename, "exact immutable source archive", nil)
 	digest := sha256.Sum256([]byte("exact immutable source archive"))
 	t.Setenv("BIFROEST_SOURCE_BUNDLE_SHA256", hex.EncodeToString(digest[:]))
 	artifacts = append(artifacts, source)
 	preparedSource := testReleaseManifestFile(t, bc, &bib.Platform{}, buildArtifactTypeSourceBundle,
-		"bifroest-"+bc.version.String()+"-source-with-webui-bundle.tzst", "exact immutable prepared WebUI source archive", nil)
+		sourcebundle.WebUIArchiveFilename, "exact immutable prepared WebUI source archive", nil)
 	preparedDigest := sha256.Sum256([]byte("exact immutable prepared WebUI source archive"))
 	t.Setenv("BIFROEST_SOURCE_WITH_WEBUI_BUNDLE_SHA256", hex.EncodeToString(preparedDigest[:]))
 	artifacts = append(artifacts, preparedSource)

@@ -18,7 +18,9 @@ Install these tools for the **build host** and make them available on `PATH` bef
 Release tool versions are pinned in `mise.tools.yaml`. The scripts never download dependencies or install external tools. `go-licenses` is built locally from its included, isolated vendor tree. Git, Node and MISE are not required.
 <!-- --8<-- [end:offline-tools] -->
 
-The complete `source-bundle.tzst` rebuilds the frontend with Go and Bun. The additional `source-with-webui-bundle.tzst` includes prepared JS/CSS and its npm package input sources/licenses, without frontend build/test tools. It needs no Bun: Go rebuilds the backend, WASM components and matching JavaScript runtime. Use the complete bundle to change the frontend.
+The complete `bifroest-source-bundle.tzst` rebuilds the frontend with Go and Bun. The additional `bifroest-source-with-webui-bundle.tzst` includes prepared JS/CSS and its npm package input sources/licenses, without frontend build/test tools. It needs no Bun: Go rebuilds the backend, WASM components and matching JavaScript runtime. Use the complete bundle to change the frontend.
+
+The filenames are version-independent. The release tag in the download URL selects the version; `source-bundle.json` records the version and revision inside each archive. Use the filenames listed in that release's manifest and checksums, including versioned filenames for older releases.
 <!-- --8<-- [end:requirements] -->
 
 ## Download, verify and extract

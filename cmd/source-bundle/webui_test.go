@@ -62,7 +62,7 @@ func webuiFixture(t *testing.T) (string, string) {
 		t.Fatal(err)
 	}
 	put(sourcebundle.Filename, string(raw))
-	archive := filepath.Join(root, "bifroest-v1.2.3-source-bundle.tzst")
+	archive := filepath.Join(root, sourcebundle.ArchiveFilename)
 	if err := writeArchive(archive, &snapshot, files); err != nil {
 		t.Fatal(err)
 	}
@@ -99,13 +99,26 @@ func webuiFixture(t *testing.T) (string, string) {
 
 func TestWebUISourceBundlePreservesOriginalAndOmitsFrontendToolsAndGoOutputs(t *testing.T) {
 	root, parent := webuiFixture(t)
-	output := filepath.Join(t.TempDir(), "prepared.tzst")
-	if err := withWebUI(t.Context(), root, output, parent); err != nil {
+	metadata := filepath.Join(t.TempDir(), "outputs")
+	if err := os.WriteFile(metadata, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GITHUB_OUTPUT", metadata)
+	output := filepath.Join(root, "var", "dist", "bifroest-source-with-webui-bundle.tzst")
+	if err := withWebUI(t.Context(), root, "", parent); err != nil {
 		t.Fatal(err)
 	}
 	digest, err := sourcebundle.DigestFile(output)
 	if err != nil {
 		t.Fatal(err)
+	}
+	checksum, err := os.ReadFile(output + ".sha256")
+	if err != nil || string(checksum) != digest+"  bifroest-source-with-webui-bundle.tzst\n" {
+		t.Fatal("checksum must reference the version-independent archive filename", err)
+	}
+	outputs, err := os.ReadFile(metadata)
+	if err != nil || string(outputs) != "filename=bifroest-source-with-webui-bundle.tzst\nsha256="+digest+"\n" {
+		t.Fatal("workflow outputs must reference the version-independent archive filename", err)
 	}
 	extracted := filepath.Join(t.TempDir(), "source")
 	if err := extract(output, digest, extracted, "all"); err != nil {
@@ -118,8 +131,9 @@ func TestWebUISourceBundlePreservesOriginalAndOmitsFrontendToolsAndGoOutputs(t *
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snapshot.Variant != "with-webui" || snapshot.ParentSHA256 != parent {
-		t.Fatal(snapshot.Variant, snapshot.ParentSHA256)
+	if snapshot.Variant != "with-webui" || snapshot.ParentSHA256 != parent ||
+		snapshot.Version != "v1.2.3" || snapshot.Revision != strings.Repeat("a", 40) {
+		t.Fatal("prepared archive lost its original source identity", snapshot)
 	}
 	for _, file := range snapshot.Files {
 		if strings.HasPrefix(file.Name, "offline/frontend/") || strings.Contains(file.Name, "compiler.node") ||
@@ -139,7 +153,7 @@ func TestWebUISourceBundlePreservesOriginalAndOmitsFrontendToolsAndGoOutputs(t *
 	if _, found := snapshot.Find("offline/licenses/_compiler/LICENSE"); found {
 		t.Fatal("discarded build-tool evidence should not imply the tool is shipped")
 	}
-	after, err := sourcebundle.DigestFile(filepath.Join(root, "bifroest-v1.2.3-source-bundle.tzst"))
+	after, err := sourcebundle.DigestFile(filepath.Join(root, sourcebundle.ArchiveFilename))
 	if err != nil || after != parent {
 		t.Fatal("complete original archive changed", err)
 	}
@@ -150,6 +164,20 @@ func TestWebUISourceBundlePreservesOriginalAndOmitsFrontendToolsAndGoOutputs(t *
 	again, err := sourcebundle.DigestFile(repeated)
 	if err != nil || again != digest {
 		t.Fatal("derived archive is not reproducible", err)
+	}
+}
+
+func TestWebUISourceBundleNeverOverwritesTheCompleteArchive(t *testing.T) {
+	root, parent := webuiFixture(t)
+	for _, name := range []string{"bifroest-source-bundle.tzst", "bifroest-v1.2.3-source-bundle.tzst"} {
+		if err := withWebUI(t.Context(), root, filepath.Join(root, name), parent); err == nil ||
+			!strings.Contains(err.Error(), "must not be overwritten") {
+			t.Fatalf("complete archive %q was not protected: %v", name, err)
+		}
+	}
+	after, err := sourcebundle.DigestFile(filepath.Join(root, sourcebundle.ArchiveFilename))
+	if err != nil || after != parent {
+		t.Fatal("complete original archive changed", err)
 	}
 }
 

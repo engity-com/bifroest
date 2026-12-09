@@ -97,8 +97,12 @@ else:
 		if err := os.WriteFile(filepath.Join(scripts, "copr-build.py"), []byte(fixture), 0644); err != nil {
 			t.Fatal(err)
 		}
-		filename := "bifroest-v" + version + "-source-with-webui-bundle.tzst"
-		digest := writeCOPRFixtureBundle(t, bundle, filepath.Join(root, "SOURCES", filename))
+		filename := "bifroest-source-with-webui-bundle.tzst"
+		sourceDir := filepath.Join(root, "SOURCES", version)
+		if err := os.Mkdir(sourceDir, 0755); err != nil {
+			t.Fatal(err)
+		}
+		digest := writeCOPRFixtureBundle(t, bundle, filepath.Join(sourceDir, filename))
 		if err := os.WriteFile(filepath.Join(root, "SOURCES", "checksums-"+version), []byte(digest+"  "+filename+"\n"), 0644); err != nil {
 			t.Fatal(err)
 		}
@@ -119,6 +123,7 @@ rpmkeys --checksig /fixture/build-tools/*.rpm
 rpm -U --nodeps --noscripts --notriggers /fixture/build-tools/*.rpm
 mkdir -p /fixture/BUILD /fixture/BUILDROOT /fixture/RPMS /fixture/SRPMS
 for version in 1.2.3-beta1 1.2.3; do
+    cp "/fixture/SOURCES/$version/bifroest-source-with-webui-bundle.tzst" /fixture/SOURCES/bifroest-source-with-webui-bundle.tzst
     cp "/fixture/SOURCES/checksums-$version" /fixture/SOURCES/bifroest-checksums.txt
     rpmbuild -ba --nodeps --define '_topdir /fixture' --define '_smp_build_ncpus 1' "/fixture/SPECS/$version.spec"
 done
