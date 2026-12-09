@@ -52,6 +52,16 @@ class CoprReleaseDocumentationTest(TestCase):
         self.assertNotIn('COPR_WEBHOOK_URL', self.release['jobs']['build']['secrets'])
         self.assertNotIn('COPR_WEBHOOK_URL', job['steps'][-1]['run'], 'do not embed the secret in shell arguments')
 
+    def test_submission_uses_dedicated_environment_without_an_application_deployment(self):
+        job = self.release['jobs']['copr']
+        self.assertEqual({'name': 'copr', 'deployment': False}, job['environment'])
+        self.assertIn("vars.COPR_ENABLED == 'true'", job['if'])
+        for token in ['Settings → Environments', 'Environment secret', 'repository variable',
+                      'not an environment variable', 'deployment: false',
+                      'fallback outside the environment']:
+            self.assertIn(token, self.guide)
+        self.assertNotIn('Add repository secret **`COPR_WEBHOOK_URL`**', self.guide)
+
     def test_release_task_uses_the_existing_go_cli_and_small_tests_gate_publication(self):
         raw = (ROOT / 'mise.toml').read_text()
         # Other tasks use TOML 1.1 inline tables; inspect these TOML 1.0 sections
@@ -67,6 +77,8 @@ class CoprReleaseDocumentationTest(TestCase):
         self.assertEqual('go run ./cmd/build copr submit', tasks['release:copr']['run'])
         self.assertIn("test_copr_*.py", tasks['test:packages:copr']['run'][0])
         self.assertIn('./internal/build/copr', tasks['test:packages:copr']['run'][1])
+        self.assertIn('./internal/build/single', tasks['test:packages:copr']['run'][1])
+        self.assertIn('./cmd/package-linux', tasks['test:packages:copr']['run'][1])
         steps = self.build['jobs']['test-linux-packages']['steps']
         self.assertTrue(any(step.get('run') == 'mise run test:packages:copr' for step in steps))
         self.assertIn('test-linux-packages', self.build['jobs']['package']['needs'])
@@ -86,6 +98,11 @@ class CoprReleaseDocumentationTest(TestCase):
         self.assertNotRegex(self.guide, r'copr-cli (?:delete|delete-build|delete-package)\b')
         self.assertIn('go run ./cmd/build copr submit', self.guide)
         self.assertIn('--script contrib/packages/linux/copr-source.py', self.guide)
+        self.assertIn("--script-builddeps 'python3 curl tar zstd'", self.guide)
+        for token in ['4096 characters', 'without a wrapper', 'no script update',
+                      'archive-only', 'Go submitter verifies', 'version --long=true', '-trimpath']:
+            self.assertIn(token, self.guide)
+        self.assertNotIn('--script contrib/packages/linux/copr-bootstrap.py', self.guide)
         self.assertIn('Python only prepares sources inside COPR', self.guide)
         self.assertNotIn('copr-release.py', self.guide)
 

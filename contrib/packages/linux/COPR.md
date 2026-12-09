@@ -20,19 +20,28 @@ like the other release tasks; COPR itself still needs no MISE.
 
 The payload contains `schemaVersion: 1`, the fixed release `tag`, its `revision`
 and the prepared archive's `sourceSHA256` from that same workflow run. COPR
-receives it as `hook_payload`. The script:
+receives it as `hook_payload`.
 
-1. Verifies the release manifest's project, tag, revision, archive digest and
-   media type against the payload, and verifies the manifest/archive entries in
-   `bifroest-checksums.txt`.
-2. Downloads `bifroest-source-with-webui-bundle.tzst` from that fixed release tag
-   and checks its SHA-256 before reading any archive metadata.
-3. Reads only `source-bundle.json` and the Spec, without extracting or executing
-   source files. It checks the clean prepared snapshot identity and the Spec's
-   hash, size and mode against the source inventory.
-4. Replaces `@UPSTREAM_VERSION@` in a temporary Spec with the validated tag
-   without its leading `v`. It places that Spec, the unchanged archive and the
-   release checksum list in `COPR_RESULTDIR` for COPR's SRPM builder.
+The Go submitter verifies the release manifest's project, tag, revision, archive
+digest and media type, plus the published manifest/archive checksum entries.
+The standalone script then:
+
+1. Validates the payload and downloads `bifroest-source-with-webui-bundle.tzst`
+   from its fixed release tag using `curl`. Initial requests and redirects must
+   use HTTPS; download size, time and redirect count are bounded.
+2. Checks the complete archive's SHA-256 against the payload **before reading
+   any archive metadata**. This binds every source file, including the Spec.
+3. Reads only bounded `source-bundle.json` and Spec contents with `tar`, without
+   extracting or executing source files. It checks the clean snapshot's version
+   and revision. Full snapshot/schema, prepared-WebUI and source inventory checks
+   run in the existing offline builder before product compilation.
+4. Renders `@UPSTREAM_VERSION@` in a temporary Spec. It places that Spec, the
+   unchanged archive and an archive-only `bifroest-checksums.txt` generated from
+   the verified payload digest in `COPR_RESULTDIR`. This local list is not a copy
+   of, or a replacement for, the full published release checksum inventory.
+
+The script uses COPR's `hook_payload`/`COPR_RESULTDIR` protocol directly; it has
+no submission command or alternate payload CLI.
 
 The repository Spec is a **template**. Do not submit its raw URL through
 **New Build → URLs**: the URL's Git tag does not set RPM macros.
@@ -56,14 +65,20 @@ the repository root at a reviewed commit.
      --name bifroest \
      --script contrib/packages/linux/copr-source.py \
      --script-chroot fedora-45-x86_64 \
-     --script-builddeps 'python3 zstd' \
+     --script-builddeps 'python3 curl tar zstd' \
      --webhook-rebuild on
    ```
+
+   COPR limits stored Custom scripts to **4096 characters**. This standalone
+   script fits that limit (enforced by tests), without a wrapper, minification,
+   encoded code or downloading another script.
 
    The command uploads the **script content** to COPR; COPR does not fetch it
    from a mutable branch for each build. To deploy a reviewed script update,
    repeat with `edit-package-custom` instead of `add-package-custom`. This is
-   also how to update an existing Custom-source entry; do not delete builds.
+   also how to replace an earlier bootstrap in an existing Custom-source entry;
+   include the updated build dependencies and do not delete builds. Ordinary
+   releases need no script update, extra pin commit or release-specific script.
 3. Under **Settings → Integrations**, copy the **Custom** webhook URL, appending
    `/bifroest/` for the package if needed. Its complete form for this project is:
 
@@ -81,21 +96,33 @@ documentation for the underlying protocol.
 
 ## One-time GitHub setup
 
-Under **Settings → Secrets and variables → Actions** in `engity-com/bifroest`:
+In `engity-com/bifroest`:
 
-1. Add repository secret **`COPR_WEBHOOK_URL`** containing the complete URL above.
-2. After reviewing/testing the COPR configuration, add repository variable
-   **`COPR_ENABLED`** with the exact value **`true`**.
+1. Under **Settings → Environments**, create the environment **`copr`**.
+   Add **`COPR_WEBHOOK_URL`** as an **Environment secret** containing the complete
+   Custom webhook URL above. Keep this secret only in that environment: if a
+   repository/organization copy already exists, migrate it and remove its access
+   from this repository so it cannot act as a fallback outside the environment.
+2. Configure optional required reviewers and allowed branches/tags there.
+   For manual `workflow_dispatch`, protection rules evaluate the selected workflow
+   ref, not the release version input; account for this when restricting refs.
+   The job uses `deployment: false`: environment protection and secret scoping
+   apply without creating an application deployment.
+3. After reviewing/testing the COPR configuration, under
+   **Settings → Secrets and variables → Actions → Variables**, add repository
+   variable **`COPR_ENABLED`** with the exact value **`true`**.
+   This must remain a repository variable, not an environment variable: the
+   job-level `if` is evaluated before environment variables are available.
 
 Without that variable the new job is skipped; nothing is submitted. If enabled,
 a missing/invalid secret fails the job rather than silently skipping COPR.
 No COPR API login/token is needed by GitHub Actions.
 
 The `copr` job in `.github/workflows/release.yml` depends on the successful
-`build` job, not just the `release.published` event or a tag push. It consumes
-the same verified source snapshot as the other jobs and receives only the
-webhook secret in its final step. Documentation and release-description updates
-do not depend on COPR availability.
+`build` job, not just the `release.published` event or a tag push. It selects the
+`copr` environment, consumes the same verified source snapshot as the other jobs
+and receives the webhook secret only in its final step. Documentation and
+release-description updates do not depend on COPR availability.
 
 Submission reports a COPR build link in the job summary. It **does not wait for
 the COPR product build**; check that linked build before announcing Fedora
@@ -127,17 +154,24 @@ commit it. Do not rerun the entire GitHub release merely to submit an old releas
 
 Source preparation also recognizes a single static `upstream_version` definition
 inside older published bundles (including `1.0.0` in the original `v1.1.0` Spec)
-and renders it to the requested version. It still verifies that original Spec
-against its inventory first and never alters the source archive, Git tag or
-release assets. This helper requires the version-independent prepared archive
+and renders it to the requested version. The original Spec is covered by the
+archive digest, and its inventory is checked by the offline builder. Preparation
+never alters the source archive, Git tag or release assets.
+This helper requires the version-independent prepared archive
 name in the release manifest; older versioned archive names are not accepted.
+
+The published `v1.1.1` source bundle contains build defects: native ARM64 is
+rejected by its platform matrix, and package staging incorrectly requires
+`-ldflags` in trimpath build information. Updating the Custom script cannot fix
+those archived Go sources. Use a new release containing the fixes; do not replace
+the old tag/assets or expect an unchanged rebuild to repair them.
 
 After a successful build, users install it with `sudo dnf copr enable engity/bifroest`
 and `sudo dnf install bifroest`. There is no edition-specific package to select.
 
 ## Build policy
 
-- `bifroest-source-with-webui-bundle.tzst` is checked against the release checksum list
+- `bifroest-source-with-webui-bundle.tzst` is checked against the verified archive checksum
   before extraction. It contains prepared JS/CSS and npm input sources/licenses,
   without frontend build/test tools or Go-generated WASM/runtime files.
 - The build uses Fedora's Go with `GOTOOLCHAIN=local`, `GOPROXY=off` and
@@ -147,6 +181,12 @@ and `sudo dnf install bifroest`. There is no edition-specific package to select.
 - Backend, WASM and the isolated vendored `go-licenses` tool are built locally.
   WASM uses that compiler's matching `wasm_exec.js`, license and actual version
   metadata; release compiler metadata is not copied into the COPR inventory.
+- Native Linux Extended builds use the host C compiler and PAM headers, including
+  ARM64-on-ARM64. Known cross-compiler rules remain separate from native support.
+- `-trimpath` remains enabled. Since Go omits linker arguments from trimpath
+  build information, staging checks the actual `version --long=true` output
+  for exact version, revision, edition, platform and Go values instead. Execution
+  time/output are bounded; native ELF/PAM and compiler inventory checks still run.
 - The original Go license comes from `GOROOT/LICENSE`. For Fedora's
   `<prefix>/lib/golang` SDK layout, a missing SDK notice is resolved at
   `<prefix>/share/licenses/golang/LICENSE` instead (normally
@@ -162,6 +202,6 @@ and `sudo dnf install bifroest`. There is no edition-specific package to select.
   must not be presented as inventories of these different, COPR-signed RPMs.
 
 Run `mise run test:packages:copr` for small, network-free fixture tests.
-The RPM/SRPM lifecycle test uses a tiny fixture builder, not the product. The
-first real custom-source/product build still needs validation in COPR. Keep Fedora/COPR's
+The RPM/SRPM lifecycle test uses a tiny fixture builder, not the product. A
+complete corrected custom-source/product build still needs validation in COPR. Keep Fedora/COPR's
 license requirements in mind for every bundled component and build tool.

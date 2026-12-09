@@ -138,6 +138,10 @@ jobs:
     needs: [evaluate, build, source-bundle]
     if: ${{ vars.COPR_ENABLED == 'true' && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
+    environment:
+      name: copr
+      # Scope the webhook/protection rules without creating an application deployment.
+      deployment: false
     permissions:
       contents: read
     concurrency:
