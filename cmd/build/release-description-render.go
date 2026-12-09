@@ -39,6 +39,7 @@ const (
 
 var releaseDescriptionIconFilenames = []string{
 	"tgz.github.svg", "zip.github.svg", "msi.github.svg", "pkg.github.svg", "deb.github.svg", "rpm.github.svg",
+	"archlinux.github.svg", "apk.github.svg", "source.github.svg", "source-webui.github.svg",
 	releaseDescriptionUnavailableIconFilename, releaseDescriptionSeparatorIconFilename, releaseDescriptionEmptyIconFilename,
 }
 
@@ -69,6 +70,7 @@ type releaseDescriptionRow struct {
 type releaseDescriptionTable struct {
 	OperatingSystems []string
 	Rows             []releaseDescriptionRow
+	SourceBundles    []releaseDescriptionLink
 	SeparatorIconURL string
 }
 
@@ -76,7 +78,6 @@ type releaseDescriptionView struct {
 	Tag                string
 	DocsURL            string
 	ChecksumsURL       string
-	SourceBundleURL    string
 	ManifestURL        string
 	DownloadTable      template.HTML
 	UnavailableIconURL string
@@ -164,6 +165,29 @@ func validateReleaseDescriptionSource(source releaseDescriptionSource, repositor
 		if err := requireAsset(variant.Archive); err != nil {
 			return err
 		}
+		for _, native := range []struct {
+			name, format string
+			sboms        *releaseManifestSbomFiles
+		}{
+			{variant.Deb, "deb", variant.Sboms.Deb}, {variant.RPM, "rpm", variant.Sboms.RPM},
+			{variant.ArchLinux, "archlinux", variant.Sboms.ArchLinux}, {variant.APK, "apk", variant.Sboms.APK},
+		} {
+			if (native.name == "") != (native.sboms == nil) {
+				return fmt.Errorf("release variant %s has incomplete Linux package SBOMs", key)
+			}
+			if native.name != "" {
+				var edition sys.Edition
+				if err := edition.Set(variant.Edition); err != nil {
+					return err
+				}
+				if !supportsLinuxPackageFormat(&bib.Platform{Os: targetOs, Arch: architecture, Edition: edition}, native.format) || !strings.HasSuffix(native.name, linuxPackageExtension(native.format)) {
+					return fmt.Errorf("invalid Linux package platform or format: %s", key)
+				}
+				if err := requireAsset(native.name); err != nil {
+					return err
+				}
+			}
+		}
 		if variant.Installer != "" {
 			platform := &bib.Platform{Os: targetOs, Arch: architecture, Edition: sys.EditionGeneric}
 			if variant.Edition != "generic" || !supportsMSI(platform) && !supportsPKG(platform) {
@@ -180,7 +204,7 @@ func validateReleaseDescriptionSource(source releaseDescriptionSource, repositor
 				return err
 			}
 		}
-		for _, sboms := range []*releaseManifestSbomFiles{variant.Sboms.Archive, variant.Sboms.Installer, variant.Sboms.Image} {
+		for _, sboms := range []*releaseManifestSbomFiles{variant.Sboms.Archive, variant.Sboms.Installer, variant.Sboms.Image, variant.Sboms.Deb, variant.Sboms.RPM, variant.Sboms.ArchLinux, variant.Sboms.APK} {
 			if sboms == nil {
 				continue
 			}
@@ -207,6 +231,14 @@ func validateReleaseDescriptionSource(source releaseDescriptionSource, repositor
 			return fmt.Errorf("source bundle version does not match release %s", tag)
 		}
 		if err := requireAsset(manifest.SourceBundle); err != nil {
+			return err
+		}
+	}
+	if manifest.SourceWithWebUIBundle != "" {
+		if manifest.SourceWithWebUIBundle != "bifroest-"+tag+"-source-with-webui-bundle.tzst" {
+			return fmt.Errorf("source-with-webui bundle version does not match release %s", tag)
+		}
+		if err := requireAsset(manifest.SourceWithWebUIBundle); err != nil {
 			return err
 		}
 	}
@@ -240,6 +272,10 @@ func releaseDescriptionPackageIcon(name string) (filename, format string, err er
 		return "deb.github.svg", "DEB", nil
 	case strings.HasSuffix(name, ".rpm"):
 		return "rpm.github.svg", "RPM", nil
+	case strings.HasSuffix(name, ".pkg.tar.zst"):
+		return "archlinux.github.svg", "Arch", nil
+	case strings.HasSuffix(name, ".apk"):
+		return "apk.github.svg", "APK", nil
 	default:
 		return "", "", fmt.Errorf("unsupported release package format %q", name)
 	}
@@ -248,7 +284,7 @@ func releaseDescriptionPackageIcon(name string) (filename, format string, err er
 func releaseDescriptionPackageNames(variant releaseManifestVariant) []string {
 	var names []string
 	// Installers precede portable archives: PKG/TGZ on macOS, MSI/ZIP on Windows.
-	for _, name := range []string{variant.Installer, variant.Archive} {
+	for _, name := range []string{variant.Deb, variant.RPM, variant.ArchLinux, variant.APK, variant.Installer, variant.Archive} {
 		if name != "" {
 			names = append(names, name)
 		}
@@ -267,9 +303,6 @@ func newReleaseDescriptionView(source releaseDescriptionSource) (releaseDescript
 		return "https://github.com/" + manifest.Project + "/releases/download/" + url.PathEscape(manifest.Version) + "/" + url.PathEscape(name)
 	}
 	view.ChecksumsURL = assetURL(manifest.ChecksumAsset)
-	if manifest.SourceBundle != "" {
-		view.SourceBundleURL = assetURL(manifest.SourceBundle)
-	}
 	view.ManifestURL = assetURL(manifest.ManifestAsset)
 	variants := make(map[string]releaseManifestVariant)
 	architectures := make(map[sys.Arch]bool)
@@ -299,6 +332,19 @@ func newReleaseDescriptionView(source releaseDescriptionSource) (releaseDescript
 	table := releaseDescriptionTable{
 		OperatingSystems: []string{"Linux", "macOS", "Windows"},
 		SeparatorIconURL: releaseDescriptionSeparatorIconURL,
+	}
+	for _, bundle := range []struct {
+		name, icon, alt, title string
+	}{
+		{manifest.SourceBundle, "source.github.svg", "SRC", "Download complete TZST source bundle (Go + Bun; all platforms)"},
+		{manifest.SourceWithWebUIBundle, "source-webui.github.svg", "WEB", "Download TZST source bundle with prepared WebUI (no Bun; all platforms)"},
+	} {
+		if bundle.name != "" {
+			table.SourceBundles = append(table.SourceBundles, releaseDescriptionLink{
+				URL: assetURL(bundle.name), IconURL: releaseDescriptionIconBaseURL + bundle.icon,
+				Alt: bundle.alt, Title: bundle.title, Width: releaseDescriptionIconSize,
+			})
+		}
 	}
 	for _, arch := range arches {
 		row := releaseDescriptionRow{Architecture: arch.String()}
@@ -365,9 +411,6 @@ func newReleaseDescriptionView(source releaseDescriptionSource) (releaseDescript
 func renderReleaseDescription(view releaseDescriptionView) string {
 	var output strings.Builder
 	fmt.Fprintf(&output, "## Downloads\n\n[Installation and platform details](%s) · [SHA-256 checksums](%s) · [Release manifest](%s)\n\n", view.DocsURL, view.ChecksumsURL, view.ManifestURL)
-	if view.SourceBundleURL != "" {
-		fmt.Fprintf(&output, "[Complete offline source bundle (.tzst)](%s)\n\n", view.SourceBundleURL)
-	}
 	fmt.Fprintf(&output, "Each cell shows **Generic | Extended**, with all available package formats on each side. <picture><img src=\"%s\" width=\"16\" height=\"16\" alt=\"○\"></picture> means not available.\n\n", view.UnavailableIconURL)
 	output.WriteString(string(view.DownloadTable))
 	if len(view.PullCommands) > 0 {

@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+# APK's pre-deinstall hook is distinct from its pre-upgrade hook.
+if [ -x /usr/bin/bifroest ]; then
+    /usr/bin/bifroest service remove --serviceManager=openrc --serviceScope=system --serviceName=bifroest || {
+        echo "Bifroest OpenRC service was modified or could not be removed; review its remaining registration manually." >&2
+    }
+fi

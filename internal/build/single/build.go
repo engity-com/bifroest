@@ -19,6 +19,7 @@ import (
 	bib "github.com/engity-com/bifroest/internal/build"
 	"github.com/engity-com/bifroest/internal/build/binary"
 	"github.com/engity-com/bifroest/internal/build/browser"
+	"github.com/engity-com/bifroest/internal/build/browsergo"
 	"github.com/engity-com/bifroest/internal/build/fileutil"
 	"github.com/engity-com/bifroest/internal/build/licensing"
 	"github.com/engity-com/bifroest/internal/build/resources"
@@ -176,13 +177,19 @@ func Run(ctx context.Context, options Options) error {
 	if err != nil {
 		return err
 	}
-	if !options.SkipWebInstall {
-		if err := web(ctx, revision, mode, "--no-install", "scripts/install.ts"); err != nil {
+	if sourcebundle.HasWebUI(os.DirFS(".")) {
+		if err := browsergo.Finalize(ctx, revision); err != nil {
 			return err
 		}
-	}
-	if err := web(ctx, revision, mode, "run", "build:app"); err != nil {
-		return err
+	} else {
+		if !options.SkipWebInstall {
+			if err := web(ctx, revision, mode, "--no-install", "scripts/install.ts"); err != nil {
+				return err
+			}
+		}
+		if err := web(ctx, revision, mode, "run", "build:app"); err != nil {
+			return err
+		}
 	}
 	_, browserRaw, err := browser.ReadVerified(os.DirFS("."), revision, false)
 	if err != nil {

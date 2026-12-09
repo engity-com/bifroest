@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+# Use the CLI's registration/ownership rules, including in an offline chroot.
+# False means "do not enable/start", never "disable/stop an existing service".
+if [ -x /usr/bin/bifroest ]; then
+    /usr/bin/bifroest service install --serviceManager=systemd --serviceScope=system \
+        --serviceName=bifroest --configuration=/etc/engity/bifroest/configuration.yaml \
+        --enabled=false --start=false || {
+        echo "Bifroest service registration was preserved or could not be prepared; review 'bifroest service install --enabled=false --start=false' manually." >&2
+    }
+fi

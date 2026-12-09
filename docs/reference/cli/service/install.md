@@ -1,16 +1,10 @@
 ---
-description: Install Bifröst as a Windows service or macOS LaunchDaemon.
+description: Install Bifröst through Linux systemd/OpenRC, Windows SCM or macOS launchd.
 ---
 
 # `bifroest service install`
 
-Installs Bifröst as an automatically started Windows service or macOS LaunchDaemon. On macOS, Bifröst copies its current executable to `/Library/PrivilegedHelperTools/com.engity.bifroest` and creates `/Library/LaunchDaemons/com.engity.bifroest.plist` directly from the CLI.
-
-This also works after PKG installation. Installing from `/Library/Engity/Bifroest/bifroest` associates the service with that package for future updates and removal. Explicitly installing from another executable makes the service manually managed; PKG updates do not adopt it.
-
-```shell
-bifroest service install --start=false
-```
+Installs the service, enables autostart and starts it by default.
 
 ## Syntax
 
@@ -24,55 +18,69 @@ None.
 
 Includes [all general flags](../index.md#general-flags).
 
-<<flag("serviceName", "string", default="engity-bifroest", id_prefix="service-install-", heading=3)>>
-Name of the service on Windows. This flag is not available on macOS, where the fixed LaunchDaemon label is `com.engity.bifroest`.
+<<flag("serviceName", "string", default="<os specific>", id_prefix="service-install-", heading=3)>>
+Service name:
+
+* Linux: `bifroest` (without `.service`)
+* macOS: unavailable; fixed label `com.engity.bifroest`
+* Windows: `engity-bifroest`
+
+<<flag("serviceManager", "auto | systemd | openrc", default="auto", id_prefix="service-install-", heading=3)>>
+Linux only. `auto` reuses the saved manager or detects the active init system. Select explicitly for offline installation.
+
+<<flag("serviceScope", "system | user", default="system", id_prefix="service-install-", heading=3)>>
+Linux only. `system` requires root; `user` manages the current user's service without elevation. See [user-service prerequisites](../../../setup/linux.md#named-instances-and-user-services).
+
+<<flag("serviceDirectory", "File Path", default="<backend and scope specific>", id_prefix="service-install-", heading=3)>>
+Linux only. Unit/init-script directory; the executable stays in place.
+
+| Manager | System default | User default |
+| --- | --- | --- |
+| systemd | `/etc/systemd/system` | `$XDG_CONFIG_HOME/systemd/user` |
+| OpenRC | `/etc/init.d` | `$XDG_CONFIG_HOME/rc/init.d` |
+
+`XDG_CONFIG_HOME` defaults to `~/.config`. If omitted, package-owned definitions are reused where available. Changing an existing registration's settings requires removal/reinstallation.
 
 <<flag("displayName", "string", default="Engity's Bifröst", id_prefix="service-install-", heading=3)>>
-Display name in Windows service listings. Unavailable on macOS.
+Windows only. Display name in service listings.
 
 <<flag("configuration", ref("File Path", "../../data-type.md#file-path", ref("Configuration", "../../configuration.md")), default="<os specific>", aliases=["c"], id_prefix="service-install-", heading=3)>>
-Configuration file used by the installed service. On macOS, the file must be below `/Library/Application Support/Engity/Bifroest`, owned by `root:wheel`, have no ACL and use permissions no broader than `0640`. The macOS default is `/Library/Application Support/Engity/Bifroest/configuration.yaml`.
+Configuration file used by the service. Defaults:
 
-The Windows default is `C:\ProgramData\Engity\Bifroest\configuration.yaml`.
+* Linux (system): `/etc/engity/bifroest/configuration.yaml`
+* Linux (user): `$XDG_CONFIG_HOME/engity/bifroest/configuration.yaml`
+* macOS: `/Library/Application Support/Engity/Bifroest/configuration.yaml`
+* Windows: `C:\ProgramData\Engity\Bifroest\configuration.yaml`
+
+See the platform's [installation guide](../../../setup/index.md) for ownership and permission requirements.
+
+<<flag("enabled", "bool", default=True, id_prefix="service-install-", heading=3)>>
+Enables autostart independently of `--start`. False leaves a new service without autostart; on Linux it preserves an existing instance's policy. To disable autostart explicitly, use [`service disable`](disable.md).
+
+On Windows, false selects **Manual**, not Disabled, allowing explicit startup.
 
 <<flag("start", "bool", default=True, id_prefix="service-install-", heading=3)>>
-Starts the service immediately after installation. Use `--start=false` to install it without starting it. The default behavior is equivalent to subsequently calling [`bifroest service start`](start.md).
+Starts the service immediately. False skips startup independently of `--enabled`.
 
 <<flag("watch", "off | preserve | reconnect | reuse", default="off", id_prefix="service-install-", heading=3)>>
-Stores the selected [watch mode](../serve.md#run-flag-watch) in the Windows SCM command line or macOS LaunchDaemon arguments. A bare flag selects `preserve`. `false`, `no` and `0` disable watching. Reinstalling without this flag disables watching; it is not a Bifröst YAML setting.
+Stores the [watch mode](../serve.md#run-flag-watch) in the service arguments. A bare flag selects `preserve`.
 
 ## Output
 
-Registers the platform service and, by default, starts it. Errors are logged to stderr and return a nonzero exit status. There is no structured `--format` output.
+Errors go to stderr and return a nonzero exit status.
 
 ## Examples
 
-### Install on Windows before starting
+Install a Linux user service without enabling or starting it:
 
-1. Prepare the Windows [host configuration](../../../setup/windows.md#manual-zip-installation).
-2. In an elevated PowerShell terminal, install without immediate startup:
-
-    ```powershell
-    bifroest service install --configuration "C:\ProgramData\Engity\Bifroest\configuration.yaml" --start=false
-    ```
-
-3. Start the installed service:
-
-    ```powershell
-    bifroest service start
-    ```
-
-### Install a macOS LaunchDaemon
-
-1. Prepare the protected configuration described in [macOS host installation](../../../setup/macos.md#installation).
-2. Install and start the daemon:
-
-    ```shell
-    sudo ./bifroest service install
-    ```
+```sh
+bifroest service install --serviceScope=user --serviceManager=systemd --serviceName=bifroest-dev --enabled=false --start=false
+```
 
 ## Availability
 
-<<cli_availability(linux=False)>>
+<<cli_availability()>>
 
-Requires an elevated Administrator terminal on Windows and root privileges on macOS.
+* Linux: root for system scope; current user for user scope
+* macOS: root
+* Windows: elevated Administrator terminal

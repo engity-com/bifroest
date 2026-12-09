@@ -27,17 +27,18 @@ const preparedImagesDirectory = "prepared-images"
 
 // This is a same-run CI handoff, not a public release artifact format.
 type preparedPackages struct {
-	SchemaVersion      int                       `json:"schemaVersion"`
-	Project            string                    `json:"project"`
-	Version            string                    `json:"version"`
-	Revision           string                    `json:"revision"`
-	Vendor             string                    `json:"vendor"`
-	BuildTime          time.Time                 `json:"buildTime"`
-	Stages             buildStages               `json:"stages"`
-	Platforms          []string                  `json:"platforms"`
-	Files              map[string]string         `json:"files"`
-	Artifacts          []preparedPackageArtifact `json:"artifacts"`
-	SourceBundleSHA256 string                    `json:"sourceBundleSHA256,omitempty"`
+	SchemaVersion               int                       `json:"schemaVersion"`
+	Project                     string                    `json:"project"`
+	Version                     string                    `json:"version"`
+	Revision                    string                    `json:"revision"`
+	Vendor                      string                    `json:"vendor"`
+	BuildTime                   time.Time                 `json:"buildTime"`
+	Stages                      buildStages               `json:"stages"`
+	Platforms                   []string                  `json:"platforms"`
+	Files                       map[string]string         `json:"files"`
+	Artifacts                   []preparedPackageArtifact `json:"artifacts"`
+	SourceBundleSHA256          string                    `json:"sourceBundleSHA256,omitempty"`
+	SourceWithWebUIBundleSHA256 string                    `json:"sourceWithWebUIBundleSHA256,omitempty"`
 }
 
 type preparedPackageArtifact struct {
@@ -68,12 +69,18 @@ func (this *build) preparedPackageContext(ctx context.Context) (preparedPackages
 	result := preparedPackages{
 		SchemaVersion: 1, Project: this.repo.String(), Version: bc.version.String(),
 		Revision: bc.revision, Vendor: bc.vendor, BuildTime: bc.time,
-		Stages:             slices.Clone(stages),
-		SourceBundleSHA256: gos.Getenv("BIFROEST_SOURCE_BUNDLE_SHA256"),
+		Stages:                      slices.Clone(stages),
+		SourceBundleSHA256:          gos.Getenv("BIFROEST_SOURCE_BUNDLE_SHA256"),
+		SourceWithWebUIBundleSHA256: gos.Getenv("BIFROEST_SOURCE_WITH_WEBUI_BUNDLE_SHA256"),
 	}
 	if result.SourceBundleSHA256 != "" {
 		if raw, err := hex.DecodeString(result.SourceBundleSHA256); err != nil || len(raw) != 32 {
 			return preparedPackages{}, fmt.Errorf("invalid source bundle digest for package handoff")
+		}
+	}
+	if result.SourceWithWebUIBundleSHA256 != "" {
+		if raw, err := hex.DecodeString(result.SourceWithWebUIBundleSHA256); err != nil || len(raw) != 32 {
+			return preparedPackages{}, fmt.Errorf("invalid source-with-webui bundle digest for package handoff")
 		}
 	}
 	for p := range this.distributablePlatforms(this.testing) {
@@ -166,7 +173,8 @@ func (this *build) loadPreparedPackages(ctx context.Context) (buildArtifacts, er
 	if plan.SchemaVersion != expected.SchemaVersion || plan.Project != expected.Project ||
 		plan.Version != expected.Version || plan.Revision != expected.Revision || plan.Vendor != expected.Vendor ||
 		!plan.BuildTime.Equal(expected.BuildTime) || !slices.Equal(plan.Stages, expected.Stages) ||
-		!slices.Equal(plan.Platforms, expected.Platforms) || plan.SourceBundleSHA256 != expected.SourceBundleSHA256 {
+		!slices.Equal(plan.Platforms, expected.Platforms) || plan.SourceBundleSHA256 != expected.SourceBundleSHA256 ||
+		plan.SourceWithWebUIBundleSHA256 != expected.SourceWithWebUIBundleSHA256 {
 		return nil, fmt.Errorf("prepared packages do not match the expected build")
 	}
 	if !maps.Equal(files, plan.Files) {
@@ -247,7 +255,9 @@ func (this *build) validatePreparedPackageArtifacts(plan preparedPackages) error
 		seen[key] = true
 		switch entry.Type {
 		case buildArtifactTypeSourceBundle:
-			if plan.SourceBundleSHA256 == "" || entry.Filename != "bifroest-"+plan.Version+"-source-bundle.tzst" ||
+			valid := plan.SourceBundleSHA256 != "" && entry.Filename == "bifroest-"+plan.Version+"-source-bundle.tzst" ||
+				plan.SourceWithWebUIBundleSHA256 != "" && entry.Filename == "bifroest-"+plan.Version+"-source-with-webui-bundle.tzst"
+			if !valid ||
 				entry.Platform != (preparedPackagePlatform{}) {
 				return fmt.Errorf("invalid prepared source bundle")
 			}
@@ -256,6 +266,12 @@ func (this *build) validatePreparedPackageArtifacts(plan preparedPackages) error
 				return fmt.Errorf("duplicate prepared archive for %s", entry.Platform)
 			}
 			archives[entry.Platform.String()] = true
+		case buildArtifactTypeDEB, buildArtifactTypeRPM, buildArtifactTypeArchLinux, buildArtifactTypeAPK:
+			p := bib.Platform(entry.Platform)
+			native, _ := nativeLinuxPackage(entry.Type)
+			if !supportsLinuxPackageFormat(&p, native.format) || entry.Filename != p.FilenamePrefix(this.prefix)+linuxPackageExtension(native.format) {
+				return fmt.Errorf("invalid prepared Linux package for %s", p)
+			}
 		case buildArtifactTypeMSI, buildArtifactTypePKG:
 			p := bib.Platform(entry.Platform)
 			extension, supported := ".msi", supportsMSI(&p)
@@ -269,6 +285,24 @@ func (this *build) validatePreparedPackageArtifacts(plan preparedPackages) error
 		}
 	}
 	for p := range this.distributablePlatforms(this.testing) {
+		for _, native := range linuxPackageFormats {
+			if !plan.Stages.contains(native.stage) || !supportsLinuxPackageFormat(p, native.format) {
+				continue
+			}
+			name := p.FilenamePrefix(this.prefix) + linuxPackageExtension(native.format)
+			entry, found := fileEntries[name]
+			if !found || entry.Type != native.kind || entry.Platform != preparedPackagePlatform(*p) {
+				return fmt.Errorf("missing or invalid prepared Linux package %s", name)
+			}
+			if plan.Stages.contains(buildStageSbom) {
+				for _, suffix := range []string{".spdx.json", ".cdx.json"} {
+					sbom, found := fileEntries[name+suffix]
+					if !found || sbom.Type != buildArtifactTypeSbom || sbom.Platform != entry.Platform {
+						return fmt.Errorf("missing or invalid Linux package SBOM %s", name+suffix)
+					}
+				}
+			}
+		}
 		if plan.Stages.contains(buildStageMSI) && supportsMSI(p) && !installers[p.String()] {
 			return fmt.Errorf("missing prepared MSI for %s", p)
 		}
@@ -301,6 +335,10 @@ func (this *build) validatePreparedPackageArtifacts(plan preparedPackages) error
 	if plan.SourceBundleSHA256 != "" && plan.Stages.contains(buildStageArchive) &&
 		!seen["bifroest-"+plan.Version+"-source-bundle.tzst"] {
 		return fmt.Errorf("missing prepared source bundle")
+	}
+	if plan.SourceWithWebUIBundleSHA256 != "" && plan.Stages.contains(buildStageArchive) &&
+		!seen["bifroest-"+plan.Version+"-source-with-webui-bundle.tzst"] {
+		return fmt.Errorf("missing prepared source-with-webui bundle")
 	}
 	if plan.Stages.contains(buildStageDigest) {
 		if err := this.validatePreparedPackageManifest(plan, fileEntries); err != nil {
@@ -343,6 +381,21 @@ func (this *build) validatePreparedPackageManifest(plan preparedPackages, entrie
 		}
 	} else if manifest.SourceBundle != "" {
 		return fmt.Errorf("unexpected source bundle in release manifest")
+	}
+	if plan.SourceWithWebUIBundleSHA256 != "" {
+		if manifest.SourceWithWebUIBundle != "bifroest-"+plan.Version+"-source-with-webui-bundle.tzst" {
+			return fmt.Errorf("source-with-webui bundle is missing from the release manifest")
+		}
+		entry, found := entries[manifest.SourceWithWebUIBundle]
+		if !found || entry.Type != buildArtifactTypeSourceBundle {
+			return fmt.Errorf("source-with-webui bundle is not a prepared source artifact")
+		}
+		digest, err := sha256File(filepath.Join(directory, entry.Filename))
+		if err != nil || digest != "sha256:"+plan.SourceWithWebUIBundleSHA256 {
+			return fmt.Errorf("prepared WebUI source bundle differs from its browser-job input")
+		}
+	} else if manifest.SourceWithWebUIBundle != "" {
+		return fmt.Errorf("unexpected source-with-webui bundle in release manifest")
 	}
 	for _, asset := range manifest.Assets {
 		entry, found := entries[asset.Name]

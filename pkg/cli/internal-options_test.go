@@ -84,7 +84,7 @@ func TestInstallerPreparationFlagIsDarwinOnlyAndAbsentFromServiceHelp(t *testing
 	app := NewApplication[clibase.NoOptions](nil, "", nil).MustCreate()
 	t.Cleanup(func() { require.NoError(t, app.Close()) })
 	service, found := app.CommandOfProfile("service", common.ProfileExecutable)
-	if runtime.GOOS != "darwin" && runtime.GOOS != "windows" {
+	if runtime.GOOS != "darwin" && runtime.GOOS != "windows" && runtime.GOOS != "linux" {
 		require.False(t, found)
 		return
 	}

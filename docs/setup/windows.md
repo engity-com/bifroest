@@ -30,7 +30,7 @@ Neither format needs additional shared libraries.
 
 <<package_downloads("windows")>>
 
-Use the SBOMs on the same row as your download: an MSI installer and a ZIP package have different contents and their own inventories. Verify the package with [the SHA-256 checksum file](<<release_asset_url("bifroest-checksums.txt")>>).
+Downloads and SBOMs show **Generic | Extended**. MSI and ZIP have their own inventories. Verify your download with [the SHA-256 checksums](<<release_asset_url("bifroest-checksums.txt")>>).
 
 ## MSI installation
 

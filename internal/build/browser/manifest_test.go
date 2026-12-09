@@ -6,6 +6,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"os"
+	"slices"
+	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -31,6 +33,41 @@ func fixture(t *testing.T) (*Manifest, []byte) {
 	m, err := Decode(raw)
 	require.NoError(t, err)
 	return m, raw
+}
+
+func TestDistributionVersionsRemainTruthfulAndIntegrityChecksStayEnabled(t *testing.T) {
+	m, _ := fixture(t)
+	m.Bun, m.Go = "1.5.0", "go1.26.9"
+	for i := range m.Components {
+		if m.Components[i].Ecosystem == "go-runtime" {
+			m.Components[i].Version = "1.26.9"
+		}
+	}
+	require.Error(t, m.Validate())
+	t.Setenv("BIFROEST_SKIP_TOOL_VERSION_CHECKS", "1")
+	require.NoError(t, m.Validate())
+	m.Go = "go1.26.9 (distribution compiler build)"
+	require.NoError(t, m.Validate(), "retain the complete distribution compiler identity")
+	m.Assets[0].SHA256 = "tampered"
+	require.Error(t, m.Validate())
+	m.Assets[0].SHA256 = strings.Repeat("0", 64)
+	m.Components = append(m.Components, Component{Ecosystem: "go-runtime", Name: "Go runtime and standard library",
+		Version: "1.27.4", License: "BSD-3-Clause", LicenseTextSource: "wrong compiler", Artifacts: []string{"go-wasm-exec.js"}})
+	require.Error(t, m.Validate(), "skip must not break compiler/runtime inventory pairing")
+}
+
+func TestPreparedUIHasNoCompilerRuntimeWasmOrGoLicenseMetadata(t *testing.T) {
+	m, _ := fixture(t)
+	m.Schema, m.Go = PreparedSchema, ""
+	m.Assets = slices.DeleteFunc(m.Assets, func(file File) bool { return GoAsset(file.Name) })
+	m.Assets = append(m.Assets, File{Name: "frontend-licenses.txt",
+		SHA256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"})
+	require.NoError(t, m.Validate())
+	for _, name := range []string{"browser-key.wasm", "browser-evidence.wasm.gz", "go-wasm-exec.js", "browser-key-components.json", "third-party-licenses.txt"} {
+		clone := *m
+		clone.Assets = append(slices.Clone(m.Assets), File{Name: name, SHA256: strings.Repeat("0", 64)})
+		require.Error(t, clone.Validate(), name)
+	}
 }
 
 func TestBrowserBuildManifestBoundsAndExactInventory(t *testing.T) {

@@ -11,6 +11,9 @@ func ReadVerified(root fs.FS, revision string, requireClean bool) (*Manifest, []
 	if err != nil {
 		return nil, nil, fmt.Errorf("build frontend first with mise run build:web: %w", err)
 	}
+	if manifest.Schema != "bifroest-browser-build-v2" {
+		return nil, nil, fmt.Errorf("browser Go outputs have not been rebuilt")
+	}
 	if manifest.Revision != revision {
 		return nil, nil, fmt.Errorf("browser build revision differs from binary revision")
 	}

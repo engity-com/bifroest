@@ -30,3 +30,19 @@ func TestCatalogRejectsAmbiguousAndExecutableValues(t *testing.T) {
 		}
 	}
 }
+
+func TestGoReleaseRetainsDistributionCompilerIdentitiesSeparately(t *testing.T) {
+	for input, expected := range map[string]string{
+		"go1.26.9":                       "1.26.9",
+		"go1.26.11 (distribution build)": "1.26.11",
+		"go1.26.11-distro.2":             "1.26.11",
+		"go1.26.11 X:boringcrypto":       "1.26.11",
+		"go1.26.11\ninjected":            "",
+		"not-a-go-version":               "",
+		"go1.26.11unreviewed":            "",
+	} {
+		if actual := GoRelease(input); actual != expected {
+			t.Fatalf("%q: got %q, want %q", input, actual, expected)
+		}
+	}
+}

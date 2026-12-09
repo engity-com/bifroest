@@ -1,10 +1,11 @@
-# Single source of truth for MISE-managed tool versions.
-# Tool names are the suffix after tool_version_; aliases live in mise.toml.
+# Single source of truth for build-tool versions.
+# MISE aliases live in mise.toml; go_licenses is built from isolated vendored sources.
 tool_version_go: "1.27.4"
 tool_version_golangci_lint: "v2.15.0"
 tool_version_gotestsum: "1.13.0"
 tool_version_go_licenses: "2.0.1"
 tool_version_syft: "1.57.2"
+tool_version_nfpm: "2.49.0"
 tool_version_python: "3.15"
 tool_version_docker_cli: "29.10.1"
 tool_version_kind: "0.33.0"

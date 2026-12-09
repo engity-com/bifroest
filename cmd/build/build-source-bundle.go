@@ -16,14 +16,25 @@ import (
 // Stage the exact input archive, never recreate it from a consumer's filtered
 // working tree. The normal artifact pipeline then hashes and publishes it.
 func (this *build) stageSourceBundle(ctx context.Context) (*buildArtifact, error) {
-	filename := os.Getenv("BIFROEST_SOURCE_BUNDLE_ARCHIVE")
+	return this.stageSourceBundleVariant(ctx, false)
+}
+
+func (this *build) stageSourceBundleVariant(ctx context.Context, withWebUI bool) (*buildArtifact, error) {
+	prefix, suffix := "BIFROEST_SOURCE_BUNDLE", "-source-bundle.tzst"
+	if withWebUI {
+		prefix, suffix = "BIFROEST_SOURCE_WITH_WEBUI_BUNDLE", "-source-with-webui-bundle.tzst"
+	}
+	filename := os.Getenv(prefix + "_ARCHIVE")
 	if filename == "" {
+		if withWebUI && os.Getenv(prefix+"_SHA256") == "" {
+			return nil, nil
+		}
 		if _, err := os.Stat(sourcebundle.Filename); err == nil {
 			return nil, fmt.Errorf("packaging a source snapshot requires the exact source bundle archive")
 		}
 		return nil, nil
 	}
-	expected := os.Getenv("BIFROEST_SOURCE_BUNDLE_SHA256")
+	expected := os.Getenv(prefix + "_SHA256")
 	if len(expected) != 64 {
 		return nil, fmt.Errorf("source bundle SHA256 is required for packaging")
 	}
@@ -39,7 +50,7 @@ func (this *build) stageSourceBundle(ctx context.Context) (*buildArtifact, error
 		snapshot.SourceDateEpoch != bc.time.Unix() || snapshot.Dirty {
 		return nil, fmt.Errorf("source bundle metadata does not match the release")
 	}
-	name := "bifroest-" + snapshot.Version + "-source-bundle.tzst"
+	name := "bifroest-" + snapshot.Version + suffix
 	if filepath.Base(filename) != name {
 		return nil, fmt.Errorf("unexpected source bundle filename")
 	}

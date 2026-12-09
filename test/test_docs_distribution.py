@@ -13,10 +13,16 @@ from xml.etree import ElementTree
 import jinja2
 import markdown
 from material.extensions.emoji import to_svg, twemoji
+from mkdocs.structure.toc import get_toc
 
 
 ROOT = Path(__file__).resolve().parents[1]
 SVG = '{http://www.w3.org/2000/svg}'
+PACKAGE_SUBJECTS = ('deb', 'rpm', 'archlinux', 'apk', 'installer', 'archive')
+TABBED_CONFIG = {
+    'alternate_style': True,
+    'slugify': run_path(str(ROOT / 'docs/.theme/hooks/main.py'))['tab_slugify'],
+}
 
 
 class MacroEnvironment:
@@ -33,9 +39,17 @@ class MacroEnvironment:
 
 def rendered_table(source):
     return ElementTree.fromstring(markdown.markdown(
-        source, extensions=['extra', 'pymdownx.emoji'],
-        extension_configs={'pymdownx.emoji': {'emoji_index': twemoji, 'emoji_generator': to_svg}},
+        source, extensions=['extra', 'pymdownx.emoji', 'pymdownx.tabbed'],
+        extension_configs={
+            'pymdownx.emoji': {'emoji_index': twemoji, 'emoji_generator': to_svg},
+            'pymdownx.tabbed': TABBED_CONFIG,
+        },
     ))
+
+
+def rendered_package_tables(source):
+    root = rendered_table(source)
+    return [root] if root.tag == 'table' else root.findall('.//table[@data-kind="package_downloads"]')
 
 
 class DocsDistributionTest(TestCase):
@@ -55,26 +69,29 @@ class DocsDistributionTest(TestCase):
         self.addCleanup(directory.cleanup)
         self.directory = Path(directory.name)
 
-    def manifest(self, schema=2):
+    def manifest(self, schema=2, prepared=False):
         manifest = self.module['fallback_release_manifest']()
+        if not prepared:
+            manifest.pop('sourceWithWebUIBundle', None)
         manifest['schemaVersion'] = schema
         if schema == 1:
             manifest.pop('sourceBundle', None)
         names = set()
         for variant in manifest['variants']:
             if schema == 1:
-                # Historical manifests predate the optional MSI and PKG artifacts.
-                variant.pop('installer', None)
-                variant['sboms'].pop('installer', None)
+                # Historical manifests predate native packages.
+                for subject in PACKAGE_SUBJECTS[:-1]:
+                    variant.pop(subject, None)
+                    variant['sboms'].pop(subject, None)
                 variant['notice'] = variant['archive'].rsplit('.', 1)[0] + '.third-party-notices.txt'
                 names.add(variant['notice'])
-            names.add(variant['archive'])
-            if variant.get('installer'):
-                names.add(variant['installer'])
+            names.update(variant[subject] for subject in PACKAGE_SUBJECTS if variant.get(subject))
             for subject in variant['sboms'].values():
                 names.update(subject.values())
         if manifest.get('sourceBundle'):
             names.add(manifest['sourceBundle'])
+        if manifest.get('sourceWithWebUIBundle'):
+            names.add(manifest['sourceWithWebUIBundle'])
         manifest['assets'] = [{'name': name} for name in sorted(names)]
         return manifest
 
@@ -98,12 +115,25 @@ class DocsDistributionTest(TestCase):
             block_start_string='<%', block_end_string='%>', undefined=jinja2.StrictUndefined,
         ).from_string(source).render(**(self.macros if macros is None else macros))
 
+    def source_builds_contents(self):
+        source = self.render_page('setup/source-builds.md')
+        source = re.sub(r'^---\n.*?\n---\n', '', source, count=1, flags=re.DOTALL)
+        renderer = markdown.Markdown(
+            extensions=['extra', 'toc', 'pymdownx.superfences', 'pymdownx.tabbed', 'pymdownx.snippets'],
+            extension_configs={'pymdownx.tabbed': TABBED_CONFIG, 'toc': {'toc_depth': 3},
+                               'pymdownx.snippets': {'base_path': [str(ROOT)], 'check_paths': True}},
+        )
+        content = renderer.convert(source)
+        page = SimpleNamespace(file=SimpleNamespace(src_uri='setup/source-builds.md'),
+                               toc=get_toc(renderer.toc_tokens))
+        return page, content
+
     def test_manifest_without_notice_assets_matches_the_published_inventory(self):
         manifest = self.manifest()
         self.write_manifest(manifest)
         self.assertEqual(manifest, self.module['load_release_manifest']())
         self.assertEqual(14, len(manifest['variants']))
-        self.assertEqual(75, len(manifest['assets']))
+        self.assertEqual(183, len(manifest['assets']))
         self.assertFalse(any('notice' in variant for variant in manifest['variants']))
 
     def test_published_v1_manifests_remain_readable_without_inventing_msi_or_notice_downloads(self):
@@ -145,13 +175,13 @@ class DocsDistributionTest(TestCase):
                     edition = half.attrib['data-edition']
                     variant = next((v for v in manifest['variants']
                                     if (v['os'], v['architecture'], v['edition']) == (target_os, arch, edition)), {})
-                    expected = [variant[key] for key in ('installer', 'archive') if variant.get(key)]
+                    expected = [variant[key] for key in PACKAGE_SUBJECTS if variant.get(key)]
                     links = half.findall('a')
                     self.assertEqual(expected, [link.attrib['href'].rsplit('/', 1)[-1] for link in links])
                     for link in links:
                         self.assertEqual(link.attrib['title'], link.attrib['aria-label'])
                         self.assertRegex(link.attrib['title'],
-                                         r'^Download Bifröst (Generic|Extended) (MSI installer|PKG installer|ZIP package|TGZ package) for (Linux|macOS|Windows) ' + arch + '$')
+                                         r'^Download Bifröst (Generic|Extended) (MSI installer|PKG installer|ZIP package|TGZ package|DEB package|RPM package|Arch package|APK package) for (Linux|macOS|Windows) ' + arch + '$')
                         icon = link.find(SVG + 'svg')
                         self.assertIsNone(icon.find(SVG + 'title'))
                         self.assertEqual('true', icon.attrib['aria-hidden'])
@@ -169,14 +199,14 @@ class DocsDistributionTest(TestCase):
                         self.assertEqual('true', marker.find(SVG + 'svg').attrib['aria-hidden'])
                     children = list(half)
                     icons = [child if child.tag == SVG + 'svg' else child.find(SVG + 'svg') for child in children]
-                    self.assertEqual(32 if target_os in ('windows', 'darwin') else 16, sum(int(icon.attrib['width']) for icon in icons))
+                    self.assertEqual(80 if target_os == 'linux' else 32, sum(int(icon.attrib['width']) for icon in icons))
                     padding = lambda icon: int(icon.attrib['width']) if icon.attrib['data-icon'] == 'empty.svg' else 0
                     self.assertEqual(padding(icons[0]), padding(icons[-1]))
         expected_urls = {
             'https://github.com/engity-com/bifroest/releases/download/v1.2.3-beta1/' + variant[key]
-            for variant in manifest['variants'] for key in ('installer', 'archive') if variant.get(key)
+            for variant in manifest['variants'] for key in PACKAGE_SUBJECTS if variant.get(key)
         }
-        self.assertEqual(18, len(urls))
+        self.assertEqual(54, len(urls))
         self.assertEqual(expected_urls, set(urls))
         for forbidden in ('/latest/', '.spdx.json', '.cdx.json', 'SPDX', '.github.svg', 'align="middle"', 'ns0:'):
             self.assertNotIn(forbidden, table)
@@ -184,7 +214,7 @@ class DocsDistributionTest(TestCase):
     def test_downloads_can_be_filtered_by_operating_system(self):
         root = rendered_table(self.macros['download_matrix'](os='darwin'))
         self.assertEqual(3, len(root.findall('./tbody/tr')))
-        self.assertEqual(5, len(root.findall('.//a')))
+        self.assertEqual(6, len(root.findall('.//a')))
         self.assertNotIn('bifroest-linux-', ElementTree.tostring(root, encoding='unicode'))
         self.assertEqual(self.macros['download_matrix'](), self.macros['compatibility_matrix'](packaging='archive', downloads=True))
         with self.assertRaisesRegex(ValueError, 'archive packaging'):
@@ -206,17 +236,17 @@ class DocsDistributionTest(TestCase):
                 )
                 self.assertEqual('pkg.svg', links[0].find(SVG + 'svg').attrib['data-icon'])
         root = rendered_table(self.macros['package_downloads']('darwin'))
-        self.assertEqual(4, len(root.findall('./tbody/tr')))
+        self.assertEqual(4, len(root.findall('.//tbody/tr')))
         urls = [link.attrib['href'] for link in root.findall('.//a')]
         for arch in ['amd64', 'arm64']:
             for suffix in ['.pkg', '.pkg.spdx.json', '.pkg.cdx.json', '.tgz', '.tgz.spdx.json', '.tgz.cdx.json']:
                 self.assertTrue(any(url.endswith(f'/bifroest-darwin-{arch}-generic{suffix}') for url in urls))
 
-    def test_native_macos_pkg_has_its_own_download_and_sbom_row(self):
+    def test_native_macos_pkg_has_its_own_download_and_sbom_tab(self):
         manifest = self.manifest()
         self.write_manifest(manifest)
         root = rendered_table(self.macros['package_downloads']('darwin'))
-        self.assertEqual(4, len(root.findall('./tbody/tr')))
+        self.assertEqual(4, len(root.findall('.//tbody/tr')))
         for arch in ['amd64', 'arm64']:
             variant = next(v for v in manifest['variants'] if v['os'] == 'darwin' and v['architecture'] == arch)
             name = variant['installer']
@@ -235,37 +265,80 @@ class DocsDistributionTest(TestCase):
         manifest = self.manifest()
         self.write_manifest(manifest)
         for target_os in ['windows', 'linux', 'darwin']:
-            root = rendered_table(self.macros['package_downloads'](target_os))
-            self.assertEqual(['Architecture', 'Edition', 'Download', 'SBOM'],
-                             [cell.text for cell in root.findall('./thead/tr/th')])
-            rows = root.findall('./tbody/tr')
-            self.assertEqual({'windows': 4, 'linux': 10, 'darwin': 4}[target_os], len(rows))
-            for row in rows:
-                cells = row.findall('td')
-                if len(cells) == 4:
-                    arch, edition, download, sbom = cells
-                else:
-                    self.assertEqual(2, len(cells))
-                    download, sbom = cells
-                variant = next(v for v in manifest['variants']
-                               if (v['os'], v['architecture'], v['edition']) == (target_os, arch.find('code').text, edition.text.lower()))
-                subject = 'installer' if download.find('a').attrib['href'].endswith(('.msi', '.pkg')) else 'archive'
-                if subject == 'installer':
-                    format = 'MSI installer' if target_os == 'windows' else 'PKG installer'
-                else:
-                    format = 'ZIP package' if target_os == 'windows' else 'TGZ package'
-                description = f'Bifröst {edition.text} {format} for {self.module["Os"](target_os).display_name} {arch.find("code").text}'
-                self.assertTrue(download.find('a').attrib['href'].endswith('/' + variant[subject]))
-                self.assertEqual('Download ' + description, download.find('a').attrib['title'])
-                links = sbom.findall('./span[@class="distribution-sboms"]/a')
-                self.assertEqual(2, len(links))
-                for link, key, format in zip(links, ['spdx', 'cycloneDx'], ['SPDX', 'CycloneDX']):
-                    self.assertTrue(link.attrib['href'].endswith('/' + variant['sboms'][subject][key]))
-                    self.assertEqual(f'Download {format} SBOM for {description}', link.attrib['title'])
-                    self.assertIsNotNone(link.find(SVG + 'svg'))
-                if target_os in ('windows', 'darwin'):
-                    self.assertEqual('2', arch.attrib['rowspan'])
-                    self.assertEqual('2', edition.attrib['rowspan'])
+            with self.subTest(platform=target_os):
+                source = self.macros['package_downloads'](target_os)
+                labels = {
+                    'linux': ['DEB', 'RPM', 'Arch', 'APK', 'TGZ'],
+                    'darwin': ['PKG', 'TGZ'], 'windows': ['MSI', 'ZIP'],
+                }[target_os]
+                root = rendered_table(source)
+                self.assertEqual(labels, [label.text for label in root.findall('./div[@class="tabbed-labels"]/label')])
+                self.assertEqual(len(labels), len(root.findall('./input[@type="radio"]')))
+                tables = rendered_package_tables(source)
+                self.assertEqual(len(labels), len(tables))
+                for table in tables:
+                    self.assertEqual(['Architecture', 'Download', 'SBOMs'],
+                                     [cell.text for cell in table.findall('./thead/tr/th')])
+                    format = table.attrib['data-format']
+                    subject = {'pkg': 'installer', 'msi': 'installer',
+                               'tgz': 'archive', 'zip': 'archive'}.get(format, format)
+                    format_label = {
+                        'deb': 'DEB package', 'rpm': 'RPM package', 'archlinux': 'Arch package',
+                        'apk': 'APK package', 'pkg': 'PKG installer', 'msi': 'MSI installer',
+                        'zip': 'ZIP package', 'tgz': 'TGZ package',
+                    }[format]
+                    rows = table.findall('./tbody/tr')
+                    self.assertEqual(6 if target_os == 'linux' else 2, len(rows))
+                    self.assertEqual(len(rows), len({row.find('td/code').text for row in rows}))
+                    for row in rows:
+                        self.assertEqual(3, len(row.findall('td')))
+                        arch, download, sbom = row.findall('td')
+                        for cell in [download, sbom]:
+                            self.assertEqual(
+                                ['generic', 'extended'],
+                                [half.attrib['data-edition'] for half in cell.findall('./span/span')],
+                            )
+                            self.assertEqual(1, len(cell.findall(f'./span/{SVG}svg[@data-icon="separator.svg"]')))
+                        for edition in ['generic', 'extended']:
+                            variant = next((v for v in manifest['variants']
+                                            if (v['os'], v['architecture'], v['edition'])
+                                            == (target_os, arch.find('code').text, edition)), {})
+                            download_half = download.find(f'./span/span[@data-edition="{edition}"]')
+                            sbom_half = sbom.find(f'./span/span[@data-edition="{edition}"]')
+                            if not variant.get(subject):
+                                for half in [download_half, sbom_half]:
+                                    self.assertEqual([], half.findall('.//a'))
+                                    marker = half.find('./span[@data-supported="none"]')
+                                    self.assertIsNotNone(marker)
+                                    self.assertIn(format_label.split()[0], marker.attrib['aria-label'])
+                                continue
+                            description = f'Bifröst {edition.title()} {format_label} for {self.module["Os"](target_os).display_name} {arch.find("code").text}'
+                            link = download_half.find('a')
+                            self.assertTrue(link.attrib['href'].endswith('/' + variant[subject]))
+                            self.assertEqual('Download ' + description, link.attrib['title'])
+                            links = sbom_half.findall('a')
+                            self.assertEqual(2, len(links))
+                            for link, key, sbom_format in zip(links, ['spdx', 'cycloneDx'], ['SPDX', 'CycloneDX']):
+                                self.assertTrue(link.attrib['href'].endswith('/' + variant['sboms'][subject][key]))
+                                self.assertEqual(f'Download {sbom_format} SBOM for {description}', link.attrib['title'])
+                                self.assertIsNotNone(link.find(SVG + 'svg'))
+
+    def test_package_tab_fragments_do_not_depend_on_their_position_on_the_page(self):
+        for target_os, formats in [
+            ('linux', ['deb', 'rpm', 'arch', 'apk', 'tgz']),
+            ('darwin', ['pkg', 'tgz']),
+            ('windows', ['msi', 'zip']),
+        ]:
+            with self.subTest(platform=target_os):
+                source = ('=== "Earlier"\n\n    Unrelated content.\n\n## Packages\n\n'
+                          + self.macros['package_downloads'](target_os))
+                root = ElementTree.fromstring('<article>' + markdown.markdown(
+                    source, extensions=['extra', 'pymdownx.tabbed'],
+                    extension_configs={'pymdownx.tabbed': TABBED_CONFIG},
+                ) + '</article>')
+                ids = [element.attrib['id'] for element in root.findall('.//input[@type="radio"]')]
+                self.assertEqual(['earlier'] + ['package-' + format for format in formats], ids)
+                self.assertEqual(ids, [label.attrib['for'] for label in root.findall('.//label')])
 
     def test_image_details_group_both_sbom_formats_in_one_column(self):
         manifest = self.manifest()
@@ -493,7 +566,8 @@ class DocsDistributionTest(TestCase):
         manifest['assets'] = [a for a in manifest['assets'] if a['name'] not in removed]
         self.write_manifest(manifest)
         self.assertEqual(manifest, self.module['load_release_manifest']())
-        self.assertNotIn('.pkg', self.macros['download_matrix']())
+        matrix = rendered_table(self.macros['download_matrix']())
+        self.assertFalse(any(link.attrib['href'].endswith('.pkg') for link in matrix.findall('.//a')))
         self.assertIn('.msi', self.macros['download_matrix']())
         table = self.macros['package_downloads']('darwin')
         self.assertNotIn('PKG installer', table)
@@ -532,7 +606,7 @@ class DocsDistributionTest(TestCase):
             with self.subTest(platform=name):
                 page = (ROOT / f'docs/setup/{name}.md').read_text()
                 self.assertIn(f'<<package_downloads("{target_os}")>>', page)
-                self.assertIn('service install' if name != 'linux' else 'systemctl enable --now', page)
+                self.assertIn('service install', page)
                 self.assertIn('contrib/configurations/on-host.yaml', page)
                 self.assertIn('Port 22 must be free', page)
 
@@ -558,7 +632,8 @@ class DocsDistributionTest(TestCase):
                 source = self.render_page(f'setup/{name}.md')
                 source = re.sub(r'^---\n.*?\n---\n', '', source, count=1, flags=re.DOTALL)
                 root = ElementTree.fromstring('<article>' + markdown.markdown(
-                    source, extensions=['extra', 'toc', 'pymdownx.superfences'],
+                    source, extensions=['extra', 'toc', 'pymdownx.superfences', 'pymdownx.tabbed'],
+                    extension_configs={'pymdownx.tabbed': TABBED_CONFIG},
                 ) + '</article>')
                 editions = root.find('./h2[@id="editions"]')
                 self.assertIsNotNone(editions)
@@ -568,7 +643,7 @@ class DocsDistributionTest(TestCase):
                 section_ids = {
                     'windows': ['msi-installation', 'manual-zip-installation'],
                     'macos': ['installation', 'manual-tgz-installation'],
-                    'linux': ['installation'],
+                    'linux': ['native-packages', 'installation'],
                 }[name]
                 for section_id in section_ids:
                     heading = root.find(f'./h2[@id="{section_id}"]')
@@ -635,7 +710,7 @@ class DocsDistributionTest(TestCase):
             'https://github.com/engity-com/bifroest/releases/download/v1.2.3-beta1/bifroest-custom-source-bundle.tzst',
             'https://github.com/engity-com/bifroest/releases/download/v1.2.3-beta1/custom-checksums.txt',
         ], [link.attrib['href'] for link in links])
-        self.assertEqual('the source archive', links[0].text)
+        self.assertEqual('the complete source bundle', links[0].text)
         self.assertEqual("the release's SHA-256 checksums", links[1].text)
         page = self.render_page('setup/source-builds.md')
         self.assertNotIn('<table', page)
@@ -657,55 +732,175 @@ class DocsDistributionTest(TestCase):
                 self.assertEqual('Source', row.find('th').text)
                 self.assertEqual(str(columns), row.find('td').attrib['colspan'])
                 self.assertEqual(1, len(row.findall('.//a')))
+                self.assertEqual(row, root.findall('./tbody/tr')[-1])
+                self.assertEqual('', ''.join(row.find('td').itertext()).strip())
                 download = row.find('.//a')
                 self.assertTrue(download.attrib['href'].endswith('/' + manifest['sourceBundle']))
                 self.assertIn('all platforms', download.attrib['aria-label'])
                 self.assertEqual('source.svg', download.find(SVG + 'svg').attrib['data-icon'])
 
-    def test_source_instructions_render_short_separate_steps_with_manual_verification(self):
+    def test_prepared_source_is_an_explicit_manifest_owned_choice_on_both_setup_pages(self):
         manifest = self.manifest()
+        name = f'bifroest-{manifest["version"]}-source-with-webui-bundle.tzst'
+        manifest['sourceWithWebUIBundle'] = name
+        manifest['assets'].append({'name': name})
         self.write_manifest(manifest)
-        source = self.render_page('setup/source-builds.md')
-        source = re.sub(r'^---\n.*?\n---\n', '', source, count=1, flags=re.DOTALL)
-        root = ElementTree.fromstring('<article>' + markdown.markdown(
-            source, extensions=['extra', 'toc', 'pymdownx.superfences'],
-        ) + '</article>')
+        prepared = self.macros['source_bundle_download'](prepared_webui=True)
+        self.assertEqual(name, prepared['name'])
+        self.assertTrue(prepared['url'].endswith('/' + name))
+        self.assertTrue(prepared['checksum_url'].endswith('/' + manifest['checksumAsset']))
+        for target_os in [None, 'linux', 'darwin', 'windows']:
+            with self.subTest(platform=target_os):
+                root = rendered_table(self.macros['download_matrix'](target_os))
+                rows = root.findall('./tbody/tr[@data-kind="source-bundle"]')
+                self.assertEqual(1, len(rows), 'both universal bundles share one source row')
+                links = rows[0].findall('.//a')
+                self.assertEqual([manifest['sourceBundle'], name],
+                                 [link.attrib['href'].rsplit('/', 1)[-1] for link in links])
+                self.assertIn('prepared WebUI', links[1].attrib['aria-label'])
+                self.assertIn('no Bun', links[1].attrib['aria-label'])
+                self.assertEqual(rows[0], root.findall('./tbody/tr')[-1])
+                self.assertEqual('', ''.join(rows[0].find('td').itertext()).strip())
+                for link, icon in zip(links, ['source.svg', 'source-webui.svg']):
+                    self.assertEqual(link.attrib['title'], link.attrib['aria-label'])
+                    self.assertEqual(icon, link.find(SVG + 'svg').attrib['data-icon'])
+        for page in ['setup/index.md', 'setup/source-builds.md']:
+            rendered = self.render_page(page)
+            for name in [manifest['sourceBundle'], manifest['sourceWithWebUIBundle']]:
+                self.assertIn('/download/' + manifest['version'] + '/' + name, rendered)
+        self.assertIn('without Bun', self.macros['source_downloads']())
+        self.assertIn('Go rebuilds the backend and WASM', self.macros['source_downloads']())
+
+    def test_source_instructions_render_short_separate_steps_with_manual_verification(self):
+        manifest = self.manifest(prepared=True)
+        self.write_manifest(manifest)
+        _, content = self.source_builds_contents()
+        root = ElementTree.fromstring('<article>' + content + '</article>')
+        headings = root.findall('h3')
+        self.assertEqual(['Linux', 'macOS', 'Windows'], [heading.text for heading in headings])
+        ids = [node.attrib['id'] for node in root.iter() if 'id' in node.attrib]
+        self.assertEqual(len(ids), len(set(ids)), 'the repeated tab labels must have unique selectors')
+        self.assertEqual(6, len(root.findall('.//input[@type="radio"]')))
         children = list(root)
-        for heading_id, checksum, extraction in [
-            ('linux', 'sha256sum source.tar.zst',
+        for heading, (checksum, extraction) in zip(headings, [
+            ('sha256sum source.tar.zst',
              ['mkdir bifroest-source', 'tar --zstd -xf source.tar.zst -C bifroest-source']),
-            ('macos', 'shasum -a 256 source.tar.zst',
+            ('shasum -a 256 source.tar.zst',
              ['zstd -d source.tar.zst', 'mkdir bifroest-source', 'tar -xf source.tar -C bifroest-source']),
-            ('windows-powershell', 'Get-FileHash source.tar.zst -Algorithm SHA256',
+            ('Get-FileHash source.tar.zst -Algorithm SHA256',
              ['7z x source.tar.zst', '7z x source.tar -obifroest-source']),
-        ]:
-            with self.subTest(platform=heading_id):
-                heading = root.find(f'./h3[@id="{heading_id}"]')
-                self.assertIsNotNone(heading)
-                contents = children[children.index(heading) + 1:]
-                end = next((i for i, node in enumerate(contents) if node.tag in ('h2', 'h3')), len(contents))
-                lists = [node for node in contents[:end] if node.tag == 'ol']
-                self.assertEqual(1, len(lists))
-                steps = lists[0].findall('li')
-                self.assertEqual(3, len(steps))
-                commands = []
-                for step in steps:
-                    blocks = step.findall('.//pre/code')
-                    self.assertEqual(1, len(blocks))
-                    lines = ''.join(blocks[0].itertext()).strip().splitlines()
-                    self.assertLessEqual(len(lines), 3)
-                    commands.append(lines)
-                self.assertEqual(1, len(commands[0]))
-                self.assertIn("'" + self.macros['source_bundle_download']()['url'] + "'", commands[0][0])
-                self.assertIn('source.tar.zst', commands[0][0])
-                self.assertEqual([checksum], commands[1])
-                self.assertEqual(extraction, commands[2])
-                comparison = ''.join(steps[1].itertext())
-                self.assertIn('Manually compare', comparison)
-                self.assertIn(manifest['sourceBundle'], comparison)
-                self.assertIn('Only continue if they match.', comparison)
-                self.assertTrue(any(link.attrib['href'].endswith('/' + manifest['checksumAsset'])
-                                    for link in steps[1].findall('.//a')))
+        ]):
+            contents = children[children.index(heading) + 1:]
+            end = next((i for i, node in enumerate(contents) if node.tag in ('h2', 'h3')), len(contents))
+            tabsets = [node for node in contents[:end] if 'data-tabs' in node.attrib]
+            self.assertEqual(1, len(tabsets), heading.text)
+            tabset = tabsets[0]
+            self.assertEqual(['Complete (Go + Bun)', 'Prepared WebUI (Go only)'],
+                             [''.join(label.itertext()) for label in tabset.findall('./div[@class="tabbed-labels"]/label')])
+            selectors = {node.attrib['id'] for node in tabset.findall('input')}
+            self.assertEqual(selectors, {label.attrib['for'] for label in tabset.findall('./div[@class="tabbed-labels"]/label')})
+            tabs = tabset.findall('./div[@class="tabbed-content"]/div[@class="tabbed-block"]')
+            self.assertEqual(2, len(tabs))
+            for tab, key in zip(tabs, ['sourceBundle', 'sourceWithWebUIBundle']):
+                with self.subTest(bundle=key, platform=heading.text):
+                    self.assertEqual([], tab.findall('.//h3'), 'platform headings must be outside the tabs')
+                    tools = [link.text for link in tab.findall('./ul/li/a')]
+                    if key == 'sourceBundle':
+                        self.assertEqual(['Go', 'Bun'], tools)
+                        self.assertIn('rebuilds everything', ''.join(tab.itertext()))
+                        self.assertNotIn('reuses the supplied JavaScript/CSS', ''.join(tab.itertext()))
+                    else:
+                        self.assertEqual(['Go'], tools)
+                        self.assertIn('reuses the supplied JavaScript/CSS', ''.join(tab.itertext()))
+                        self.assertIn('No Bun or Node/npm is needed', ''.join(tab.itertext()))
+                        self.assertNotIn('rebuilds everything', ''.join(tab.itertext()))
+                    bundle = self.macros['source_bundle_download'](prepared_webui=key == 'sourceWithWebUIBundle')
+                    bundle_urls = [a.attrib['href'] for a in tab.findall('.//a') if a.attrib['href'].endswith('.tzst')]
+                    self.assertEqual([bundle['url']], bundle_urls)
+                    lists = tab.findall('ol')
+                    self.assertEqual(1, len(lists))
+                    steps = lists[0].findall('li')
+                    self.assertEqual(3, len(steps))
+                    commands = []
+                    for step in steps:
+                        blocks = step.findall('.//pre/code')
+                        self.assertEqual(1, len(blocks))
+                        lines = ''.join(blocks[0].itertext()).strip().splitlines()
+                        self.assertLessEqual(len(lines), 3)
+                        commands.append(lines)
+                    self.assertEqual(1, len(commands[0]))
+                    self.assertIn("'" + bundle['url'] + "'", commands[0][0])
+                    self.assertIn('source.tar.zst', commands[0][0])
+                    self.assertEqual([checksum], commands[1])
+                    self.assertEqual(extraction, commands[2])
+                    comparison = ''.join(steps[1].itertext())
+                    self.assertIn('Manually compare', comparison)
+                    self.assertIn(manifest[key], comparison)
+                    other_key = 'sourceBundle' if key == 'sourceWithWebUIBundle' else 'sourceWithWebUIBundle'
+                    self.assertNotIn(manifest[other_key], comparison)
+                    self.assertIn('Only continue if they match.', comparison)
+                    self.assertTrue(any(link.attrib['href'].endswith('/' + manifest['checksumAsset'])
+                                        for link in steps[1].findall('.//a')))
+
+    def test_one_published_source_variant_does_not_render_a_single_tab(self):
+        for prepared in [False, True]:
+            with self.subTest(prepared_webui=prepared):
+                manifest = self.manifest(prepared=prepared)
+                if prepared:
+                    name = manifest.pop('sourceBundle')
+                    manifest['assets'] = [asset for asset in manifest['assets'] if asset['name'] != name]
+                self.write_manifest(manifest)
+                source = self.render_page('setup/source-builds.md')
+                self.assertNotIn('=== "', source)
+                self.assertNotIn('<<bundle.', source)
+                self.assertIn('### Linux', source)
+                if prepared:
+                    self.assertIn('reuses the supplied JavaScript/CSS', source)
+                    self.assertNotIn('requirement-bun', source)
+                    self.assertNotIn('rebuilds everything', source)
+                else:
+                    self.assertIn('rebuilds everything', source)
+                    self.assertIn('requirement-bun', source)
+                    self.assertNotIn('reuses the supplied JavaScript/CSS', source)
+
+    def test_versioned_local_preview_includes_both_source_variants(self):
+        self.assertEqual('', os.environ['RELEASE_MANIFEST_FILE'])
+        root = rendered_table(self.macros['download_matrix']())
+        row = root.find('./tbody/tr[@data-kind="source-bundle"]')
+        self.assertEqual(['source.svg', 'source-webui.svg'],
+                         [a.find(SVG + 'svg').attrib['data-icon'] for a in row.findall('.//a')])
+        page = self.render_page('setup/source-builds.md')
+        self.assertEqual(3, page.count('=== "Complete (Go + Bun)"'))
+        self.assertEqual(3, page.count('=== "Prepared WebUI (Go only)"'))
+
+    def test_source_contents_use_platform_sections_above_bundle_tabs(self):
+        for variant in ['both', 'complete', 'prepared', 'none']:
+            with self.subTest(variants=variant):
+                manifest = self.manifest(prepared=variant in ('both', 'prepared'))
+                if variant in ('prepared', 'none'):
+                    name = manifest.pop('sourceBundle')
+                    manifest['assets'] = [asset for asset in manifest['assets'] if asset['name'] != name]
+                self.write_manifest(manifest)
+                page, content = self.source_builds_contents()
+                pending = list(page.toc.items)
+                while pending:
+                    entry = pending.pop()
+                    if entry.id == 'download':
+                        break
+                    pending.extend(entry.children)
+                else:
+                    self.fail('missing download section')
+                expected = [] if variant == 'none' else ['Linux', 'macOS', 'Windows']
+                self.assertEqual(expected, [child.title for child in entry.children])
+                expected_ids = [] if variant == 'none' else ['linux', 'macos', 'windows']
+                self.assertEqual(expected_ids, [child.id for child in entry.children])
+                root = ElementTree.fromstring('<article>' + content + '</article>')
+                for child in entry.children:
+                    self.assertIsNotNone(root.find(f'./h3[@id="{child.id}"]'),
+                                         'navigation targets must remain visible outside the tabs')
+                    self.assertEqual([], child.children)
+                expected_tabsets = 3 if variant == 'both' else 0
+                self.assertEqual(expected_tabsets, len(root.findall('.//div[@data-tabs]')))
 
     def test_source_download_inventory_rejects_missing_or_invalid_assets(self):
         for invalid in [None, '', '../bundle.tzst', 'bifroest-v1.2.3-source-bundle.zip', 42]:
@@ -723,6 +918,26 @@ class DocsDistributionTest(TestCase):
         manifest = self.manifest()
         published = {asset['name'] for asset in manifest['assets']} | {manifest['manifestAsset'], manifest['checksumAsset']}
         self.write_manifest(manifest, published - {manifest['sourceBundle']})
+        with self.assertRaisesRegex(Exception, 'release is missing assets'):
+            self.macros['source_downloads']()
+
+    def test_prepared_source_downloads_reject_wrong_names_and_unpublished_assets(self):
+        for invalid in [None, '', '../bundle.tzst', 'bifroest-v1.2.4-source-with-webui-bundle.tzst', 42]:
+            with self.subTest(asset=invalid):
+                manifest = self.manifest()
+                manifest['sourceWithWebUIBundle'] = invalid
+                self.write_manifest(manifest)
+                with self.assertRaisesRegex(Exception, 'invalid source-with-webui bundle'):
+                    self.macros['source_bundle_download'](prepared_webui=True)
+        manifest = self.manifest()
+        name = f'bifroest-{manifest["version"]}-source-with-webui-bundle.tzst'
+        manifest['sourceWithWebUIBundle'] = name
+        self.write_manifest(manifest)
+        with self.assertRaisesRegex(Exception, 'unknown assets'):
+            self.macros['download_matrix']()
+        manifest['assets'].append({'name': name})
+        published = {asset['name'] for asset in manifest['assets']} | {manifest['manifestAsset'], manifest['checksumAsset']}
+        self.write_manifest(manifest, published - {name})
         with self.assertRaisesRegex(Exception, 'release is missing assets'):
             self.macros['source_downloads']()
 

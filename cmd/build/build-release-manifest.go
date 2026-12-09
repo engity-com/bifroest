@@ -26,18 +26,19 @@ type buildReleaseManifest struct {
 }
 
 type releaseManifest struct {
-	SchemaVersion int                      `json:"schemaVersion"`
-	Project       string                   `json:"project"`
-	Version       string                   `json:"version"`
-	Revision      string                   `json:"revision"`
-	Created       string                   `json:"created"`
-	Registry      string                   `json:"registry"`
-	ManifestAsset string                   `json:"manifestAsset"`
-	ChecksumAsset string                   `json:"checksumAsset"`
-	Assets        []releaseManifestAsset   `json:"assets"`
-	Variants      []releaseManifestVariant `json:"variants"`
-	Chart         *releaseManifestChart    `json:"chart,omitempty"`
-	SourceBundle  string                   `json:"sourceBundle,omitempty"`
+	SchemaVersion         int                      `json:"schemaVersion"`
+	Project               string                   `json:"project"`
+	Version               string                   `json:"version"`
+	Revision              string                   `json:"revision"`
+	Created               string                   `json:"created"`
+	Registry              string                   `json:"registry"`
+	ManifestAsset         string                   `json:"manifestAsset"`
+	ChecksumAsset         string                   `json:"checksumAsset"`
+	Assets                []releaseManifestAsset   `json:"assets"`
+	Variants              []releaseManifestVariant `json:"variants"`
+	Chart                 *releaseManifestChart    `json:"chart,omitempty"`
+	SourceBundle          string                   `json:"sourceBundle,omitempty"`
+	SourceWithWebUIBundle string                   `json:"sourceWithWebUIBundle,omitempty"`
 }
 
 type releaseManifestChart struct {
@@ -64,6 +65,10 @@ type releaseManifestVariant struct {
 	Edition            string                       `json:"edition"`
 	Archive            string                       `json:"archive,omitempty"`
 	Installer          string                       `json:"installer,omitempty"`
+	Deb                string                       `json:"deb,omitempty"`
+	RPM                string                       `json:"rpm,omitempty"`
+	ArchLinux          string                       `json:"archlinux,omitempty"`
+	APK                string                       `json:"apk,omitempty"`
 	BrowserBuildDigest string                       `json:"browserBuildDigest,omitempty"`
 	Sboms              releaseManifestVariantSboms  `json:"sboms"`
 	Image              *releaseManifestVariantImage `json:"image,omitempty"`
@@ -72,6 +77,10 @@ type releaseManifestVariant struct {
 type releaseManifestVariantSboms struct {
 	Archive   *releaseManifestSbomFiles `json:"archive,omitempty"`
 	Installer *releaseManifestSbomFiles `json:"installer,omitempty"`
+	Deb       *releaseManifestSbomFiles `json:"deb,omitempty"`
+	RPM       *releaseManifestSbomFiles `json:"rpm,omitempty"`
+	ArchLinux *releaseManifestSbomFiles `json:"archlinux,omitempty"`
+	APK       *releaseManifestSbomFiles `json:"apk,omitempty"`
 	Image     *releaseManifestSbomFiles `json:"image,omitempty"`
 }
 
@@ -92,6 +101,7 @@ type releaseManifestVariantImage struct {
 }
 
 type releaseManifestVariantBuilder struct {
+	nativePackages         map[buildArtifactType]*releaseManifestNativePackage
 	platform               *bib.Platform
 	archive                string
 	installer              string
@@ -111,6 +121,21 @@ type releaseManifestVariantBuilder struct {
 	imageMediaType         string
 	imagePlatform          string
 	imageDigest            string
+}
+
+type releaseManifestNativePackage struct {
+	name, digest, subject, mediaType, subjectDigest string
+	sboms                                           releaseManifestSbomFiles
+}
+
+func (b *releaseManifestVariantBuilder) nativePackage(kind buildArtifactType) *releaseManifestNativePackage {
+	if b.nativePackages == nil {
+		b.nativePackages = map[buildArtifactType]*releaseManifestNativePackage{}
+	}
+	if b.nativePackages[kind] == nil {
+		b.nativePackages[kind] = &releaseManifestNativePackage{}
+	}
+	return b.nativePackages[kind]
 }
 
 type releaseManifestImageIndex struct {
@@ -134,6 +159,7 @@ func (this *buildReleaseManifest) create(_ context.Context, artifacts buildArtif
 	assetNames := make(map[string]struct{})
 	var chart *releaseManifestChart
 	var sourceBundle string
+	var sourceWithWebUIBundle string
 
 	for _, artifact := range artifacts {
 		switch artifact.t {
@@ -143,7 +169,7 @@ func (this *buildReleaseManifest) create(_ context.Context, artifacts buildArtif
 				return nil, fmt.Errorf("duplicate third-party notice for %s", artifact.Platform)
 			}
 			builder.notice = artifact.name()
-		case buildArtifactTypeArchive, buildArtifactTypeSbom, buildArtifactTypeChart, buildArtifactTypeMSI, buildArtifactTypePKG, buildArtifactTypeSourceBundle:
+		case buildArtifactTypeArchive, buildArtifactTypeSbom, buildArtifactTypeChart, buildArtifactTypeMSI, buildArtifactTypePKG, buildArtifactTypeSourceBundle, buildArtifactTypeDEB, buildArtifactTypeRPM, buildArtifactTypeArchLinux, buildArtifactTypeAPK:
 			digest, err := sha256File(artifact.filepath)
 			if err != nil {
 				return nil, fmt.Errorf("cannot hash release asset %s: %w", artifact.name(), err)
@@ -154,6 +180,13 @@ func (this *buildReleaseManifest) create(_ context.Context, artifacts buildArtif
 			assetNames[artifact.name()] = struct{}{}
 			assets = append(assets, releaseManifestAsset{Name: artifact.name(), MediaType: artifact.mediaType(), Digest: digest})
 			if artifact.t == buildArtifactTypeSourceBundle {
+				if strings.HasSuffix(artifact.name(), "-source-with-webui-bundle.tzst") {
+					if sourceWithWebUIBundle != "" {
+						return nil, fmt.Errorf("duplicate source-with-webui bundle")
+					}
+					sourceWithWebUIBundle = artifact.name()
+					continue
+				}
 				if sourceBundle != "" {
 					return nil, fmt.Errorf("duplicate source bundle")
 				}
@@ -205,6 +238,14 @@ func (this *buildReleaseManifest) create(_ context.Context, artifacts buildArtif
 
 			builder := releaseManifestBuilderFor(builders, artifact.Platform)
 			switch artifact.t {
+			case buildArtifactTypeDEB, buildArtifactTypeRPM, buildArtifactTypeArchLinux, buildArtifactTypeAPK:
+				pkg := builder.nativePackage(artifact.t)
+				entry, _ := nativeLinuxPackage(artifact.t)
+				if !supportsLinuxPackageFormat(artifact.Platform, entry.format) || pkg.name != "" ||
+					!strings.HasSuffix(artifact.name(), linuxPackageExtension(entry.format)) {
+					return nil, fmt.Errorf("invalid or duplicate Linux package for %s", artifact.Platform)
+				}
+				pkg.name, pkg.digest = artifact.name(), digest
 			case buildArtifactTypeMSI, buildArtifactTypePKG:
 				if builder.installer != "" || artifact.t == buildArtifactTypeMSI && !supportsMSI(artifact.Platform) || artifact.t == buildArtifactTypePKG && !supportsPKG(artifact.Platform) {
 					return nil, fmt.Errorf("invalid or duplicate %s for %s", strings.ToUpper(artifact.t.String()), artifact.Platform)
@@ -229,6 +270,14 @@ func (this *buildReleaseManifest) create(_ context.Context, artifacts buildArtif
 				}
 				var target *releaseManifestSbomFiles
 				switch artifact.sbom.subjectType {
+				case buildArtifactTypeDEB, buildArtifactTypeRPM, buildArtifactTypeArchLinux, buildArtifactTypeAPK:
+					pkg := builder.nativePackage(artifact.sbom.subjectType)
+					if pkg.subject != "" && (pkg.subject != artifact.sbom.subjectName ||
+						pkg.mediaType != artifact.sbom.subjectMediaType || pkg.subjectDigest != artifact.sbom.subjectDigest) {
+						return nil, fmt.Errorf("native Linux package SBOM subjects disagree for %s", artifact.Platform)
+					}
+					pkg.subject, pkg.mediaType, pkg.subjectDigest = artifact.sbom.subjectName, artifact.sbom.subjectMediaType, artifact.sbom.subjectDigest
+					target = &pkg.sboms
 				case buildArtifactTypeMSI, buildArtifactTypePKG:
 					target = &builder.installerSboms
 					if builder.installerSubjectName != "" && builder.installerSubjectName != artifact.sbom.subjectName {
@@ -381,6 +430,38 @@ func (this *buildReleaseManifest) create(_ context.Context, artifacts buildArtif
 			Installer:          builder.installer,
 			BrowserBuildDigest: builder.browserBuildDigest,
 		}
+		for kind, pkg := range builder.nativePackages {
+			hasSBOM := pkg.sboms.Spdx != "" || pkg.sboms.CycloneDx != ""
+			if pkg.name == "" || (requireComplete || hasSBOM) && (pkg.sboms.Spdx == "" || pkg.sboms.CycloneDx == "") {
+				return nil, fmt.Errorf("%s for %s has incomplete package or SBOM formats", kind, builder.platform)
+			}
+			if hasSBOM && (pkg.name != pkg.subject || pkg.digest != pkg.subjectDigest ||
+				pkg.mediaType != (&buildArtifact{t: kind}).mediaType()) {
+				return nil, fmt.Errorf("%s and SBOM subject differ for %s", kind, builder.platform)
+			}
+			switch kind {
+			case buildArtifactTypeDEB:
+				variant.Deb = pkg.name
+				if hasSBOM {
+					variant.Sboms.Deb = &pkg.sboms
+				}
+			case buildArtifactTypeRPM:
+				variant.RPM = pkg.name
+				if hasSBOM {
+					variant.Sboms.RPM = &pkg.sboms
+				}
+			case buildArtifactTypeArchLinux:
+				variant.ArchLinux = pkg.name
+				if hasSBOM {
+					variant.Sboms.ArchLinux = &pkg.sboms
+				}
+			default:
+				variant.APK = pkg.name
+				if hasSBOM {
+					variant.Sboms.APK = &pkg.sboms
+				}
+			}
+		}
 		if builder.archiveSboms.Spdx != "" || builder.archiveSboms.CycloneDx != "" {
 			variant.Sboms.Archive = &builder.archiveSboms
 		}
@@ -440,18 +521,19 @@ func (this *buildReleaseManifest) create(_ context.Context, artifacts buildArtif
 	}
 
 	manifest := releaseManifest{
-		SchemaVersion: 2,
-		Project:       this.repo.String(),
-		Version:       artifacts[0].version.String(),
-		Revision:      artifacts[0].revision,
-		Created:       artifacts[0].time.UTC().Format(time.RFC3339),
-		Registry:      this.repo.fullImageName(),
-		ManifestAsset: releaseManifestFilename,
-		ChecksumAsset: "bifroest-checksums.txt",
-		Assets:        assets,
-		Variants:      variants,
-		Chart:         chart,
-		SourceBundle:  sourceBundle,
+		SchemaVersion:         2,
+		Project:               this.repo.String(),
+		Version:               artifacts[0].version.String(),
+		Revision:              artifacts[0].revision,
+		Created:               artifacts[0].time.UTC().Format(time.RFC3339),
+		Registry:              this.repo.fullImageName(),
+		ManifestAsset:         releaseManifestFilename,
+		ChecksumAsset:         "bifroest-checksums.txt",
+		Assets:                assets,
+		Variants:              variants,
+		Chart:                 chart,
+		SourceBundle:          sourceBundle,
+		SourceWithWebUIBundle: sourceWithWebUIBundle,
 	}
 	raw, err := json.MarshalIndent(manifest, "", "  ")
 	if err != nil {

@@ -105,6 +105,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    outputs:
+      webui-source: ${{ steps.webui-source.outputs.filename }}
+      webui-source-sha256: ${{ steps.webui-source.outputs.sha256 }}
     env:
       BIFROEST_BUNDLE_PROFILE: frontend
       GITHUB_TOKEN: ""
@@ -154,6 +157,18 @@ jobs:
       - name: Check browser build inventory
         run: mise run test:web:release
 
+      - name: Prepare source bundle with WebUI and without Go browser outputs
+        id: webui-source
+        run: mise run build:source-with-webui-bundle
+
+      - name: Upload the exact WebUI source archive without a ZIP wrapper
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          path: var/dist/${{ steps.webui-source.outputs.filename }}
+          archive: false
+          retention-days: 7
+          if-no-files-found: error
+
       - name: Upload exact browser assets for every binary host
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -169,6 +184,71 @@ jobs:
           path: var/webui-client-build
           retention-days: 1
           if-no-files-found: error
+
+  build-minimum-go:
+    name: Build with module minimum Go
+    needs: [source-bundle, browser]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      GITHUB_TOKEN: ""
+      BIFROEST_SKIP_TOOL_VERSION_CHECKS: "1"
+      GOTOOLCHAIN: local
+      GOPROXY: "off"
+      GOSUMDB: "off"
+    steps:
+      - name: Download snapshot bootstrap action
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: source-bundle-action
+          path: .github/actions/source-bundle
+      - name: Verify snapshot bootstrap action
+        shell: bash
+        env:
+          BOOTSTRAP_SHA256: ${{ fromJSON(needs.source-bundle.outputs.metadata).bootstrap-sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
+          printf '%s  .github/actions/source-bundle/action.yml\n' "$BOOTSTRAP_SHA256" | sha256sum --check -
+      - name: Verify and selectively extract source bundle
+        uses: ./.github/actions/source-bundle
+        with:
+          bundle: ${{ needs.source-bundle.outputs.metadata }}
+          profile: backend
+      # This compatibility check intentionally uses go.mod, not the newer MISE
+      # development/release pin. No literal second minimum is maintained.
+      - name: Select exactly the module minimum compiler
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: go.mod
+          check-latest: false
+          cache: false
+      - name: Download prepared WebUI source bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: ${{ needs.browser.outputs.webui-source }}
+          path: ${{ runner.temp }}/bifroest-webui-source
+      - name: Compile only; do not run the test suites against the minimum
+        shell: bash
+        env:
+          WEBUI_SOURCE: ${{ needs.browser.outputs.webui-source }}
+          WEBUI_SHA256: ${{ needs.browser.outputs.webui-source-sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$WEBUI_SOURCE" =~ ^bifroest-[A-Za-z0-9._-]+-source-with-webui-bundle\.tzst$ ]] || exit 1
+          [[ "$WEBUI_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
+          archive="$RUNNER_TEMP/bifroest-webui-source/$WEBUI_SOURCE"
+          printf '%s  %s\n' "$WEBUI_SHA256" "$archive" | sha256sum --check -
+          mkdir -p var/minimum-source
+          tar --zstd -xf "$archive" -C var/minimum-source
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc libc6-dev libpam0g-dev
+          cd var/minimum-source
+          GOFLAGS=-mod=vendor go run ./cmd/source-bundle verify
+          ./build.sh --edition extended --output var/minimum/bifroest
+          CGO_ENABLED=0 go build -mod=vendor -buildvcs=false -o var/minimum/bifroest-generic ./cmd/bifroest
+          CGO_ENABLED=0 go build -mod=vendor -buildvcs=false -o var/minimum/package-linux ./cmd/package-linux
 
   test-static:
     name: Static Linux tests
@@ -1046,6 +1126,43 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
+  test-linux-packages:
+    name: Native Linux package lifecycle
+    needs: source-bundle
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 15
+    env:
+      CGO_ENABLED: "0"
+      GITHUB_TOKEN: ""
+    steps:
+      - name: Download snapshot bootstrap action
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: source-bundle-action
+          path: .github/actions/source-bundle
+      - name: Verify snapshot bootstrap action
+        shell: bash
+        env:
+          BOOTSTRAP_SHA256: ${{ fromJSON(needs.source-bundle.outputs.metadata).bootstrap-sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
+          printf '%s  .github/actions/source-bundle/action.yml\n' "$BOOTSTRAP_SHA256" | sha256sum --check -
+      - name: Verify and selectively extract source bundle
+        uses: ./.github/actions/source-bundle
+        with:
+          bundle: ${{ needs.source-bundle.outputs.metadata }}
+          profile: ${{ env.BIFROEST_BUNDLE_PROFILE }}
+      - name: Install MISE
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with: *mise-options
+      - name: Check native package install, update and removal in disposable containers
+        run: mise run test:packages:linux:lifecycle
+      - name: Check COPR bootstrap and shared package staging without product builds
+        run: mise run test:packages:copr
+
   assemble:
     name: Assemble packages
     needs: [source-bundle, browser, binary-host, binary-container]
@@ -1064,6 +1181,7 @@ jobs:
       BIFROEST_BUNDLE_PROFILE: all
       GITHUB_REF_NAME: ${{ inputs.ref || github.ref_name }}
       GITHUB_SHA: ${{ inputs.commit || github.sha }}
+      BIFROEST_SOURCE_WITH_WEBUI_BUNDLE_SHA256: ${{ needs.browser.outputs.webui-source-sha256 }}
     steps:
       - name: Download snapshot bootstrap action
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -1111,6 +1229,12 @@ jobs:
           merge-multiple: true
           path: var/dist
 
+      - name: Download exact prepared WebUI source bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: ${{ needs.browser.outputs.webui-source }}
+          path: ${{ runner.temp }}/bifroest-webui-source
+
       - name: Install dependencies
         shell: bash
         run: *install-go-script
@@ -1120,7 +1244,13 @@ jobs:
 
       - name: Prepare packages without publishing
         id: prepare
+        # runner is available on steps, not while evaluating the job's env.
+        env:
+          BIFROEST_SOURCE_WITH_WEBUI_BUNDLE_ARCHIVE: ${{ runner.temp }}/bifroest-webui-source/${{ needs.browser.outputs.webui-source }}
         run: mise run build:go:prepare-packages
+
+      - name: Verify native Linux package tooling and reproducibility
+        run: mise run test:packages:linux
 
       - name: Transfer prepared packages for gated publication
         if: steps.prepare.outputs.publish == 'true' || inputs.upload_dist
@@ -1140,6 +1270,8 @@ jobs:
         test-host,
         test-container,
         test-race,
+        test-linux-packages,
+        build-minimum-go,
         browser,
         test-static,
         test-web,
@@ -1162,6 +1294,7 @@ jobs:
       BIFROEST_BUNDLE_PROFILE: all
       GITHUB_REF_NAME: ${{ inputs.ref || github.ref_name }}
       GITHUB_SHA: ${{ inputs.commit || github.sha }}
+      BIFROEST_SOURCE_WITH_WEBUI_BUNDLE_SHA256: ${{ needs.browser.outputs.webui-source-sha256 }}
     steps:
       - name: Require successful tests, race, binaries and enabled lint
         shell: bash
@@ -1169,6 +1302,8 @@ jobs:
           TEST_HOST_RESULT: ${{ needs.test-host.result }}
           TEST_CONTAINER_RESULT: ${{ needs.test-container.result }}
           TEST_RACE_RESULT: ${{ needs.test-race.result }}
+          TEST_LINUX_PACKAGES_RESULT: ${{ needs.test-linux-packages.result }}
+          BUILD_MINIMUM_GO_RESULT: ${{ needs.build-minimum-go.result }}
           BROWSER_RESULT: ${{ needs.browser.result }}
           TEST_STATIC_RESULT: ${{ needs.test-static.result }}
           TEST_WEB_RESULT: ${{ needs.test-web.result }}
@@ -1191,6 +1326,8 @@ jobs:
           require_success test-host "$TEST_HOST_RESULT"
           require_success test-container "$TEST_CONTAINER_RESULT"
           require_success test-race "$TEST_RACE_RESULT"
+          require_success test-linux-packages "$TEST_LINUX_PACKAGES_RESULT"
+          require_success build-minimum-go "$BUILD_MINIMUM_GO_RESULT"
           require_success browser "$BROWSER_RESULT"
           require_success test-static "$TEST_STATIC_RESULT"
           require_success test-web "$TEST_WEB_RESULT"

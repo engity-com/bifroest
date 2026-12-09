@@ -2,16 +2,12 @@ package main
 
 import (
 	"bytes"
-	"context"
-	"debug/buildinfo"
 	"encoding/json"
 	gos "os"
 	goexec "os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/BurntSushi/toml"
 	"github.com/engity-com/bifroest"
@@ -103,7 +99,9 @@ func TestMiseTaskToolsUseTheSingleVersionCatalog(t *testing.T) {
 			return nil
 		}))
 	})
-	require.Len(t, referenced, len(catalog.versions), "every catalog tool must be used by a task")
+	require.Len(t, referenced, len(catalog.versions)-1, "all tools except the vendored licensing tool must be task-owned")
+	require.False(t, referenced["go_licenses"], "go-licenses must never be installed by MISE")
+	require.Contains(t, catalog.versions, "go_licenses", "the shared catalog still owns the vendored tool version")
 	for _, name := range []string{".tool-versions", "web/.tool-versions", ".github/mise.toml"} {
 		_, err := gos.Stat(filepath.Join("..", "..", filepath.FromSlash(name)))
 		require.ErrorIs(t, err, gos.ErrNotExist, "do not reintroduce a duplicate version catalog")
@@ -263,100 +261,9 @@ func TestMiseWindowsAuthorizationTaskPreservesScopeAndCmdQuoting(t *testing.T) {
 	require.Equal(t, `go test ./pkg/configuration ./pkg/authorization ./pkg/windowslocal ./pkg/environment ./pkg/service ./test/nanoserver/browserfixture -run "^(TestWindowsLocal.*|TestEnvironmentLocalWindows.*|TestPrivilegeLevel.*|TestLocalSessionPrivilegeToken.*|TestPrivilegeOwner.*|TestNativePrivilegeProbeRoundTrip|TestLocalWindowsAuthorizationAccountReplacement|TestLocalSAMIntegration|TestSIDMatching|TestMissingIdentity|TestNames|TestFieldsWithoutConfiguration|TestInvalidCredentials|TestAccountUnavailable|TestS4ULogonBuffer)$"`, configuration.Tasks["test:go:windows-local"].Run, "single quotes would be literal under cmd.exe and silently select no tests")
 }
 
-// Opt-in because this downloads a compiler and builds the licensing tool.
-// An unusable ambient Go must never be used, even when it is first on PATH.
-func TestMiseGoBackedInstallerUsesCatalogCompilerFromEmptyData(t *testing.T) {
-	if gos.Getenv("BIFROEST_TEST_MISE_INSTALLS") != "1" {
-		t.Skip("set BIFROEST_TEST_MISE_INSTALLS=1 for native installer integration")
-	}
-	mise, err := goexec.LookPath("mise")
+func TestMiseNeverProvisionsTheVendoredLicensingTool(t *testing.T) {
+	raw, err := gos.ReadFile("../../mise.toml")
 	require.NoError(t, err)
-	root := t.TempDir()
-	for _, name := range []string{"mise.toml", dependencyToolsPath} {
-		raw, err := gos.ReadFile(filepath.Join("..", "..", name))
-		require.NoError(t, err)
-		if name == "mise.toml" {
-			var configuration struct {
-				Tasks map[string]struct {
-					Tools map[string]any `toml:"tools"`
-				} `toml:"tasks"`
-			}
-			_, err := toml.Decode(string(raw), &configuration)
-			require.NoError(t, err)
-			single := configuration.Tasks["build:go:binary:single"].Tools
-			probe, err := toml.Marshal(map[string]any{"tasks": map[string]any{"installer-probe": map[string]any{
-				"tools": map[string]any{"go": single["go"], "go_licenses": single["go_licenses"]},
-				"run":   "go-licenses --help",
-			}}})
-			require.NoError(t, err)
-			raw = append(append(raw, '\n'), probe...)
-		}
-		require.NoError(t, gos.WriteFile(filepath.Join(root, name), raw, 0o600))
-	}
-	bin := filepath.Join(root, "ambient")
-	require.NoError(t, gos.Mkdir(bin, 0o700))
-	fakeGo, payload := "go", "#!/bin/sh\necho 'ambient Go must not be used' >&2\nexit 97\n"
-	if runtime.GOOS == "windows" {
-		fakeGo, payload = "go.exe", "not a Windows executable: ambient Go must not be used"
-	}
-	require.NoError(t, gos.WriteFile(filepath.Join(bin, fakeGo), []byte(payload), 0o700))
-	data := filepath.Join(root, "data")
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
-	defer cancel()
-	command := goexec.CommandContext(ctx, mise, "run", "--quiet", "installer-probe")
-	command.Dir = root
-	for _, entry := range gos.Environ() {
-		key, _, _ := strings.Cut(entry, "=")
-		upper := strings.ToUpper(key)
-		if (strings.HasPrefix(upper, "MISE_") && upper != "MISE_GITHUB_TOKEN") ||
-			strings.HasPrefix(upper, "__MISE_") || upper == "PATH" || upper == "GOROOT" {
-			continue
-		}
-		command.Env = append(command.Env, entry)
-	}
-	command.Env = append(command.Env,
-		"PATH="+bin+string(filepath.ListSeparator)+gos.Getenv("PATH"),
-		"MISE_DATA_DIR="+data,
-		"MISE_CONFIG_DIR="+filepath.Join(root, "config"),
-		"MISE_GLOBAL_CONFIG_FILE="+filepath.Join(root, "global.toml"),
-		"MISE_SYSTEM_CONFIG_FILE="+filepath.Join(root, "system.toml"),
-		"MISE_STATE_DIR="+filepath.Join(root, "state"),
-		"MISE_CEILING_PATHS="+filepath.Dir(root),
-		"MISE_TRUSTED_CONFIG_PATHS="+root,
-		"GOOS=windows",
-		"GOARCH=arm64",
-		"CGO_ENABLED=1",
-	)
-	output, err := command.CombinedOutput()
-	require.NoError(t, err, string(output))
-	require.NotContains(t, string(output), "ambient Go must not be used")
-	entries, err := gos.ReadDir(filepath.Join(data, "installs"))
-	require.NoError(t, err)
-	var installed []string
-	for _, entry := range entries {
-		if entry.IsDir() {
-			installed = append(installed, entry.Name())
-		}
-	}
-	require.ElementsMatch(t, []string{"go", "go-licenses"}, installed, "do not install unrelated task tools")
-	raw, err := gos.ReadFile(filepath.Join(root, dependencyToolsPath))
-	require.NoError(t, err)
-	catalog, err := parseDependencyToolCatalog(raw)
-	require.NoError(t, err)
-	name := "go-licenses"
-	if runtime.GOOS == "windows" {
-		name += ".exe"
-	}
-	info, err := buildinfo.ReadFile(filepath.Join(data, "installs", "go-licenses", strings.TrimPrefix(catalog.versions["go_licenses"].Value, "v"), "bin", name))
-	require.NoError(t, err)
-	require.Equal(t, "github.com/google/go-licenses/v2", info.Main.Path)
-	require.Equal(t, "v"+strings.TrimPrefix(catalog.versions["go_licenses"].Value, "v"), info.Main.Version)
-	require.Equal(t, "go"+catalog.versions["go"].Value, info.GoVersion, "the installer must use the catalog compiler, not system Go")
-	settings := map[string]string{}
-	for _, setting := range info.Settings {
-		settings[setting.Key] = setting.Value
-	}
-	require.Equal(t, runtime.GOOS, settings["GOOS"], "the installed tool must run on the host, not the requested binary target")
-	require.Equal(t, runtime.GOARCH, settings["GOARCH"])
-	require.Equal(t, "0", settings["CGO_ENABLED"])
+	require.NotContains(t, string(raw), "go_licenses")
+	require.NotContains(t, string(raw), "go-licenses")
 }

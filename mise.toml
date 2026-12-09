@@ -43,6 +43,30 @@ tools = { go = "{{ vars.tool_version_go }}" }
 env = { GOCACHE = "{{config_root}}/.cache/source-bundle/tool/build", GOMODCACHE = "{{config_root}}/.cache/source-bundle/tool/modules", GOENV = "off", GOWORK = "off", GOTOOLCHAIN = "local", GOOS = "", GOARCH = "", CGO_ENABLED = "0" }
 run = "go test -mod=readonly ./cmd/source-bundle ./internal/sourcebundle ./internal/toolcatalog"
 
+[tasks."build:source-with-webui-bundle"]
+description = "Derive the distribution source bundle from verified frontend outputs; no frontend rebuild."
+tools = { go = "{{ vars.tool_version_go }}" }
+raw_args = true
+run = "go run ./cmd/source-bundle with-webui"
+
+[tasks."test:packages:linux"]
+description = "Check reproducible native Linux packages and safe extraction with small fixtures; no product builds."
+tools = { go = "{{ vars.tool_version_go }}", nfpm = "{{ vars.tool_version_nfpm }}", sevenzip = "{{ vars.tool_version_sevenzip }}" }
+env.BIFROEST_TEST_LINUX_PACKAGES = "1"
+run = "go test -count=1 ./internal/build/linux"
+
+[tasks."test:packages:linux:lifecycle"]
+description = "Check offline license scans and fixture package lifecycles in disposable Debian/Fedora/Arch/Alpine containers."
+tools = { go = "{{ vars.tool_version_go }}", nfpm = "{{ vars.tool_version_nfpm }}", docker_cli = "{{ vars.tool_version_docker_cli }}" }
+env.BIFROEST_TEST_LINUX_PACKAGE_RUNTIME = "docker"
+env.BIFROEST_TEST_GOTOOL_REPORT = "1"
+run = ["go test -count=1 ./internal/service/linux", "go test -count=1 -run '^Test(NativePackageLifecycle|COPRSpecFixture)$' ./internal/build/linux", "go test -count=1 -run '^TestActualVendoredLicenseToolReportsAndSavesOffline$' ./internal/build/licensing"]
+
+[tasks."test:packages:copr"]
+description = "Check COPR's Extended-only bootstrap and shared RPM staging with small offline fixtures; no product builds."
+tools = { go = "{{ vars.tool_version_go }}", python = "{{ vars.tool_version_python }}" }
+run = ["python -m unittest discover -s test -p 'test_copr_packages.py'", "go test -p=1 -count=1 ./cmd/package-linux ./internal/build/gotool ./internal/build/licensefiles ./internal/build/linux"]
+
 [tasks."install:web:browser"]
 tools = { bun = "{{ vars.tool_version_bun }}" }
 dir = "web"
@@ -228,7 +252,7 @@ run = [
 ]
 
 [tasks."test:e2e:pam"]
-tools = { go = "{{ vars.tool_version_go }}", go_licenses = "{{ vars.tool_version_go_licenses }}", docker_cli = "{{ vars.tool_version_docker_cli }}", bun = "{{ vars.tool_version_bun }}" }
+tools = { go = "{{ vars.tool_version_go }}", docker_cli = "{{ vars.tool_version_docker_cli }}", bun = "{{ vars.tool_version_bun }}" }
 depends = ["install:go", "build:web"]
 run = "bun test/pam/run.ts"
 
@@ -287,33 +311,33 @@ checksum = "sha256:35375a4bc4e1102da729fc3d8d9925f774c3baae6b8b7ff6398d948ca9ab0
 extends = "windows-build"
 description = "Build all available artifacts and documentation without publishing; signing is opt-in."
 alias = "build:all"
-tools = { go = "{{ vars.tool_version_go }}", bun = "{{ vars.tool_version_bun }}", go_licenses = "{{ vars.tool_version_go_licenses }}", syft = "{{ vars.tool_version_syft }}", sevenzip = "{{ vars.tool_version_sevenzip }}" }
+tools = { go = "{{ vars.tool_version_go }}", bun = "{{ vars.tool_version_bun }}", syft = "{{ vars.tool_version_syft }}", sevenzip = "{{ vars.tool_version_sevenzip }}", nfpm = { version = "{{ vars.tool_version_nfpm }}", os = ["linux"] } }
 depends_post = ["build:docs"]
 raw_args = true
 run = "go run ./cmd/build build"
 
 [tasks."build:go:binary"]
 extends = "windows-build"
-tools = { go = "{{ vars.tool_version_go }}", go_licenses = "{{ vars.tool_version_go_licenses }}", syft = { version = "{{ vars.tool_version_syft }}", os = ["macos"] } }
+tools = { go = "{{ vars.tool_version_go }}", syft = { version = "{{ vars.tool_version_syft }}", os = ["macos"] } }
 run = "go run ./cmd/build build-binary --log.colorMode=always"
 
 [tasks."build:go:binary:single"]
 description = "Build exactly one complete, unsigned binary; GOOS/GOARCH default to the host. No GitHub or release steps."
 # Install host tools, even when the caller requests a cross-compiled binary.
-tools = { go = "{{ vars.tool_version_go }}", go_licenses = { version = "{{ vars.tool_version_go_licenses }}", install_env = { GOOS = "", GOARCH = "", GOARM = "", GOARM64 = "", GOAMD64 = "", GO386 = "", GORISCV64 = "", CGO_ENABLED = "0", GOENV = "off", GOWORK = "off", GOTOOLCHAIN = "local" } }, bun = "{{ vars.tool_version_bun }}" }
+tools = { go = "{{ vars.tool_version_go }}", bun = "{{ vars.tool_version_bun }}" }
 raw_args = true
 env = { BIFROEST_TARGET_GOOS = "{{env.GOOS | default(value='')}}", BIFROEST_TARGET_GOARCH = "{{env.GOARCH | default(value='')}}", BIFROEST_TARGET_GOARM = "{{env.GOARM | default(value='')}}", GOOS = "", GOARCH = "", GOARM = "", GOARM64 = "", GOAMD64 = "", GO386 = "", GORISCV64 = "", CGO_ENABLED = "0", GOENV = "off", GOWORK = "off", GOTOOLCHAIN = "local" }
 run = "go run -buildvcs=false ./cmd/build-single"
 
 [tasks."test:build:single"]
 description = "Consume BIFROEST_TEST_SOURCE_BUNDLE plus SHA256 from fresh caches for native/cross builds (Linux)."
-tools = { go = "{{ vars.tool_version_go }}", go_licenses = { version = "{{ vars.tool_version_go_licenses }}", install_env = { GOOS = "", GOARCH = "", GOARM = "", GOARM64 = "", GOAMD64 = "", GO386 = "", GORISCV64 = "", CGO_ENABLED = "0", GOENV = "off", GOWORK = "off", GOTOOLCHAIN = "local" } }, bun = "{{ vars.tool_version_bun }}" }
+tools = { go = "{{ vars.tool_version_go }}", bun = "{{ vars.tool_version_bun }}" }
 env = { CGO_ENABLED = "0", BIFROEST_TEST_SINGLE_BUILD = "1" }
 run = "go test -count=1 -timeout=15m -run '^TestSingleBinaryIntegration$' ./cmd/build"
 
 [tasks."build:go:package"]
 extends = "windows-build"
-tools = { go = "{{ vars.tool_version_go }}", syft = "{{ vars.tool_version_syft }}", sevenzip = "{{ vars.tool_version_sevenzip }}" }
+tools = { go = "{{ vars.tool_version_go }}", syft = "{{ vars.tool_version_syft }}", sevenzip = "{{ vars.tool_version_sevenzip }}", nfpm = { version = "{{ vars.tool_version_nfpm }}", os = ["linux"] } }
 run = "go run ./cmd/build package-binaries --log.colorMode=always"
 
 [tasks."release:preview"]
@@ -331,7 +355,7 @@ raw_args = true
 run = "go run ./cmd/build release-description update"
 
 [tasks."build:web"]
-tools = { go = "{{ vars.tool_version_go }}", go_licenses = "{{ vars.tool_version_go_licenses }}", bun = "{{ vars.tool_version_bun }}" }
+tools = { go = "{{ vars.tool_version_go }}", bun = "{{ vars.tool_version_bun }}" }
 dir = "web"
 run = "bun run build"
 sources = [
@@ -411,12 +435,12 @@ env_file = ".env"
 biome = "aqua:biomejs/biome"
 golangci_lint = "aqua:golangci/golangci-lint"
 gotestsum = "aqua:gotestyourself/gotestsum"
-go_licenses = "go:github.com/google/go-licenses/v2"
 docker_cli = "docker-cli"
 reuse = "pipx:reuse"
 stylua = "aqua:JohnnyMorganz/StyLua"
 luacheck = "github:lunarmodules/luacheck"
 syft = "aqua:anchore/syft"
+nfpm = "aqua:goreleaser/nfpm"
 sevenzip = "aqua:ip7z/7zip"
 helm = "aqua:helm/helm"
 wix = "dotnet:wix"
@@ -448,12 +472,12 @@ tools = { go = "{{ vars.tool_version_go }}" }
 run = 'go test ./pkg/configuration ./pkg/authorization ./pkg/windowslocal ./pkg/environment ./pkg/service ./test/nanoserver/browserfixture -run "^(TestWindowsLocal.*|TestEnvironmentLocalWindows.*|TestPrivilegeLevel.*|TestLocalSessionPrivilegeToken.*|TestPrivilegeOwner.*|TestNativePrivilegeProbeRoundTrip|TestLocalWindowsAuthorizationAccountReplacement|TestLocalSAMIntegration|TestSIDMatching|TestMissingIdentity|TestNames|TestFieldsWithoutConfiguration|TestInvalidCredentials|TestAccountUnavailable|TestS4ULogonBuffer)$"'
 
 [tasks."test:web:release"]
-tools = { go = "{{ vars.tool_version_go }}", go_licenses = "{{ vars.tool_version_go_licenses }}", bun = "{{ vars.tool_version_bun }}" }
+tools = { go = "{{ vars.tool_version_go }}", bun = "{{ vars.tool_version_bun }}" }
 dir = "web"
 run = "bun run test:release"
 
 [tasks."build:go:prepare-packages"]
-tools = { go = "{{ vars.tool_version_go }}", syft = "{{ vars.tool_version_syft }}", sevenzip = "{{ vars.tool_version_sevenzip }}" }
+tools = { go = "{{ vars.tool_version_go }}", syft = "{{ vars.tool_version_syft }}", sevenzip = "{{ vars.tool_version_sevenzip }}", nfpm = "{{ vars.tool_version_nfpm }}" }
 run = "go run ./cmd/build prepare-packages --log.colorMode=always"
 
 [tasks."build:go:publish-packages"]

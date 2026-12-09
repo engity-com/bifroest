@@ -11,6 +11,7 @@ import (
 	"syscall"
 
 	bib "github.com/engity-com/bifroest/internal/build"
+	"github.com/engity-com/bifroest/internal/build/browsergo"
 	"github.com/engity-com/bifroest/internal/build/licensing"
 	"github.com/engity-com/bifroest/internal/build/single"
 	"github.com/engity-com/bifroest/internal/sourcebundle"
@@ -31,6 +32,21 @@ func main() {
 }
 
 func run(ctx context.Context, args []string) error {
+	if len(args) > 0 && args[0] == "browser-go" {
+		flags := flag.NewFlagSet("browser-go", flag.ContinueOnError)
+		output := flags.String("output", "pkg/webui/assets", "Browser asset directory.")
+		kind := flags.String("kind", "", "key, transfer or evidence.")
+		if err := flags.Parse(args[1:]); err != nil {
+			return err
+		}
+		if flags.NArg() != 0 {
+			return fmt.Errorf("unexpected browser-go arguments")
+		}
+		if err := browsergo.Build(ctx, *output, *kind); err != nil {
+			return err
+		}
+		return json.NewEncoder(os.Stdout).Encode(true)
+	}
 	if len(args) > 0 && args[0] == "source-info" {
 		flags := flag.NewFlagSet("source-info", flag.ContinueOnError)
 		root := flags.String("root", ".", "Project root.")
@@ -76,7 +92,7 @@ func run(ctx context.Context, args []string) error {
 		}
 		var result any = tools
 		if args[0] == "check-bun" {
-			if tools["bun"] == "" || tools["bun"] != *version {
+			if tools["bun"] == "" || !toolcatalog.SkipVersionChecks() && tools["bun"] != *version {
 				return fmt.Errorf("tests/builds require the MISE-pinned Bun %s runtime", tools["bun"])
 			}
 			result = true

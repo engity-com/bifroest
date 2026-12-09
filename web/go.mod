@@ -2,4 +2,4 @@
 // shipped inside npm dependencies. The native test helper runs in the root module.
 module github.com/engity-com/bifroest/web
 
-go 1.27.4
+go 1.26.9

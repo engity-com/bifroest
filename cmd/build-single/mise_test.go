@@ -59,7 +59,8 @@ os.Getenv("GOOS"), os.Getenv("GOARCH"))
 	for _, line := range os.Environ() {
 		name, _, _ := strings.Cut(line, "=")
 		if strings.HasPrefix(name, "MISE_") || strings.HasPrefix(name, "__MISE_") ||
-			strings.HasPrefix(name, "GO") || strings.HasPrefix(name, "BIFROEST_TARGET_") {
+			(strings.HasPrefix(name, "GO") && name != "GOMAXPROCS" && name != "GOMEMLIMIT") ||
+			strings.HasPrefix(name, "BIFROEST_TARGET_") {
 			continue
 		}
 		command.Env = append(command.Env, line)

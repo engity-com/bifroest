@@ -21,6 +21,7 @@ func TestPackageAssemblyRunsWithoutWaitingForTestsOrPublicationRights(t *testing
 	prepare := assembly.Steps[goJobsStepContaining(t, assembly, "mise run build:go:prepare-packages")]
 	require.Equal(t, "mise run build:go:prepare-packages", prepare.Run)
 	require.Empty(t, prepare.If)
+	downloads := map[string]goJobsWorkflowStep{}
 	for _, step := range assembly.Steps {
 		require.False(t, step.ContinueOnError)
 		require.NotContains(t, step.Run, "publish-packages")
@@ -39,11 +40,29 @@ func TestPackageAssemblyRunsWithoutWaitingForTestsOrPublicationRights(t *testing
 			require.Empty(t, step.With["build-cache"], "do not add persistent compiler-cache writers")
 		}
 		if strings.HasPrefix(step.Uses, "actions/download-artifact@") {
-			if step.Name != "Download snapshot bootstrap action" {
+			require.NotContains(t, downloads, step.Name, "each package input is downloaded once")
+			downloads[step.Name] = step
+			switch step.Name {
+			case "Download snapshot bootstrap action":
+				require.Equal(t, "source-bundle-action", step.With["name"])
+				require.Equal(t, ".github/actions/source-bundle", step.With["path"])
+			case "Download binaries":
 				require.Equal(t, "binary-*", step.With["pattern"], "signed EXEs/MSIs arrive through the original binary artifact, not an overlay")
+				require.Empty(t, step.With["name"])
+				require.Equal(t, "true", step.With["merge-multiple"])
+				require.Equal(t, "var/dist", step.With["path"])
+			case "Download exact prepared WebUI source bundle":
+				require.Equal(t, "${{ needs.browser.outputs.webui-source }}", step.With["name"])
+				require.Empty(t, step.With["pattern"])
+				require.Equal(t, "${{ runner.temp }}/bifroest-webui-source", step.With["path"])
+				require.Equal(t, step.With["path"]+"/"+step.With["name"], prepare.Env["BIFROEST_SOURCE_WITH_WEBUI_BUNDLE_ARCHIVE"])
+				require.Equal(t, "${{ needs.browser.outputs.webui-source-sha256 }}", assembly.Env["BIFROEST_SOURCE_WITH_WEBUI_BUNDLE_SHA256"])
+			default:
+				t.Fatalf("unexpected package input download: %s", step.Name)
 			}
 		}
 	}
+	require.Len(t, downloads, 3, "bootstrap, signed binaries and the exact prepared source archive are separate inputs")
 
 	gate := jobs["package"]
 	finalize := "needs.assemble.outputs.publish == 'true' || inputs.upload_dist"
@@ -65,6 +84,23 @@ func TestPackageAssemblyRunsWithoutWaitingForTestsOrPublicationRights(t *testing
 			require.Contains(t, step.With["path"], "!var/dist/prepared-packages.json")
 			require.Contains(t, step.With["path"], "!var/dist/prepared-images/**")
 		}
+	}
+}
+
+// Keep workflow-only guards runnable without compiling the product build tool.
+func TestLinuxPackageLifecycleCIUsesSnapshotAndGatesPublication(t *testing.T) {
+	job := readGoJobsWorkflow(t)["test-linux-packages"]
+	require.Equal(t, "source-bundle", job.Needs.Value)
+	require.Equal(t, map[string]string{"contents": "read"}, job.Permissions)
+	require.Empty(t, job.If)
+	require.False(t, job.ContinueOnError)
+	testStep := job.Steps[goJobsStepContaining(t, job, "mise run test:packages:linux:lifecycle")]
+	require.Empty(t, testStep.If)
+	require.False(t, testStep.ContinueOnError)
+	for _, step := range job.Steps {
+		require.NotContains(t, step.Uses, "actions/checkout")
+		require.NotContains(t, step.Run, "build:web")
+		require.NotContains(t, step.Run, "build:go:binary")
 	}
 }
 

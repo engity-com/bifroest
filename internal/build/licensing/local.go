@@ -2,60 +2,35 @@ package licensing
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
-	"strings"
 
 	"github.com/engity-com/bifroest/internal/build/browser"
+	"github.com/engity-com/bifroest/internal/build/gotool"
+	"github.com/engity-com/bifroest/internal/build/licensefiles"
 	"github.com/engity-com/bifroest/internal/conpty"
+	"github.com/engity-com/bifroest/internal/toolcatalog"
 )
 
-type LocalFile struct{ Source, Name string }
+type LocalFile = licensefiles.File
 
 func LocalFiles(root string) ([]LocalFile, error) {
-	var result []LocalFile
-	add := func(source, name string) error {
-		info, err := os.Stat(source)
+	goSource, goName := filepath.Join(root, "cmd", "build", "third-party-licenses", goToolchainLicenseFile), goToolchainLicenseFile
+	if toolcatalog.SkipVersionChecks() {
+		compiler, err := gotool.ReadCompiler(context.Background(), root)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		if !info.Mode().IsRegular() {
-			return fmt.Errorf("release license %q is not a regular file", source)
-		}
-		result = append(result, LocalFile{source, name})
-		return nil
-	}
-	if err := add(filepath.Join(root, "LICENSE"), "LICENSE"); err != nil {
-		return nil, err
-	}
-	directory := filepath.Join(root, "LICENSES")
-	if err := filepath.WalkDir(directory, func(name string, entry fs.DirEntry, err error) error {
+		goSource, goName, err = compiler.License(root)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		if entry.IsDir() {
-			return nil
-		}
-		relative, err := filepath.Rel(root, name)
-		if err != nil {
-			return err
-		}
-		return add(name, filepath.ToSlash(relative))
-	}); err != nil {
-		return nil, err
 	}
-	if len(result) == 1 {
-		return nil, fmt.Errorf("release license directory %q contains no files", directory)
-	}
-	if err := add(filepath.Join(root, "cmd", "build", "third-party-licenses", goToolchainLicenseFile), "LICENSES/"+goToolchainLicenseFile); err != nil {
-		return nil, err
-	}
-	slices.SortFunc(result, func(a, b LocalFile) int { return strings.Compare(a.Name, b.Name) })
-	return result, nil
+	return licensefiles.CollectWithGoLicense(root, goSource, goName)
 }
 
 func AppendLocal(target io.Writer, root string) error {

@@ -2,7 +2,21 @@ import os
 import posixpath
 
 from jinja2.filters import do_striptags
+from markdown.extensions.toc import slugify
 from mkdocs.structure.pages import Page
+
+
+def tab_slugify(value, separator):
+    slug = slugify(value, separator)
+    if slug in {'deb', 'rpm', 'arch', 'apk', 'pkg', 'msi', 'tgz', 'zip'}:
+        return f'package{separator}{slug}'
+    return slug
+
+
+def on_config(config):
+    if 'pymdownx.tabbed' in config.markdown_extensions:
+        config.mdx_configs.setdefault('pymdownx.tabbed', {})['slugify'] = tab_slugify
+    return config
 
 
 # noinspection PyUnusedLocal

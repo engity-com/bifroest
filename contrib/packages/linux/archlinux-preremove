@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+# Pacman calls pre_remove only on removal, not on upgrade.
+if [ -x /usr/bin/bifroest ]; then
+    /usr/bin/bifroest service remove --serviceManager=systemd --serviceScope=system --serviceName=bifroest || {
+        echo "Bifroest service was modified or could not be removed; review its remaining registration manually." >&2
+    }
+fi

@@ -10,8 +10,10 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"golang.org/x/mod/semver"
 
 	bib "github.com/engity-com/bifroest/internal/build"
+	"github.com/engity-com/bifroest/internal/build/gotool"
 	"github.com/engity-com/bifroest/pkg/sys"
 )
 
@@ -27,7 +29,8 @@ func TestGoToolchainMetadataMatchesRepository(t *testing.T) {
 			require.NoError(t, err)
 			for line := range strings.Lines(string(contents)) {
 				if fields := strings.Fields(line); len(fields) == 2 && fields[0] == directive {
-					require.Equal(t, version, fields[1], "toolchain pin and release build metadata must agree")
+					require.GreaterOrEqual(t, semver.Compare("v"+version, "v"+fields[1]), 0,
+						"the release compiler may be newer than the supported module minimum")
 					return
 				}
 			}
@@ -102,6 +105,37 @@ func TestParseThirdPartyLicenseRecords(t *testing.T) {
 		License: "MIT",
 		Text:    "Copyright \"Example\"\n",
 	}}, records)
+}
+
+func TestEmptyLicenseReportIsNeverAccepted(t *testing.T) {
+	for _, report := range []string{"", "\n\n"} {
+		_, err := parseThirdPartyLicenseRecords([]byte(report))
+		require.ErrorContains(t, err, "go-licenses report is empty")
+	}
+}
+
+func TestLicenseToolEnvironmentSuppliesTheSelectedCompilerRoot(t *testing.T) {
+	root, err := filepath.Abs("../../..")
+	require.NoError(t, err)
+	t.Setenv("GOROOT", "")
+	compiler, err := gotool.ReadCompiler(t.Context(), root)
+	require.NoError(t, err)
+	for _, target := range []struct{ os, arch string }{{"linux", "amd64"}, {"js", "wasm"}} {
+		base := sys.EnvVars{"GOROOT": "", "goroot": "/stale/compiler", "GOOS": target.os,
+			"GOARCH": target.arch, "GOFLAGS": "-mod=vendor", "GOPROXY": "off", "GOSUMDB": "off"}
+		raw, err := licenseToolEnvironment(t.Context(), root, base)
+		require.NoError(t, err)
+		var actual sys.EnvVars
+		actual.Add(raw...)
+		require.Equal(t, compiler.Root, actual["GOROOT"])
+		require.NotContains(t, actual, "goroot")
+		require.Equal(t, target.os, actual["GOOS"])
+		require.Equal(t, target.arch, actual["GOARCH"])
+		require.Equal(t, "-mod=vendor", actual["GOFLAGS"])
+		require.Equal(t, "off", actual["GOPROXY"])
+		require.Equal(t, "off", actual["GOSUMDB"])
+		require.Empty(t, base["GOROOT"], "do not mutate the caller's environment")
+	}
 }
 
 func TestReconcileThirdPartyComponentsCanonicalizesMoby(t *testing.T) {

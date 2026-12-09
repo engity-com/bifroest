@@ -51,6 +51,14 @@ func (this *buildArtifact) mediaType() string {
 		return "application/x-msi"
 	case buildArtifactTypePKG:
 		return "application/vnd.apple.installer+xml"
+	case buildArtifactTypeDEB:
+		return "application/vnd.debian.binary-package"
+	case buildArtifactTypeRPM:
+		return "application/x-rpm"
+	case buildArtifactTypeArchLinux:
+		return "application/tar+zstd"
+	case buildArtifactTypeAPK:
+		return "application/vnd.alpine.apk"
 	case buildArtifactTypeSourceBundle:
 		return "application/tar+zstd"
 	case buildArtifactTypeArchive, buildArtifactTypeChart:
@@ -113,6 +121,10 @@ const (
 	buildArtifactTypeMSI
 	buildArtifactTypePKG
 	buildArtifactTypeSourceBundle
+	buildArtifactTypeDEB
+	buildArtifactTypeRPM
+	buildArtifactTypeArchLinux
+	buildArtifactTypeAPK
 )
 
 func (this buildArtifactType) String() string {
@@ -125,7 +137,7 @@ func (this buildArtifactType) String() string {
 
 func (this buildArtifactType) canBePublished() bool {
 	switch this {
-	case buildArtifactTypeArchive, buildArtifactTypeSbom, buildArtifactTypeManifest, buildArtifactTypeDigest, buildArtifactTypeChart, buildArtifactTypeMSI, buildArtifactTypePKG, buildArtifactTypeSourceBundle:
+	case buildArtifactTypeArchive, buildArtifactTypeSbom, buildArtifactTypeManifest, buildArtifactTypeDigest, buildArtifactTypeChart, buildArtifactTypeMSI, buildArtifactTypePKG, buildArtifactTypeSourceBundle, buildArtifactTypeDEB, buildArtifactTypeRPM, buildArtifactTypeArchLinux, buildArtifactTypeAPK:
 		return true
 	default:
 		return false
@@ -146,6 +158,10 @@ var (
 		buildArtifactTypeMSI:           "msi",
 		buildArtifactTypePKG:           "pkg",
 		buildArtifactTypeSourceBundle:  "sourceBundle",
+		buildArtifactTypeDEB:           "deb",
+		buildArtifactTypeRPM:           "rpm",
+		buildArtifactTypeArchLinux:     "archlinux",
+		buildArtifactTypeAPK:           "apk",
 	}
 )
 

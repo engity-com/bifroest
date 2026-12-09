@@ -17,7 +17,7 @@ Updating an existing installation? Read the [upgrade notes](upgrade.md) first. F
 | [Docker/OCI](docker.md) | Run Bifröst with your container runtime, mounted configuration and durable storage. |
 | [GitHub Actions](github-actions.md) | Download verified archives and add the executable to `PATH` in a workflow job. |
 | [Kubernetes/Helm](kubernetes.md) | Operate Bifröst in an existing cluster with persistent volumes and enforced NetworkPolicy. |
-| [Linux](linux.md) | Run a host service; choose Extended for PAM password authentication with local accounts. |
+| [Linux](linux.md) | Install DEB, RPM, Arch or Alpine APK packages, or use a TGZ archive. Choose Extended for PAM; Alpine is Generic-only. |
 | [macOS](macos.md) | Install with a PKG wizard on Apple Silicon or Intel, or extract a TGZ archive and manage the service yourself. |
 | [Windows](windows.md) | Install with an MSI wizard, or extract a ZIP package and manage the service yourself. |
 
@@ -29,17 +29,19 @@ Packages for **<<release_name()>>**.
 
 <<download_matrix()>>
 
-Platform cells show **Generic | Extended**, with all available package formats on each side. An empty circle means that edition is not available. When available, the **Source** row links the complete offline source bundle for all platforms; see the [build instructions](source-builds.md). Hover or focus an icon for its description.
+Platform cells show **Generic | Extended**, with all available package formats on each side. An empty circle means that edition is not available. Hover or focus an icon for its description.
 
-For native setup, choose **PKG on macOS** or **MSI on Windows**. Portable **TGZ** and **ZIP** archives remain available for manual installation. Only formats listed in that release's manifest are shown; older releases may not include an installer.
+The final **Source** row covers all platforms: **SRC / Complete** rebuilds the WebUI with Go and Bun; **WEB / Prepared WebUI** needs no Bun and rebuilds the backend and WASM with Go. Both include dependency sources and license evidence. See [building from source](source-builds.md), including [distribution toolchains](source-builds.md#distribution-toolchains).
+
+For native setup, choose **DEB/RPM/Arch on Linux**, **APK (Generic only) on Alpine**, **PKG on macOS** or **MSI on Windows**. Portable **TGZ** and **ZIP** archives remain available for manual installation. Only formats listed in that release's manifest are shown; older releases may not include native packages.
 
 Verify your package with [the SHA-256 checksum file](<<release_asset_url("bifroest-checksums.txt")>>). The [release manifest](<<release_asset_url("bifroest-release-manifest.json")>>) identifies its packages, images and SBOMs.
 
 ## Checksums, licenses and SBOMs
 
-Every package and container image includes the project license, applicable license texts and its own `THIRD_PARTY_NOTICES.txt`, including notices for the [browser components](../legal/license.md#embedded-browser-components). Archives place these files at the top level; MSI and PKG installers put them beside the executable.
+Every package and container image includes the project license, applicable license texts and its own `THIRD_PARTY_NOTICES.txt`, including notices for the [browser components](../legal/license.md#embedded-browser-components). Archives place these files at the top level; MSI and PKG installers put them beside the executable; native Linux packages use `/usr/share/doc/bifroest/`.
 
-SPDX and CycloneDX SBOMs are inventories, not signatures. Download the matching inventory on the [Windows](windows.md#packages), [Linux](linux.md#packages), [macOS](macos.md#packages), or [Docker/OCI](docker.md#image-sboms) page. Each describes one particular package or platform image, so PKG, TGZ, MSI, ZIP and image inventories remain separate.
+SPDX and CycloneDX SBOMs are inventories, not signatures. Download the matching inventory on the [Windows](windows.md#packages), [Linux](linux.md#packages), [macOS](macos.md#packages), or [Docker/OCI](docker.md#image-sboms) page. Each describes one particular package or platform image; all native formats, portable archives and images have separate inventories.
 
 ## What's next?
 

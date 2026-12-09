@@ -7,13 +7,18 @@ This guide is included in the source archive. Verify its SHA-256 against the rel
 
 Install these tools for the **build host** and make them available on `PATH` before going offline:
 
-| Tool | Version |
-| --- | --- |
-| [Go](https://go.dev/dl/) | `1.27.4` |
-| [Bun](https://bun.sh/docs/installation) | `1.4.5` |
-| [go-licenses](https://github.com/google/go-licenses) | `2.0.1` |
+<!-- --8<-- [start:requirement-go] -->
+* [Go](https://go.dev/dl/) `1.27.4`.
+<!-- --8<-- [end:requirement-go] -->
+<!-- --8<-- [start:requirement-bun] -->
+* [Bun](https://bun.sh/docs/installation) `1.4.5` — complete bundle only.
+<!-- --8<-- [end:requirement-bun] -->
 
-The versions are pinned in `mise.tools.yaml`. The scripts check the tools and fail if one is missing or incompatible; they never install tools or download dependencies. Git, Node and MISE are not required.
+<!-- --8<-- [start:offline-tools] -->
+Release tool versions are pinned in `mise.tools.yaml`. The scripts never download dependencies or install external tools. `go-licenses` is built locally from its included, isolated vendor tree. Git, Node and MISE are not required.
+<!-- --8<-- [end:offline-tools] -->
+
+The complete `source-bundle.tzst` rebuilds the frontend with Go and Bun. The additional `source-with-webui-bundle.tzst` includes prepared JS/CSS and its npm package input sources/licenses, without frontend build/test tools. It needs no Bun: Go rebuilds the backend, WASM components and matching JavaScript runtime. Use the complete bundle to change the frontend.
 <!-- --8<-- [end:requirements] -->
 
 ## Download, verify and extract
@@ -43,6 +48,18 @@ Use the [platform-specific download, SHA-256 verification and extraction command
 3. **Check the result:** `var/dist/bifroest` (`bifroest.exe` on Windows), alongside its `.third-party-notices.txt`. Run the executable with `version` on its target platform.
 
 The default is one unsigned **Generic** executable for the build host. It does not install a service, create installers or publish anything. Extended/PAM builds additionally need the appropriate C compiler and development libraries.
+
+## Distribution toolchains
+
+For native Linux packaging, use the prepared WebUI bundle with the distribution's Go satisfying `go.mod` (currently **Go 1.26.9+**). For example, in a POSIX shell:
+
+```sh
+BIFROEST_SKIP_TOOL_VERSION_CHECKS=1 ./build.sh --edition extended
+```
+
+This omits only exact Go/Bun/go-licenses release-version comparisons. Integrity, license and compiler/WASM-runtime pairing checks remain enabled; metadata records the actual tools. Normal package tools and Extended's C/PAM development dependencies are still required. No MISE, Bun, Node/npm or preinstalled `go-licenses` is needed, and the build stays offline.
+
+The bundled npm inputs do not guarantee that every dependency contains its preferred source form for Debian. Official distribution inclusion still needs source, license and packaging review.
 
 ## Select another target
 

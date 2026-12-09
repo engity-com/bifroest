@@ -19,7 +19,7 @@ Use `bifroest` to run the server, inspect its state, manage SSH keys, and work w
 | [`recording`](recording/index.md) | Find, inspect, verify, export and play session recordings. |
 | [`key`](key/index.md) | Generate keys and exchange SSH trust material. |
 | [`id`](id/index.md) | Convert UUID and Base58 representations locally. |
-| [`service`](service/index.md) | Install and control the Windows service or macOS LaunchDaemon. |
+| [`service`](service/index.md) | Install, enable and control Linux systemd/OpenRC services, Windows services or a macOS LaunchDaemon. |
 | [`version`](version.md) | Show version and build information. |
 
 Each executable command's reference documents its syntax, arguments, flags, output, examples and availability.

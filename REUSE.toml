@@ -135,6 +135,8 @@ path = [
   "docs/assets/downloads/pkg.svg",
   "docs/assets/downloads/deb.svg",
   "docs/assets/downloads/rpm.svg",
+  "docs/assets/downloads/archlinux.svg",
+  "docs/assets/downloads/apk.svg",
   "docs/assets/downloads/spdx.svg",
   "docs/assets/downloads/cyclonedx.svg",
   "docs/assets/downloads/tgz.github.svg",
@@ -143,6 +145,8 @@ path = [
   "docs/assets/downloads/pkg.github.svg",
   "docs/assets/downloads/deb.github.svg",
   "docs/assets/downloads/rpm.github.svg",
+  "docs/assets/downloads/archlinux.github.svg",
+  "docs/assets/downloads/apk.github.svg",
   "docs/assets/downloads/spdx.github.svg",
   "docs/assets/downloads/cyclonedx.github.svg",
 ]

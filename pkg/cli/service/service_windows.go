@@ -11,6 +11,7 @@ import (
 
 	cli "github.com/echocat/cli4g"
 	log "github.com/echocat/slf4g"
+	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/svc"
 	"golang.org/x/sys/windows/svc/eventlog"
 	"golang.org/x/sys/windows/svc/mgr"
@@ -45,6 +46,7 @@ type installOpts struct {
 	configuration.Opts
 	cliCommon.ServiceRunOptions
 	Start       bool   `flag:"start" default:"true" description:"If enabled, the service will be started afterwards, automatically."`
+	Enabled     bool   `flag:"enabled" default:"true" description:"Enable automatic startup; false installs the service for manual startup."`
 	DisplayName string `flag:"displayName" default:"Engity's Bifröst" description:"Defines how this service is displayed in the service listings."`
 }
 
@@ -66,7 +68,7 @@ func CreateCommands(version sys.Version) []cli.CommandRequirementLike {
 							Name:    o.ServiceName,
 							Conf:    *o.Configuration,
 							Options: o.ServiceRunOptions,
-						}).install(o.Start, true, o.DisplayName)
+						}).install(o.Start, true, o.DisplayName, o.Enabled)
 					}),
 				cli.NewCommand[removeOpts]("remove", "Removes the service.").
 					WithProfiles(cliCommon.ProfileExecutable).
@@ -91,6 +93,16 @@ func CreateCommands(version sys.Version) []cli.CommandRequirementLike {
 							Version: version,
 							Name:    o.ServiceName,
 						}).stop()
+					}),
+				cli.NewCommand[opts]("enable", "Enables automatic startup without starting the service.").
+					WithProfiles(cliCommon.ProfileExecutable).
+					WithHandler(func(_ context.Context, o opts) error {
+						return (&WindowsService{Name: o.ServiceName}).setEnabled(true)
+					}),
+				cli.NewCommand[opts]("disable", "Disables automatic startup without stopping the service.").
+					WithProfiles(cliCommon.ProfileExecutable).
+					WithHandler(func(_ context.Context, o opts) error {
+						return (&WindowsService{Name: o.ServiceName}).setEnabled(false)
 					}),
 			),
 	}
@@ -136,7 +148,11 @@ func (this *WindowsService) Execute(_ []string, r <-chan svc.ChangeRequest, chan
 	return false, 0
 }
 
-func (this *WindowsService) install(start, retry bool, displayName string) error {
+func (this *WindowsService) install(start, retry bool, displayName string, enableOptions ...bool) error {
+	enabled := true
+	if len(enableOptions) > 0 {
+		enabled = enableOptions[0]
+	}
 	var err error
 	confFn := this.Conf.Filename
 	if confFn == "" {
@@ -168,13 +184,13 @@ func (this *WindowsService) install(start, retry bool, displayName string) error
 		if err := this.remove(true); err != nil {
 			return err
 		}
-		return this.install(start, false, displayName)
+		return this.install(start, false, displayName, enabled)
 	}
 
 	mgrCfg := mgr.Config{
-		StartType:        mgr.StartAutomatic,
+		StartType:        windowsServiceStartType(enabled),
 		DisplayName:      displayName,
-		DelayedAutoStart: true,
+		DelayedAutoStart: enabled,
 	}
 	success := false
 	s, err := m.CreateService(this.Name, exe, mgrCfg, windowsServiceArguments(confFn, this.Name, this.Options)...)
@@ -211,6 +227,32 @@ func windowsServiceArguments(configurationFile, name string, options ...cliCommo
 		result = append(result, "--watch="+options[0].Watch.String())
 	}
 	return result
+}
+
+// Manual, not Disabled: a disabled SCM service cannot be started explicitly.
+func windowsServiceStartType(enabled bool) uint32 {
+	if enabled {
+		return mgr.StartAutomatic
+	}
+	return mgr.StartManual
+}
+
+func (this *WindowsService) setEnabled(enabled bool) error {
+	m, err := mgr.Connect()
+	if err != nil {
+		return err
+	}
+	defer common.IgnoreError(m.Disconnect)
+	service, err := m.OpenService(this.Name)
+	if err != nil {
+		return err
+	}
+	defer common.IgnoreError(service.Close)
+	// Change only the start type. Re-applying mgr.Config would also touch
+	// credentials/account/dependencies and cannot recover an account password.
+	return windows.ChangeServiceConfig(service.Handle,windows.SERVICE_NO_CHANGE,
+		windowsServiceStartType(enabled),windows.SERVICE_NO_CHANGE,
+		nil,nil,nil,nil,nil,nil,nil)
 }
 
 func (this *WindowsService) remove(stop bool) error {

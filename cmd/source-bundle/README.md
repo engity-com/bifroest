@@ -10,9 +10,13 @@ The archive root includes `build.sh`, `build.cmd`, `build.ps1` and the [offline 
 mise run build:source-bundle -- --version vX.Y.Z
 ```
 
-Requires a clean checkout and network access. Produces `var/dist/bifroest-vX.Y.Z-source-bundle.tzst` and its SHA-256 sidecar, including Go/Bun dependencies and original license evidence. `--allow-dirty` is development-only. Toolchains and system, browser and container runtimes remain external.
+Requires a clean checkout and network access. Produces `var/dist/bifroest-vX.Y.Z-source-bundle.tzst` and its SHA-256 sidecar, including Go/Bun dependencies, isolated vendored `go-licenses` sources and original license evidence. `--allow-dirty` is development-only. Compilers and system/browser/container runtimes remain external.
 
 Release packaging must receive that exact archive through `BIFROEST_SOURCE_BUNDLE_ARCHIVE` and its digest through `BIFROEST_SOURCE_BUNDLE_SHA256`; it must not reconstruct the archive.
+
+After the existing frontend build, `mise run build:source-with-webui-bundle` derives a second immutable archive. It retains the prepared UI, its conservative runtime dependency input sources and licenses, but omits frontend dependency packs and all Go-generated browser outputs. Backend and WASM builds need only Go plus the edition's native prerequisites. Each archive has its own manifest, source SBOM and checksum; npm package contents are build inputs, not an assertion that every upstream package includes its preferred source form for Debian review.
+
+`go-licenses` is never installed by MISE or selected from `PATH`. Source preparation vendors its catalog-selected module in `offline/tools/go-licenses`; checkout builds prepare the same isolated sources in `.cache/build-tools`. Tool execution always uses a local binary built from that vendor tree, offline in either source bundle. No separate version pin is maintained.
 
 ## Extract and verify
 

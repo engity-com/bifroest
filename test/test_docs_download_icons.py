@@ -13,12 +13,14 @@ PACKAGES = {
     'pkg.svg': ('PKG', 'package'),
     'deb.svg': ('DEB', 'package'),
     'rpm.svg': ('RPM', 'package'),
+    'archlinux.svg': ('Arch Linux', 'package'),
+    'apk.svg': ('Alpine APK', 'package'),
 }
 SBOMS = {
     'spdx.svg': ('SPDX', 'SPDX'),
     'cyclonedx.svg': ('CDX', 'CycloneDX'),
 }
-LINKED_FILES = set(PACKAGES) | set(SBOMS) | {'source.svg'}
+LINKED_FILES = set(PACKAGES) | set(SBOMS) | {'source.svg', 'source-webui.svg'}
 FILES = LINKED_FILES | {'unavailable.svg'}
 VARIANTS = {
     '': ('black', 'white'),
@@ -60,7 +62,8 @@ class DownloadIconsTest(TestCase):
                 self.assertIsNotNone(root.find(f'{SVG}g[@class="{kind}"]'))
                 self.assertIsNone(root.find(f'{SVG}g[@class="inventory"]'))
                 self.assertEqual(f'{label} {kind}', root.find(SVG + 'title').text)
-                self.assertEqual(len(label), len(root.find(f'{SVG}g[@class="format"]')))
+                glyphs = 3 if filename in ('archlinux.svg', 'apk.svg') else len(label)
+                self.assertEqual(glyphs, len(root.find(f'{SVG}g[@class="format"]')))
                 if kind == 'archive':
                     self.assertIn('zipped folder', root.find(SVG + 'desc').text)
 
@@ -97,6 +100,16 @@ class DownloadIconsTest(TestCase):
         self.assertIsNotNone(root.find(f'{SVG}g[@class="bundle"]'))
         self.assertEqual(3, len(root.find(f'{SVG}g[@class="format"]')))
         self.assertIn('code brackets', root.find(SVG + 'desc').text)
+
+    def test_prepared_source_bundle_has_a_distinct_browser_and_web_lettering(self):
+        complete = ElementTree.parse(ICONS / 'source.svg').getroot()
+        prepared = ElementTree.parse(ICONS / 'source-webui.svg').getroot()
+        self.assertEqual('WEB source bundle with prepared WebUI', prepared.find(SVG + 'title').text)
+        self.assertIn('browser window', prepared.find(SVG + 'desc').text)
+        self.assertEqual(3, len(prepared.find(f'{SVG}g[@class="format"]')))
+        for kind in ['bundle', 'format']:
+            self.assertNotEqual(ElementTree.tostring(complete.find(f'{SVG}g[@class="{kind}"]')),
+                                ElementTree.tostring(prepared.find(f'{SVG}g[@class="{kind}"]')))
 
     def test_github_variants_change_only_external_image_colours(self):
         for filename in LINKED_FILES:

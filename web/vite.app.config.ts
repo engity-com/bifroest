@@ -14,6 +14,7 @@ const marker = readFileSync(new URL('README.txt', output));
 const singleBuildRevision = process.env.BIFROEST_SINGLE_BUILD_REVISION;
 let browserInputs: BrowserInputs | undefined;
 let buildFailed = false;
+const bundledModules = new Set<string>();
 const xtermVersion = JSON.parse(
     readFileSync(new URL('./node_modules/@xterm/xterm/package.json', import.meta.url), 'utf8'),
 ).version as string;
@@ -93,12 +94,22 @@ export default defineConfig({
         {
             name: 'retain-embed-marker',
             buildStart() {
+                bundledModules.clear();
                 if (!process.env.BIFROEST_GO_WASM_EXEC) {
                     browserInputs = captureBrowserInputs(undefined, singleBuildRevision);
                 }
             },
             buildEnd(error) {
                 buildFailed = error !== undefined;
+            },
+            generateBundle(_options, bundle) {
+                for (const output of Object.values(bundle)) {
+                    if (output.type === 'chunk') {
+                        for (const module of Object.keys(output.modules)) {
+                            bundledModules.add(module);
+                        }
+                    }
+                }
             },
             closeBundle() {
                 // Preserve the original buildStart/compiler failure instead of
@@ -108,7 +119,7 @@ export default defineConfig({
                 }
                 mkdirSync(output, { recursive: true });
                 writeFileSync(new URL('README.txt', output), marker);
-                writeFrontendNotices(output);
+                writeFrontendNotices(output, undefined, [...bundledModules]);
                 buildBrowserKey(output);
                 buildBrowserTransfer(output);
                 buildBrowserEvidence(output);

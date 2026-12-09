@@ -21,7 +21,6 @@ const (
 )
 
 var (
-	goLicensesVersion          = licensing.GoLicensesVersion
 	thirdPartyLicensePolicyRaw = licensing.PolicyRaw
 )
 

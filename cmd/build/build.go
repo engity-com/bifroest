@@ -341,6 +341,13 @@ func (this *build) buildAll(ctx context.Context, forTesting bool) (_ buildArtifa
 			if source != nil {
 				artifacts = append(artifacts, source)
 			}
+			webuiSource, err := this.stageSourceBundleVariant(ctx, true)
+			if err != nil {
+				return nil, err
+			}
+			if webuiSource != nil {
+				artifacts = append(artifacts, webuiSource)
+			}
 		}
 		updated, err := this.releaseManifest.create(ctx, artifacts, stages.contains(buildStagePublish))
 		if err != nil {
@@ -485,6 +492,20 @@ func (this *build) buildSingle(ctx context.Context, p *bib.Platform) (_ buildArt
 		}
 		if installer != nil {
 			artifacts = append(artifacts, installer)
+		}
+	}
+
+	if ba != nil && supportsLinuxPackage(p) {
+		for _, entry := range linuxPackageFormats {
+			if stages.contains(entry.stage) && supportsLinuxPackageFormat(p, entry.format) {
+				a, err := this.createLinuxPackage(ctx, ba, entry.format)
+				if err != nil {
+					return fail(err)
+				}
+				if a != nil {
+					artifacts = append(artifacts, a)
+				}
+			}
 		}
 	}
 

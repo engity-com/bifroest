@@ -79,7 +79,7 @@ func TestSingleBinaryIntegration(t *testing.T) {
 	}
 	bin := filepath.Join(directory, "bin")
 	require.NoError(t, os.Mkdir(bin, 0755))
-	for _, tool := range []string{"go", "bun", "go-licenses"} {
+	for _, tool := range []string{"go", "bun"} {
 		provided, err := osexec.LookPath(tool)
 		require.NoError(t, err)
 		provided, err = filepath.EvalSymlinks(provided)

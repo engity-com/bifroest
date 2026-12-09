@@ -27,7 +27,9 @@ try {
     if (!(Test-Path -LiteralPath 'source-bundle.json' -PathType Leaf) -or !(Test-Path -LiteralPath 'vendor' -PathType Container)) {
         throw 'Extract a complete offline source bundle before running build.ps1.'
     }
-    foreach ($tool in @('go', 'bun', 'go-licenses')) {
+    $tools = @('go')
+    if (-not (Test-Path -LiteralPath 'offline/webui-build.json' -PathType Leaf)) { $tools += 'bun' }
+    foreach ($tool in $tools) {
         if (!(Get-Command $tool -CommandType Application -ErrorAction SilentlyContinue)) {
             throw "Missing required tool: $tool. See source-bundle.md; no tools are downloaded."
         }

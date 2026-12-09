@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/engity-com/bifroest/internal/build/gotool"
 	"github.com/engity-com/bifroest/internal/sourcebundle"
 	"github.com/engity-com/bifroest/internal/toolcatalog"
 )
@@ -126,7 +127,7 @@ func prepare(ctx context.Context, options prepareOptions) error {
 		if err != nil {
 			return fmt.Errorf("%s must be the pinned version %s: %w", tool, expected, err)
 		}
-		if actual := strings.TrimSpace(string(raw)); actual != expected {
+		if actual := strings.TrimSpace(string(raw)); !toolcatalog.SkipVersionChecks() && actual != expected {
 			return fmt.Errorf("%s must be the pinned version %s, got %q", tool, expected, actual)
 		}
 	}
@@ -150,6 +151,25 @@ func prepare(ctx context.Context, options prepareOptions) error {
 	}
 	files = append(files, evidence...)
 	components = append(components, modules...)
+	fmt.Fprintln(os.Stderr, "Preparing isolated vendored go-licenses sources...")
+	toolRoot := filepath.Join(stage, filepath.FromSlash(gotool.Directory))
+	if err := gotool.Prepare(ctx, workRoot, toolRoot, env); err != nil {
+		return err
+	}
+	toolFiles, err := directoryFiles(toolRoot, gotool.Directory)
+	if err != nil {
+		return err
+	}
+	files = append(files, toolFiles...)
+	toolModules, toolEvidence, err := goComponents(ctx, toolRoot, filepath.Join(toolRoot, "vendor"), stage, env)
+	if err != nil {
+		return err
+	}
+	for i := range toolModules {
+		toolModules[i].Scope = "build-tool/go-licenses (isolated vendored tool, not application dependencies)"
+	}
+	files = append(files, toolEvidence...)
+	components = append(components, toolModules...)
 	for _, platform := range strings.Split(options.platforms, ",") {
 		if !slices.Contains([]string{"linux", "darwin", "win32"}, platform) {
 			return fmt.Errorf("unsupported Bun build host %q", platform)
@@ -166,6 +186,10 @@ func prepare(ctx context.Context, options prepareOptions) error {
 		return strings.Compare(a.Ecosystem+"\x00"+a.Name+"\x00"+a.Version+"\x00"+a.Scope,
 			b.Ecosystem+"\x00"+b.Name+"\x00"+b.Version+"\x00"+b.Scope)
 	})
+	files, err = uniqueInputs(files)
+	if err != nil {
+		return err
+	}
 	sbom, err := writeSourceSBOM(stage, strings.TrimSpace(string(revision)), options.version, options.epoch, components, files)
 	if err != nil {
 		return err
@@ -274,6 +298,29 @@ func prepare(ctx context.Context, options prepareOptions) error {
 		return f.Close()
 	}
 	return nil
+}
+
+// Application and build-tool modules may share an original notice. Retain one
+// byte-identical copy, while keeping their distinct component scopes in the SBOM.
+func uniqueInputs(files []inputFile) ([]inputFile, error) {
+	seen := map[string]string{}
+	var result []inputFile
+	for _, file := range files {
+		if previous, found := seen[file.name]; found {
+			left, err := sourcebundle.DigestFile(previous)
+			if err != nil {
+				return nil, err
+			}
+			right, err := sourcebundle.DigestFile(file.source)
+			if err != nil || left != right {
+				return nil, fmt.Errorf("conflicting duplicate source input %s", file.name)
+			}
+			continue
+		}
+		seen[file.name] = file.source
+		result = append(result, file)
+	}
+	return result, nil
 }
 
 func freezeProjectInputs(root string, files []inputFile, expected []sourcebundle.File) ([]inputFile, error) {
