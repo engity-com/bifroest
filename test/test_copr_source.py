@@ -10,12 +10,13 @@ import tarfile
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
-from contextlib import chdir, redirect_stderr
+from contextlib import chdir
 
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGES = ROOT / 'contrib/packages/linux'
-MODULE = importlib.util.spec_from_file_location('bifroest_copr_source', PACKAGES / 'copr-source.py')
+SCRIPT = PACKAGES / 'copr-source.py'
+MODULE = importlib.util.spec_from_file_location('bifroest_copr_source', SCRIPT)
 COPR = importlib.util.module_from_spec(MODULE)
 MODULE.loader.exec_module(COPR)
 
@@ -34,24 +35,18 @@ class CoprSourceTest(TestCase):
             'files': [{'name': COPR.SPEC, 'size': len(self.spec), 'mode': 0o644,
                        'sha256': hashlib.sha256(self.spec).hexdigest()}],
         }
-        self.manifest = {
-            'schemaVersion': 2, 'project': COPR.PROJECT, 'version': self.payload['tag'],
-            'revision': self.payload['revision'], 'manifestAsset': COPR.MANIFEST,
-            'checksumAsset': COPR.CHECKSUMS, 'sourceWithWebUIBundle': COPR.SOURCE,
-            'assets': [{'name': COPR.SOURCE, 'digest': 'sha256:' + self.payload['sourceSHA256'],
-                        'mediaType': 'application/tar+zstd'}],
-        }
 
     def files(self):
         return {'source-bundle.json': json.dumps(self.snapshot).encode(), COPR.SPEC: self.spec}
 
-    def metadata_download(self, tag, name, maximum, output=None):
-        self.assertEqual(self.payload['tag'], tag)
-        raw = json.dumps(self.manifest).encode()
-        checksums = (hashlib.sha256(raw).hexdigest() + '  ' + COPR.MANIFEST + '\n' +
-                     self.payload['sourceSHA256'] + '  ' + COPR.SOURCE + '\n').encode()
-        self.assertIsNone(output)
-        return {COPR.MANIFEST: raw, COPR.CHECKSUMS: checksums}[name]
+    def test_standalone_script_fits_coprs_limit_without_a_code_loader(self):
+        source = SCRIPT.read_bytes()
+        self.assertLessEqual(len(source), 4096)
+        self.assertEqual(source.decode('ascii'), source.decode('utf-8'))
+        for token in ['COPR_WEBHOOK_URL', 'exec(', 'eval(', 'base64', 'raw.githubusercontent.com']:
+            self.assertNotIn(token, source.decode())
+        self.assertFalse((PACKAGES / 'copr-bootstrap.py').exists())
+        self.assertFalse(hasattr(COPR, 'submit'))
 
     def test_identity_accepts_only_exact_release_tag_commit_and_digest(self):
         self.assertEqual(self.payload, COPR.identity(self.payload))
@@ -62,14 +57,12 @@ class CoprSourceTest(TestCase):
             ('sourceSHA256', ['', 'B' * 64, 'b' * 63, {}]),
         ]:
             for value in values:
-                with self.subTest(key=key, value=value):
-                    with patch.dict(self.payload, {key: value}):
-                        with self.assertRaises(ValueError):
-                            COPR.identity(self.payload)
+                with self.subTest(key=key, value=value), patch.dict(self.payload, {key: value}):
+                    with self.assertRaises(ValueError):
+                        COPR.identity(self.payload)
         for tag in ['v0.0.0', 'v1.2.3-alpha1', 'v1.2.3-beta12']:
-            with patch.dict(self.payload, {'tag': tag}):
-                COPR.identity(self.payload)
-        for key in ['revision', 'sourceSHA256']:
+            COPR.identity(dict(self.payload, tag=tag))
+        for key in self.payload:
             invalid = dict(self.payload)
             invalid.pop(key)
             with self.assertRaises(ValueError):
@@ -82,123 +75,125 @@ class CoprSourceTest(TestCase):
             with self.assertRaises(ValueError):
                 COPR.json_object(raw)
 
-    def test_release_metadata_binds_manifest_inventory_and_checksums(self):
-        with patch.object(COPR, 'download', side_effect=self.metadata_download) as download:
-            checksums = COPR.release_metadata(self.payload)
-        self.assertIn(self.payload['sourceSHA256'].encode(), checksums)
-        self.assertEqual([COPR.MANIFEST, COPR.CHECKSUMS], [call.args[1] for call in download.call_args_list])
-
-    def test_rejects_wrong_release_metadata_before_source_download(self):
-        for key, value in [('project', 'other/project'), ('version', 'v9.9.9'), ('revision', 'd' * 40),
-                           ('sourceWithWebUIBundle', '../archive.tzst'), ('schemaVersion', 1),
-                           ('checksumAsset', 'foreign.txt')]:
-            with self.subTest(key=key), patch.dict(self.manifest, {key: value}), \
-                    patch.object(COPR, 'download', side_effect=self.metadata_download):
-                with self.assertRaises(ValueError):
-                    COPR.release_metadata(self.payload)
-        for assets in [[], self.manifest['assets'] * 2,
-                       [dict(self.manifest['assets'][0], digest='sha256:' + 'd' * 64)],
-                       [dict(self.manifest['assets'][0], mediaType='application/zip')], [None]]:
-            with self.subTest(assets=assets), patch.dict(self.manifest, {'assets': assets}), \
-                    patch.object(COPR, 'download', side_effect=self.metadata_download):
-                with self.assertRaises(ValueError):
-                    COPR.release_metadata(self.payload)
-
-    def test_checksum_rejects_mismatch_duplicate_and_unsafe_entries(self):
-        line = self.payload['sourceSHA256'] + '  ' + COPR.SOURCE + '\n'
-        COPR.checksum(line.encode(), COPR.SOURCE, self.payload['sourceSHA256'])
-        for raw in ['', line * 2, line.replace('b', 'd', 1), line.replace('  ', ' '),
-                    line + 'c' * 64 + '  ../other\n']:
-            with self.assertRaises(ValueError):
-                COPR.checksum(raw.encode(), COPR.SOURCE, self.payload['sourceSHA256'])
-        with patch.object(COPR, 'download', side_effect=[json.dumps(self.manifest).encode(), line.encode()]):
-            with self.assertRaises(ValueError):
-                COPR.release_metadata(self.payload)
-
-    def test_render_changes_only_version_in_verified_template_and_older_static_specs(self):
+    def test_render_changes_only_version_in_template_and_older_static_specs(self):
         for tag in ['v1.2.3', 'v1.2.3-beta1']:
             for original in [self.spec, self.spec.replace(b'@UPSTREAM_VERSION@', b'1.0.0')]:
                 with self.subTest(tag=tag, static=b'1.0.0' in original):
                     payload = dict(self.payload, tag=tag)
                     self.snapshot['version'] = tag
-                    self.snapshot['files'][0].update(size=len(original), sha256=hashlib.sha256(original).hexdigest())
                     files = self.files()
                     files[COPR.SPEC] = original
-                    rendered = COPR.render_spec(files, payload)
                     expected = original.decode().replace('@UPSTREAM_VERSION@', tag[1:]).replace(
                         '%global upstream_version 1.0.0', '%global upstream_version ' + tag[1:])
-                    self.assertEqual(expected, rendered)
-                    self.assertNotIn('@UPSTREAM_VERSION@', rendered)
-                    self.assertIn('Source0:', rendered)
-                    self.assertIn('/releases/download/%{upstream_tag}/' + COPR.SOURCE, rendered)
+                    self.assertEqual(expected, COPR.render_spec(files, payload))
 
-    def test_render_rejects_source_identity_or_spec_inventory_tampering(self):
-        for key, value in [('dirty', True), ('schemaVersion', True), ('variant', ''), ('version', 'v9.9.9'),
-                           ('revision', 'd' * 40), ('parentSHA256', ''), ('sourceDateEpoch', -1)]:
-            with self.subTest(key=key), patch.dict(self.snapshot, {key: value}):
+    def test_render_rejects_wrong_snapshot_identity(self):
+        for key, value in [('dirty', True), ('dirty', 0), ('version', 'v9.9.9'), ('revision', 'd' * 40)]:
+            with self.subTest(key=key, value=value), patch.dict(self.snapshot, {key: value}):
                 with self.assertRaises(ValueError):
                     COPR.render_spec(self.files(), self.payload)
-        for key, value in [('sha256', 'd' * 64), ('size', 0), ('mode', 0o755)]:
-            with self.subTest(key=key), patch.dict(self.snapshot['files'][0], {key: value}):
-                with self.assertRaises(ValueError):
-                    COPR.render_spec(self.files(), self.payload)
-        files = self.files()
-        files[COPR.SPEC] += b'\n# changed'
-        with self.assertRaises(ValueError):
-            COPR.render_spec(files, self.payload)
-        self.snapshot['files'] *= 2
-        with self.assertRaises(ValueError):
-            COPR.render_spec(self.files(), self.payload)
 
     def test_render_rejects_missing_or_duplicate_version_definition(self):
         for original in [self.spec.replace(b'%global upstream_version', b'# removed version'),
                          self.spec + b'\n%global upstream_version 1.0.0\n']:
-            self.spec = original
-            self.snapshot['files'][0].update(size=len(original), sha256=hashlib.sha256(original).hexdigest())
-            with self.assertRaisesRegex(ValueError, 'exactly one'):
-                COPR.render_spec(self.files(), self.payload)
+            files = self.files()
+            files[COPR.SPEC] = original
+            with self.assertRaisesRegex(ValueError, 'one upstream version'):
+                COPR.render_spec(files, self.payload)
 
-    def test_prepare_stages_only_verified_inputs_and_generated_spec(self):
-        def download(tag, name, maximum, output=None):
-            output.write_bytes(b'archive fixture')
-            return self.payload['sourceSHA256']
-        with patch.object(COPR, 'release_metadata', return_value=b'checksums'), \
-                patch.object(COPR, 'download', side_effect=download), \
+    def test_prepare_stages_archive_bound_checksum_and_spec(self):
+        def download(payload, archive):
+            self.assertEqual(self.payload, payload)
+            archive.write_bytes(b'archive fixture')
+        with patch.object(COPR, 'download', side_effect=download), \
                 patch.object(COPR, 'bundle_metadata', return_value=self.files()):
             COPR.prepare(self.payload, self.root / 'results')
         result = self.root / 'results'
         self.assertEqual([COPR.CHECKSUMS, COPR.SOURCE, 'bifroest.spec'], sorted(p.name for p in result.iterdir()))
         self.assertEqual(b'archive fixture', (result / COPR.SOURCE).read_bytes())
-        self.assertEqual(b'checksums', (result / COPR.CHECKSUMS).read_bytes())
+        self.assertEqual(self.payload['sourceSHA256'] + '  ' + COPR.SOURCE + '\n',
+                         (result / COPR.CHECKSUMS).read_text())
         self.assertIn('%global upstream_version 1.2.3\n', (result / 'bifroest.spec').read_text())
 
-    def test_prepare_never_overwrites_existing_sources(self):
+    def test_prepare_never_overwrites_existing_files_or_dangling_symlinks(self):
         for name in [COPR.SOURCE, COPR.CHECKSUMS, 'bifroest.spec']:
-            target = self.root / name
-            target.write_bytes(b'keep me')
-            with patch.object(COPR, 'release_metadata') as metadata:
-                with self.assertRaisesRegex(ValueError, 'overwrite'):
-                    COPR.prepare(self.payload, self.root)
-                metadata.assert_not_called()
-            self.assertEqual(b'keep me', target.read_bytes())
-            target.unlink()
+            for symlink in [False, True]:
+                target = self.root / name
+                if symlink:
+                    target.symlink_to(self.root / 'missing')
+                else:
+                    target.write_bytes(b'keep me')
+                with patch.object(COPR, 'download') as download:
+                    with self.assertRaisesRegex(ValueError, 'already exist'):
+                        COPR.prepare(self.payload, self.root)
+                    download.assert_not_called()
+                if not symlink:
+                    self.assertEqual(b'keep me', target.read_bytes())
+                target.unlink()
 
-    def test_prepare_does_not_read_or_execute_a_changed_archive(self):
-        def changed(tag, name, maximum, output=None):
-            output.write_bytes(b'changed archive')
-            return 'd' * 64
-        with patch.object(COPR, 'release_metadata', return_value=b'checksums'), \
-                patch.object(COPR, 'download', side_effect=changed), \
-                patch.object(COPR, 'bundle_metadata') as bundle:
+    def test_wrong_archive_is_never_read_or_executed_and_leaves_no_sources(self):
+        def changed(args, **kwargs):
+            Path(args[args.index('--output') + 1]).write_bytes(b'changed archive')
+        with patch.object(COPR.subprocess, 'run', side_effect=changed), \
+                patch.object(COPR, 'bundle_metadata') as metadata:
             with self.assertRaisesRegex(ValueError, 'digest mismatch'):
                 COPR.prepare(self.payload, self.root)
-            bundle.assert_not_called()
+            metadata.assert_not_called()
         self.assertEqual([], list(self.root.iterdir()))
 
-    def test_bundle_reader_handles_real_zstd_without_extracting_files(self):
-        if not shutil.which('zstd'):
-            self.skipTest('zstd is required for the streaming archive fixture')
-        for bad in ['none', 'duplicate', 'symlink', 'missing', 'oversized']:
+    def test_download_uses_fixed_url_https_only_bounded_curl_and_verifies_bytes(self):
+        raw = b'archive fixture'
+        self.payload['sourceSHA256'] = hashlib.sha256(raw).hexdigest()
+        def download(args, **kwargs):
+            Path(args[args.index('--output') + 1]).write_bytes(raw)
+        with patch.object(COPR.subprocess, 'run', side_effect=download) as run:
+            archive = self.root / COPR.SOURCE
+            COPR.download(self.payload, archive)
+        args = run.call_args.args[0]
+        self.assertEqual('curl', args[0])
+        self.assertEqual('--disable', args[1], 'ignore local curl configuration')
+        self.assertEqual('https://github.com/engity-com/bifroest/releases/download/v1.2.3/' + COPR.SOURCE, args[-1])
+        for option, value in [('--proto', '=https'), ('--proto-redir', '=https'),
+                              ('--max-redirs', '5'), ('--max-filesize', '536870912'), ('--max-time', '120')]:
+            self.assertEqual(value, args[args.index(option) + 1])
+        self.assertTrue(run.call_args.kwargs['check'])
+        self.assertEqual(130, run.call_args.kwargs['timeout'])
+        self.assertNotIn('shell', run.call_args.kwargs)
+        self.assertEqual(raw, archive.read_bytes())
+
+    def test_download_failure_stops_before_reading_archive(self):
+        with patch.object(COPR.subprocess, 'run', side_effect=subprocess.CalledProcessError(22, 'curl')), \
+                patch.object(COPR, 'bundle_metadata') as metadata:
+            with self.assertRaises(subprocess.CalledProcessError):
+                COPR.prepare(self.payload, self.root)
+            metadata.assert_not_called()
+        self.assertEqual([], list(self.root.iterdir()))
+
+    def test_prepare_with_real_verified_archive_changes_only_the_separate_spec(self):
+        if not shutil.which('zstd') or not shutil.which('tar'):
+            self.skipTest('tar and zstd are required for the archive fixture')
+        tar = self.root / 'input.tar'
+        with tarfile.open(tar, 'w') as archive:
+            for name, raw in self.files().items():
+                info = tarfile.TarInfo(name)
+                info.size = len(raw)
+                archive.addfile(info, io.BytesIO(raw))
+        compressed = subprocess.check_output(['zstd', '-q', '-c', str(tar)])
+        self.payload['sourceSHA256'] = hashlib.sha256(compressed).hexdigest()
+        def download(args, **kwargs):
+            Path(args[args.index('--output') + 1]).write_bytes(compressed)
+        with patch.object(COPR.subprocess, 'run', side_effect=download):
+            COPR.prepare(self.payload, self.root / 'results')
+        result = self.root / 'results'
+        self.assertEqual(compressed, (result / COPR.SOURCE).read_bytes())
+        self.assertEqual(self.files(), COPR.bundle_metadata(result / COPR.SOURCE))
+        self.assertEqual(self.spec.decode().replace('@UPSTREAM_VERSION@', '1.2.3'),
+                         (result / 'bifroest.spec').read_text())
+
+    def test_real_tar_zstd_reader_never_extracts_and_rejects_bad_metadata(self):
+        if not shutil.which('zstd') or not shutil.which('tar'):
+            self.skipTest('tar and zstd are required for the archive fixture')
+        for bad in ['none', 'duplicate', 'symlink', 'missing', 'oversized', 'truncated']:
             with self.subTest(member=bad):
                 tar = self.root / 'source.tar'
                 with tarfile.open(tar, 'w') as archive:
@@ -218,69 +213,23 @@ class CoprSourceTest(TestCase):
                                 archive.addfile(info, io.BytesIO(raw))
                 compressed = subprocess.check_output(['zstd', '-q', '-c', str(tar)])
                 bundle = self.root / 'source.tzst'
-                bundle.write_bytes(compressed)
+                bundle.write_bytes(compressed[:-16] if bad == 'truncated' else compressed)
                 if bad == 'none':
                     self.assertEqual(self.files(), COPR.bundle_metadata(bundle))
                 else:
                     with self.assertRaises(ValueError):
-                        COPR.bundle_metadata(bundle)
+                        COPR.render_spec(COPR.bundle_metadata(bundle), self.payload)
                 self.assertFalse((self.root / 'contrib').exists())
 
-    def test_download_redirects_remain_on_https_github_asset_hosts(self):
-        handler = COPR.DownloadRedirect()
-        request = COPR.urllib.request.Request('https://github.com/' + COPR.PROJECT)
-        for url in ['http://github.com/file', 'https://evil.invalid/file',
-                    'https://user@github.com/file', 'https://github.com:123/file']:
-            with self.assertRaises(ValueError):
-                handler.redirect_request(request, None, 302, '', {}, url)
-        result = handler.redirect_request(request, None, 302, '', {},
-                                          'https://release-assets.githubusercontent.com/file')
-        self.assertEqual('https://release-assets.githubusercontent.com/file', result.full_url)
-
-    def test_download_streams_and_hashes_only_fixed_release_asset_urls(self):
-        raw = b'archive fixture'
-        with patch.object(COPR.urllib.request, 'build_opener') as opener:
-            response = io.BytesIO(raw)
-            response.status = 200
-            opener.return_value.open.return_value = response
-            output = self.root / COPR.SOURCE
-            digest = COPR.download(self.payload['tag'], COPR.SOURCE, len(raw), output)
-            request = opener.return_value.open.call_args.args[0]
-            self.assertEqual('https://github.com/engity-com/bifroest/releases/download/v1.2.3/' + COPR.SOURCE,
-                             request.full_url)
-            self.assertEqual(hashlib.sha256(raw).hexdigest(), digest)
-            self.assertEqual(raw, output.read_bytes())
-            opener.return_value.open.assert_called_once()
-
-    def test_download_rejects_oversized_metadata_or_archive(self):
-        for output in [None, self.root / 'archive']:
-            with self.subTest(archive=output is not None), \
-                    patch.object(COPR.urllib.request, 'build_opener') as opener:
-                response = io.BytesIO(b'too large')
-                response.status = 200
-                opener.return_value.open.return_value = response
-                with self.assertRaisesRegex(ValueError, 'size limit'):
-                    COPR.download(self.payload['tag'], COPR.SOURCE, 3, output)
-
-    def test_cli_default_reads_copr_payload_and_resultdir(self):
+    def test_copr_protocol_reads_bounded_hook_payload_and_resultdir(self):
         payload = self.root / 'hook_payload'
         payload.write_text(json.dumps(self.payload))
-        with patch.object(COPR, 'prepare') as prepare:
-            COPR.main(['--payload', str(payload), '--resultdir', str(self.root / 'results')])
-        prepare.assert_called_once_with(self.payload, self.root / 'results')
         with chdir(self.root), patch.dict(os.environ, {'COPR_RESULTDIR': str(self.root / 'results')}), \
                 patch.object(COPR, 'prepare') as prepare:
-            COPR.main([])
+            COPR.main()
         prepare.assert_called_once_with(self.payload, self.root / 'results')
         payload.write_bytes(b' ' * 4097)
-        with self.assertRaisesRegex(ValueError, 'size limit'), patch.object(COPR, 'prepare') as prepare:
-            COPR.main(['--payload', str(payload)])
-        prepare.assert_not_called()
-
-    def test_source_script_has_no_submission_command_or_webhook_secret(self):
-        source = (PACKAGES / 'copr-source.py').read_text()
-        self.assertNotIn('COPR_WEBHOOK_URL', source)
-        self.assertFalse(hasattr(COPR, 'submit'))
-        with self.assertRaises(SystemExit), patch.object(COPR, 'prepare') as prepare, redirect_stderr(io.StringIO()):
-            COPR.main(['submit'])
+        with chdir(self.root), self.assertRaisesRegex(ValueError, 'size limit'), \
+                patch.object(COPR, 'prepare') as prepare:
+            COPR.main()
         prepare.assert_not_called()

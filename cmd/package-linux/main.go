@@ -64,20 +64,13 @@ func run(args []string) error {
 	if info.Path != "github.com/engity-com/bifroest/cmd/bifroest" || !toolcatalog.SkipVersionChecks() && info.GoVersion != "go"+tools["go"] {
 		return fmt.Errorf("executable is not Bifroest built with the pinned Go toolchain")
 	}
-	var ldflags string
-	for _, setting := range info.Settings {
-		if setting.Key == "-ldflags" {
-			ldflags = setting.Value
-		}
-	}
-	for _, value := range []string{"main.version=" + snapshot.Version, "main.revision=" + snapshot.Revision} {
-		found := false
-		for _, field := range strings.Fields(ldflags) {
-			found = found || field == value
-		}
-		if !found {
-			return fmt.Errorf("executable lacks the expected source bundle metadata: %s", value)
-		}
+	// -trimpath deliberately omits -ldflags from Go's build settings.
+	// Check the linked values themselves, not the compiler's argument history.
+	if err := verifyNativeMetadata(context.Background(), *binary, map[string]string{
+		"Version": snapshot.Version, "Revision": snapshot.Revision, "Edition": *edition,
+		"Platform": "linux/" + *architecture, "Go": strings.TrimPrefix(info.GoVersion, "go"),
+	}); err != nil {
+		return err
 	}
 	browserManifest, _, err := browser.ReadVerified(os.DirFS(*root), snapshot.Revision, true)
 	if err != nil {

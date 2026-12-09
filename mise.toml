@@ -63,9 +63,9 @@ env.BIFROEST_TEST_GOTOOL_REPORT = "1"
 run = ["go test -count=1 ./internal/service/linux", "go test -count=1 -run '^Test(NativePackageLifecycle|COPRSpecFixture)$' ./internal/build/linux", "go test -count=1 -run '^TestActualVendoredLicenseToolReportsAndSavesOffline$' ./internal/build/licensing"]
 
 [tasks."test:packages:copr"]
-description = "Check COPR's Extended-only bootstrap and shared RPM staging with small offline fixtures; no product builds."
+description = "Check COPR's standalone source script, native platforms and RPM staging with small offline fixtures; no product builds."
 tools = { go = "{{ vars.tool_version_go }}", python = "{{ vars.tool_version_python }}" }
-run = ["python -m unittest discover -s test -p 'test_copr_*.py'", "go test -p=1 -count=1 ./internal/build/copr ./cmd/package-linux ./internal/build/gotool ./internal/build/licensefiles ./internal/build/linux"]
+run = ["python -m unittest discover -s test -p 'test_copr_*.py'", "go test -p=1 -count=1 ./internal/build ./internal/build/binary ./internal/build/single ./internal/build/copr ./cmd/package-linux ./internal/build/gotool ./internal/build/licensefiles ./internal/build/linux"]
 
 [tasks."install:web:browser"]
 tools = { bun = "{{ vars.tool_version_bun }}" }

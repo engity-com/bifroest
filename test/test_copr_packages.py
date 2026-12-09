@@ -67,7 +67,7 @@ class CoprPackagesTest(TestCase):
             commands.append(([str(value) for value in args], root, dict(env)))
             return subprocess.CompletedProcess(args, 0, stdout='', stderr='')
 
-        with patch.object(COPR, 'architecture', return_value='amd64'), \
+        with patch.object(COPR, 'architecture', return_value='arm64'), \
                 patch.object(COPR, 'run', side_effect=capture), \
                 patch.dict(os.environ, {'GITHUB_TOKEN': 'not-for-copr', 'GOROOT': '/wrong',
                                         'GONOSUMDB': '*', 'GOPRIVATE': '*'}):
@@ -75,7 +75,7 @@ class CoprPackagesTest(TestCase):
         self.assertEqual(['go', 'run', './cmd/source-bundle', 'verify', '--profile=all'], commands[0][0])
         application = next(command for command in commands if command[0][:2] == ['sh', './build.sh'])
         self.assertIn('--edition=extended', application[0])
-        self.assertIn('--arch=amd64', application[0])
+        self.assertIn('--arch=arm64', application[0])
         for _, _, env in commands:
             self.assertNotIn('GITHUB_TOKEN', env)
             self.assertNotIn('GOROOT', env)

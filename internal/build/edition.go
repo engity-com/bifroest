@@ -28,6 +28,11 @@ func DoesEditionSupportBinaryFor(e sys.Edition, o sys.Os, a sys.Arch, assumedOs 
 	}
 
 	if e == sys.EditionExtended {
+		// Native Linux builds use the host's compiler/PAM development files.
+		// The table below describes cross-compilers, not native capability.
+		if o == sys.OsLinux && assumedOs == o && assumedArch == a {
+			return true
+		}
 		buildDetails := archToDetails[a].os[o].build[archBuildKey{assumedOs, assumedArch}]
 		return buildDetails.crossCc != ""
 	}
