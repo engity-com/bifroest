@@ -1,0 +1,82 @@
+name: Warm native Go test caches
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: go-cache-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # PR caches are isolated to their merge ref. Only trusted main builds can
+  # populate a baseline that subsequent, unrelated PRs are allowed to restore.
+  source-bundle:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/source-bundle.yml
+
+  warm:
+    name: Warm ${{ matrix.os }} tests
+    needs: source-bundle
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: darwin
+            runner: macos-15
+          - os: windows
+            runner: windows-latest
+    runs-on: ${{ matrix.runner }}
+    env:
+      GITHUB_TOKEN: ""
+      CGO_ENABLED: "0"
+      GOFLAGS: "-p=2"
+      GO_TEST_PARALLELISM: "2"
+      GO_TEST_TAGS: ${{ matrix.os != 'linux' && 'skip_generic_tests' || '' }}
+    steps:
+      - name: Download snapshot bootstrap action
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: source-bundle-action
+          path: .github/actions/source-bundle
+
+      - name: Verify snapshot bootstrap action
+        shell: bash
+        env:
+          BOOTSTRAP_SHA256: ${{ fromJSON(needs.source-bundle.outputs.metadata).bootstrap-sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$BOOTSTRAP_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
+          checksum=(sha256sum)
+          if [[ "${RUNNER_OS:-}" == macOS ]]; then checksum=(shasum -a 256); fi
+          printf '%s  .github/actions/source-bundle/action.yml\n' "$BOOTSTRAP_SHA256" | "${checksum[@]}" --check -
+
+      # Use the same vendored inputs, workspace paths and cache identity as
+      # test-host. Compiling a module-cache checkout would warm different inputs.
+      - name: Verify and selectively extract source bundle
+        uses: ./.github/actions/source-bundle
+        with:
+          bundle: ${{ needs.source-bundle.outputs.metadata }}
+          profile: backend
+
+      - name: Install MISE
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: 2026.10.17
+          cache_save_post: true
+          cache_key: mise-task-tools-v1-{{platform}}-{{version}}-${{ github.job }}-{{file_hash}}-${{ hashFiles('mise.tools.yaml') }}
+
+      - name: Cache Go
+        uses: ./.github/actions/cache-go
+        with:
+          scope: test-host
+          context: cgo0
+          build-cache: "true"
+
+      - name: Compile native test packages without running their tests
+        run: mise run ci:go:warm

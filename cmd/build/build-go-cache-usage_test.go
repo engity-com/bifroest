@@ -11,7 +11,7 @@ import (
 )
 
 func TestGoWorkflowCachesFollowPinnedToolchain(t *testing.T) {
-	for _, name := range []string{"build.yml", "ci.yml", "dependencies.yml", "e2e.yml", "nanoserver.yml", "pr-update.yml", "release.yml"} {
+	for _, name := range []string{"build.yml", "ci.yml", "dependencies.yml", "e2e.yml", "go-cache.yml", "nanoserver.yml", "pr-update.yml", "release.yml"} {
 		t.Run(name, func(t *testing.T) {
 			cacheAction := "./.github/actions/cache-go"
 			raw, err := os.ReadFile(filepath.Join("..", "..", ".github", "workflows", name))
@@ -49,6 +49,10 @@ func TestGoWorkflowCachesFollowPinnedToolchain(t *testing.T) {
 						if name == "build.yml" && (jobName == "test-static" || jobName == "test-host" || jobName == "test-container" || jobName == "test-race") {
 							require.Equal(t, "true", step.With["build-cache"], "%s must persist expensive test builds", jobName)
 							buildCached++
+						} else if name == "go-cache.yml" && jobName == "warm" {
+							require.Equal(t, "true", step.With["build-cache"])
+							require.Equal(t, "test-host", step.With["scope"])
+							require.Equal(t, "cgo0", step.With["context"])
 						} else if name == "build.yml" && jobName == "test-browser" {
 							require.Equal(t, "restore-only", step.With["build-cache"], "browser shards must not multiply persistent build snapshots")
 							require.Equal(t, "browser", step.With["scope"], "reuse the static core writer's cache identity")

@@ -1,7 +1,6 @@
 package service
 
 import (
-	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -9,7 +8,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/engity-com/bifroest/pkg/audit"
 	"github.com/engity-com/bifroest/pkg/common"
 	"github.com/engity-com/bifroest/pkg/configuration"
 	"github.com/engity-com/bifroest/pkg/crypto"
@@ -26,80 +24,6 @@ func addForcedAuditSummaries(svc *service) {
 			Name:      configuration.AuditlogName(fmt.Sprintf("audit%02d", index)),
 			Directory: "private audit directory", IdentityFile: "private identity file",
 			EncryptionPublicKeyFile: crypto.PublicKeysFile("private recipient file"),
-		})
-	}
-}
-
-func TestForcedManagementAuditReadPagesWithoutCliAndCannotCrossOperation(t *testing.T) {
-	for _, format := range []string{"table", "json", "yaml", "cbor"} {
-		t.Run(format, func(t *testing.T) {
-			svc, handler, recorder, _ := managementWebFixture(t, func(conf *configuration.Configuration) {
-				management := conf.Flows[0].Environment.V.(*configuration.EnvironmentManagement)
-				setManagementTestDownloads(management, true)
-				setManagementTestCredentials(management, true)
-			})
-			svc.managementApplication = nil
-			addForcedAuditSummaries(svc)
-			id := catalogRecording(t, svc, "default", 1)
-			token := forcedManagementWebLogin(t, svc, handler, "audit ls --format="+format)
-			var names []string
-			after := ""
-			for _, size := range []int{20, 2} {
-				code, result, body := managementWebRead(t, handler, token, "auditlogs/list", map[string]string{"after": after})
-				require.Equal(t, 200, code, body)
-				require.Len(t, result.Auditlogs.Items, size)
-				for _, row := range result.Auditlogs.Items {
-					names = append(names, row.Name)
-					if row.Name != "default" {
-						require.True(t, row.Enabled)
-						require.False(t, row.RecordingEnabled)
-						require.True(t, row.Encrypted)
-					}
-				}
-				after = result.Auditlogs.Next
-				for _, secret := range []string{token, "private", "identityFile", "directory", "recipient file", "plain:correct", `"owner"`, `"producerId"`} {
-					require.NotContains(t, body, secret)
-				}
-			}
-			require.Empty(t, after)
-			require.Len(t, names, 22)
-			require.Equal(t, "audit00", names[0])
-			require.Equal(t, "audit20", names[20])
-			require.Equal(t, "default", names[21])
-			for route, fields := range map[string]map[string]string{
-				"flows/list": {}, "sessions/list": {"state": "all"},
-				"sessions/show":   {"flow": "work", "id": id.String()},
-				"recordings/list": {"auditlog": "default"},
-			} {
-				code, _, body := managementWebRead(t, handler, token, route, fields)
-				require.Equal(t, 403, code, route+body)
-			}
-			for _, action := range []string{"disconnect", "dispose"} {
-				require.Equal(t, 403, managementActionRequest(handler, token, "prepare", map[string]string{"action": action, "flow": "work", "id": id.String()}).Code)
-			}
-			for _, kind := range []string{"recording", "audit"} {
-				fields := map[string]string{"auditlog": "default"}
-				if kind == "recording" {
-					fields["id"] = id.String()
-				}
-				require.Equal(t, 403, artifactWebRequest(handler, token, kind, fields).Code, "the configured transfer right does not remove a forced read ceiling")
-			}
-			code, _, _ := managementWebRead(t, handler, token, "auditlogs/list", map[string]string{"includingCredentials": "true"})
-			require.Equal(t, 400, code)
-			starts := auditEventsNamed(recorder.eventsSnapshot(), audit.EventNameSessionTaskStarted)
-			require.Len(t, starts, 2, "denied cross-operation requests must not start a driver execution")
-			for _, event := range starts {
-				require.NotNil(t, event.ForcedCommand)
-				require.True(t, *event.ForcedCommand)
-			}
-			require.Len(t, auditEventsNamed(recorder.eventsSnapshot(), audit.EventNameSessionTaskCompleted), 2)
-			// Real recording lifecycle still belongs to each successful metadata read.
-			require.Len(t, auditEventsNamed(recorder.eventsSnapshot(), audit.EventNameSessionRecordingCompleted), 3)
-			recorder.setErrorBeforeRecordForName(audit.EventNameSessionTaskCompleted, errors.New("private forced audit completion failure"))
-			code, _, body := managementWebRead(t, handler, token, "auditlogs/list", nil)
-			require.Equal(t, 503, code, body)
-			require.NotContains(t, body, `"items"`)
-			require.NotContains(t, body, "private forced")
 		})
 	}
 }

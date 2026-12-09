@@ -501,8 +501,10 @@ jobs:
       CGO_ENABLED: "0"
       GITHUB_TOKEN: ""
       GOFLAGS: "-p=2"
-      # Keep disk-heavy Windows fixtures within the existing package timeout.
-      GO_TEST_PARALLELISM: ${{ matrix.os == 'windows' && '1' || '2' }}
+      # Compile and test two packages at a time on Windows too.
+      GO_TEST_PARALLELISM: "2"
+      # Native filesystem/process checks remain; portable matrices run on Linux.
+      GO_TEST_TAGS: ${{ matrix.os != 'linux' && 'skip_generic_tests' || '' }}
     steps:
       - name: Download snapshot bootstrap action
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -557,6 +559,8 @@ jobs:
       - name: Test
         env:
           MISE_GITHUB_TOKEN: ""
+          # Skip test-result logging/rehashing on Windows, not the build cache.
+          GO_TEST_COUNT: ${{ matrix.os == 'windows' && '1' || '' }}
         run: mise run test:go:native
 
       - *summarize-go-tests

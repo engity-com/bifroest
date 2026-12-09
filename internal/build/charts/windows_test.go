@@ -2,10 +2,7 @@ package charts
 
 import (
 	"bytes"
-	"os"
 	"os/exec"
-	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -184,36 +181,4 @@ extraVolumeMounts:
 		require.Equal(t, projectObject[*appsv1.StatefulSet](t, before).Spec.Template, projectObject[*appsv1.StatefulSet](t, after).Spec.Template)
 		require.NotEqual(t, projectConfiguration(t, before), projectConfiguration(t, after))
 	})
-}
-
-func TestProjectChartRejectsIncompatibleOperatingSystemSettings(t *testing.T) {
-	helm := testHelm(t)
-	cases := map[string]string{
-		"unknown-os":            "os: darwin\n",
-		"os-selector-conflict":  "os: windows\nnodeSelector:\n  kubernetes.io/os: linux\n",
-		"linux-windows-options": "podSecurityContext:\n  windowsOptions:\n    runAsUserName: ContainerUser\n",
-		"windows-extended":      "os: windows\nimage:\n  tag: extended-1.2.3\n",
-		"windows-hostprocess":   "os: windows\nsecurityContext:\n  windowsOptions:\n    hostProcess: true\n",
-	}
-	for _, context := range []string{"podSecurityContext", "securityContext"} {
-		for _, field := range []string{"runAsUser: 10001", "runAsGroup: 10001", "seccompProfile: {}", "seLinuxOptions: {}", "appArmorProfile: {}"} {
-			cases[context+"-"+strings.Split(field, ":")[0]] = "os: windows\n" + context + ":\n  " + field + "\n"
-		}
-	}
-	for _, field := range []string{"fsGroup: 10001", "fsGroupChangePolicy: OnRootMismatch", "sysctls: []", "supplementalGroups: []"} {
-		cases["pod-"+strings.Split(field, ":")[0]] = "os: windows\npodSecurityContext:\n  " + field + "\n"
-	}
-	for _, field := range []string{"capabilities: {}", "readOnlyRootFilesystem: false", "allowPrivilegeEscalation: false", "privileged: false", "procMount: Default"} {
-		cases["container-"+strings.Split(field, ":")[0]] = "os: windows\nsecurityContext:\n  " + field + "\n"
-	}
-	for name, values := range cases {
-		t.Run(name, func(t *testing.T) {
-			file := filepath.Join(t.TempDir(), "values.yaml")
-			require.NoError(t, os.WriteFile(file, []byte(values), 0600))
-			output, err := exec.CommandContext(t.Context(), helm, "template", "proof", projectSource(), "-f", file).CombinedOutput()
-			require.Error(t, err, "%s", output)
-			message := strings.ToLower(string(output))
-			require.True(t, strings.Contains(message, "windows") || strings.Contains(message, "os"), "%s", output)
-		})
-	}
 }

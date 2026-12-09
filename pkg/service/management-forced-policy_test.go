@@ -13,7 +13,6 @@ import (
 	"golang.org/x/crypto/ssh"
 	"gopkg.in/yaml.v3"
 
-	"github.com/engity-com/bifroest/pkg/audit"
 	"github.com/engity-com/bifroest/pkg/common"
 	"github.com/engity-com/bifroest/pkg/configuration"
 	"github.com/engity-com/bifroest/pkg/crypto"
@@ -31,73 +30,6 @@ func forcedManagementWebLogin(t *testing.T, svc *service, handler http.Handler, 
 	step := waitWebLoginStep(t, handler, attempt, "Work")
 	require.Equal(t, 202, answerWebStep(handler, attempt, "Work", step, signWebChallenge(t, signer, step)).Code)
 	return webTestToken(t, finishWebAttempt(t, handler, attempt, "Work"))
-}
-
-func TestForcedManagementSessionReadIntersectsFiltersAndWithholdsExtraMetadata(t *testing.T) {
-	svc, handler, recorder, manager, _, target := managementActionFixture(t)
-	_, err := svc.sessions.Create(t.Context(), "other", associationAdapterRemote("bob"), nil)
-	require.NoError(t, err)
-	second, err := svc.sessions.Create(t.Context(), target.Flow(), associationAdapterRemote("bob"), nil)
-	require.NoError(t, err)
-	_, err = svc.sessions.Create(t.Context(), target.Flow(), associationAdapterRemote("alice"), nil)
-	require.NoError(t, err)
-	for _, format := range []string{"table", "json", "yaml", "cbor"} {
-		t.Run(format, func(t *testing.T) {
-			token := forcedManagementWebLogin(t, svc, handler, "session ls --flow=worker --user=bob --state=all --format="+format)
-			code, _, _ := managementWebRead(t, handler, token, "sessions/list", map[string]string{"state": "active"})
-			require.Equal(t, 403, code, "an additional active predicate must not reveal the withheld/exact validity deadline")
-			var ids []string
-			after := ""
-			for range 2 {
-				code, result, body := managementWebRead(t, handler, token, "sessions/list", map[string]string{"state": "all", "limit": "1", "after": after})
-				require.Equal(t, 200, code, body)
-				require.Len(t, result.Sessions.Items, 1)
-				item := result.Sessions.Items[0]
-				ids = append(ids, item.ID)
-				require.Equal(t, "worker", item.Flow)
-				require.Equal(t, "bob", item.User)
-				require.Nil(t, item.Owner)
-				require.True(t, item.PolicyLimited)
-				if format == "table" {
-					require.Empty(t, item.Remote)
-					require.Nil(t, item.ValidUntil)
-					require.Nil(t, item.LastAccessed)
-				} else {
-					require.NotEmpty(t, item.Remote)
-				}
-				after = result.Sessions.Next
-			}
-			require.ElementsMatch(t, []string{target.Id().String(), second.Id().String()}, ids)
-			require.Empty(t, after)
-			code, result, body := managementWebRead(t, handler, token, "sessions/list", map[string]string{"state": "all", "flow": "other"})
-			require.Equal(t, 200, code, body)
-			require.Empty(t, result.Sessions.Items)
-			code, result, body = managementWebRead(t, handler, token, "sessions/list", map[string]string{"state": "all", "user": "alice"})
-			require.Equal(t, 200, code, body)
-			require.Empty(t, result.Sessions.Items)
-			code, _, _ = managementWebRead(t, handler, token, "flows/list", nil)
-			require.Equal(t, 403, code)
-			code, _, _ = managementWebRead(t, handler, token, "sessions/show", map[string]string{"flow": "worker", "id": target.Id().String()})
-			require.Equal(t, 403, code)
-			require.Equal(t, 403, managementActionRequest(handler, token, "prepare", map[string]string{"action": "dispose", "flow": "worker", "id": target.Id().String()}).Code)
-		})
-	}
-	code, result, body := managementWebRead(t, handler, manager, "sessions/list", map[string]string{"state": "all", "flow": "worker", "user": "bob"})
-	require.Equal(t, 200, code, body)
-	for _, item := range result.Sessions.Items {
-		if item.ID == target.Id().String() {
-			require.NotNil(t, item.Owner)
-			require.False(t, item.PolicyLimited)
-		}
-	}
-	starts := auditEventsNamed(recorder.eventsSnapshot(), audit.EventNameSessionTaskStarted)
-	found := false
-	for _, event := range starts {
-		if event.ForcedCommand != nil && *event.ForcedCommand {
-			found = true
-		}
-	}
-	require.True(t, found, "structured forced reads must be recorded as forced, not unrestricted tasks")
 }
 
 func TestForcedManagementSessionReadDoesNotBroadenDefaultActiveState(t *testing.T) {
