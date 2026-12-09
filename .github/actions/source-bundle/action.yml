@@ -41,7 +41,8 @@ runs:
       run: |
         set -euo pipefail
         test "$BUNDLE_SCHEMA" = 1 || exit 1
-        [[ "$BUNDLE_FILE" =~ ^bifroest-[A-Za-z0-9._-]+-source-bundle\.tzst$ ]] || exit 1
+        # Also accept immutable archives from older tagged snapshots.
+        [[ "$BUNDLE_FILE" =~ ^bifroest-([A-Za-z0-9._-]+-)?source-bundle\.tzst$ ]] || exit 1
         [[ "$BUNDLE_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
         [[ "$BUNDLE_EPOCH" =~ ^[0-9]+$ ]] || exit 1
         [[ "$SEVENZIP_VERSION" =~ ^[0-9]+(\.[0-9]+)+$ ]] || exit 1

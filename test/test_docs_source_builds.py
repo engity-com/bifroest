@@ -52,6 +52,14 @@ class SourceBuildInstructionsTest(TestCase):
         self.assertNotIn('mise run', page)
         self.assertLess(len(page.splitlines()), 85)
 
+    def test_source_bundle_filenames_and_release_selection_are_documented(self):
+        for filename in ['source-bundle.md', 'docs/setup/source-builds.md', 'cmd/source-bundle/README.md']:
+            with self.subTest(page=filename):
+                page = (ROOT / filename).read_text()
+                for name in ['bifroest-source-bundle.tzst', 'bifroest-source-with-webui-bundle.tzst']:
+                    self.assertIn(name, page)
+                self.assertIn('version-independent', page)
+
     def test_distribution_instructions_distinguish_release_pins_and_native_prerequisites(self):
         quickstart = (ROOT / 'source-bundle.md').read_text()
         overview = (ROOT / 'docs/setup/index.md').read_text()

@@ -272,13 +272,14 @@ def load_release_manifest() -> dict:
             raise Exception("release chart version does not match the application")
     if 'sourceBundle' in manifest:
         source_bundle = manifest['sourceBundle']
-        if not isinstance(source_bundle, str) or re.fullmatch(r'bifroest-[A-Za-z0-9._-]+-source-bundle\.tzst', source_bundle) is None:
+        if not isinstance(source_bundle, str) or re.fullmatch(r'bifroest-(?:[A-Za-z0-9._-]+-)?source-bundle\.tzst', source_bundle) is None:
             raise Exception("release manifest has an invalid source bundle")
         referenced.add(source_bundle)
     if 'sourceWithWebUIBundle' in manifest:
         source_bundle = manifest['sourceWithWebUIBundle']
-        expected = f'bifroest-{manifest["version"]}-source-with-webui-bundle.tzst'
-        if source_bundle != expected:
+        # Older published manifests keep their original versioned asset names.
+        if source_bundle not in ('bifroest-source-with-webui-bundle.tzst',
+                                 f'bifroest-{manifest["version"]}-source-with-webui-bundle.tzst'):
             raise Exception("release manifest has an invalid source-with-webui bundle")
         referenced.add(source_bundle)
     missing_inventory = referenced - asset_names
@@ -418,8 +419,8 @@ def fallback_release_manifest() -> dict:
         'variants': variants,
     }
     if release != 'latest':
-        result['sourceBundle'] = f'bifroest-{release}-source-bundle.tzst'
-        result['sourceWithWebUIBundle'] = f'bifroest-{release}-source-with-webui-bundle.tzst'
+        result['sourceBundle'] = 'bifroest-source-bundle.tzst'
+        result['sourceWithWebUIBundle'] = 'bifroest-source-with-webui-bundle.tzst'
     return result
 
 

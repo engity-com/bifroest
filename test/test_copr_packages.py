@@ -121,7 +121,10 @@ class CoprPackagesTest(TestCase):
         self.assertIn('Name:           bifroest\n', spec)
         self.assertIn('Conflicts:      bifroest-extended\n', spec)
         self.assertIn('ExclusiveArch:  x86_64 aarch64', spec)
-        self.assertIn('-source-with-webui-bundle.tzst', spec)
+        name = 'bifroest-source-with-webui-bundle.tzst'
+        self.assertIn('/releases/download/%{upstream_tag}/' + name, spec)
+        self.assertIn('$2 == "' + name + '"', spec)
+        self.assertNotIn('bifroest-%{upstream_tag}-source-', spec)
         self.assertNotIn('/latest/', spec)
         self.assertNotIn('nfpm', spec.lower())
         for section, hook in [('%post', 'postinstall'), ('%preun', 'preremove'), ('%postun', 'postremove')]:

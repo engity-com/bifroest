@@ -34,7 +34,7 @@ func run(ctx context.Context, args []string) error {
 	case "with-webui":
 		flags := flag.NewFlagSet("with-webui", flag.ContinueOnError)
 		root := flags.String("root", ".", "Verified source snapshot with built frontend and installed npm sources.")
-		output := flags.String("output", "", "Additional source-with-webui-bundle.tzst.")
+		output := flags.String("output", "", "Output .tzst (defaults to var/dist/"+sourcebundle.WebUIArchiveFilename+").")
 		parent := flags.String("source-sha256", os.Getenv("BIFROEST_SOURCE_BUNDLE_SHA256"), "Complete source input SHA256.")
 		if err := flags.Parse(args[1:]); err != nil {
 			return err
@@ -65,7 +65,7 @@ func run(ctx context.Context, args []string) error {
 		flags := flag.NewFlagSet("prepare", flag.ContinueOnError)
 		var options prepareOptions
 		flags.StringVar(&options.root, "root", ".", "Source checkout.")
-		flags.StringVar(&options.output, "output", "", "Output .tzst (defaults to var/dist/bifroest-VERSION-source-bundle.tzst).")
+		flags.StringVar(&options.output, "output", "", "Output .tzst (defaults to var/dist/"+sourcebundle.ArchiveFilename+").")
 		flags.StringVar(&options.version, "version", "development", "Version metadata.")
 		flags.StringVar(&options.cache, "cache", "", "Dependency acquisition cache, separate from the tool's Go caches.")
 		flags.BoolVar(&options.allowDirty, "allow-dirty", false, "Allow an explicitly marked development snapshot.")

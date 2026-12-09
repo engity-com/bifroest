@@ -17,6 +17,7 @@ import (
 
 	"github.com/engity-com/bifroest"
 	bib "github.com/engity-com/bifroest/internal/build"
+	"github.com/engity-com/bifroest/internal/sourcebundle"
 	"github.com/engity-com/bifroest/pkg/sys"
 )
 
@@ -227,16 +228,17 @@ func validateReleaseDescriptionSource(source releaseDescriptionSource, repositor
 		}
 	}
 	if manifest.SourceBundle != "" {
-		if manifest.SourceBundle != "bifroest-"+tag+"-source-bundle.tzst" {
-			return fmt.Errorf("source bundle version does not match release %s", tag)
+		// Published releases retain their original manifest-owned filenames.
+		if manifest.SourceBundle != sourcebundle.ArchiveFilename && manifest.SourceBundle != "bifroest-"+tag+"-source-bundle.tzst" {
+			return fmt.Errorf("invalid source bundle filename for release %s", tag)
 		}
 		if err := requireAsset(manifest.SourceBundle); err != nil {
 			return err
 		}
 	}
 	if manifest.SourceWithWebUIBundle != "" {
-		if manifest.SourceWithWebUIBundle != "bifroest-"+tag+"-source-with-webui-bundle.tzst" {
-			return fmt.Errorf("source-with-webui bundle version does not match release %s", tag)
+		if manifest.SourceWithWebUIBundle != sourcebundle.WebUIArchiveFilename && manifest.SourceWithWebUIBundle != "bifroest-"+tag+"-source-with-webui-bundle.tzst" {
+			return fmt.Errorf("invalid source-with-webui bundle filename for release %s", tag)
 		}
 		if err := requireAsset(manifest.SourceWithWebUIBundle); err != nil {
 			return err

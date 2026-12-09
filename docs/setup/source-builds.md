@@ -15,6 +15,8 @@ Both offline source bundles cover Linux, macOS and Windows, including dependency
 <% if not bundles %>
 <<source_downloads()>>
 <% else %>
+New releases use the version-independent filenames `bifroest-source-bundle.tzst` and `bifroest-source-with-webui-bundle.tzst`. The download URL's release tag selects the version. The links and checksum entries below follow the selected release's manifest, so older releases retain their original versioned filenames.
+
 Choose your platform, then select the source bundle below it.
 
 <% for platform, title in [('linux', 'Linux'), ('macos', 'macOS'), ('windows', 'Windows')] %>

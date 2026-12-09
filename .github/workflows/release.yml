@@ -178,7 +178,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p var/release
-          gh release download "${RELEASE_TAG}" --pattern bifroest-release-manifest.json --dir var/release
+          gh release download "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" --pattern bifroest-release-manifest.json --dir var/release
           release_id="$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${RELEASE_TAG}" --jq .id)"
           gh api --paginate "repos/${GITHUB_REPOSITORY}/releases/${release_id}/assets?per_page=100" --jq '.[].name' > var/release/assets.txt
 

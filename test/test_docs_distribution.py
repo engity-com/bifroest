@@ -741,7 +741,7 @@ class DocsDistributionTest(TestCase):
 
     def test_prepared_source_is_an_explicit_manifest_owned_choice_on_both_setup_pages(self):
         manifest = self.manifest()
-        name = f'bifroest-{manifest["version"]}-source-with-webui-bundle.tzst'
+        name = 'bifroest-source-with-webui-bundle.tzst'
         manifest['sourceWithWebUIBundle'] = name
         manifest['assets'].append({'name': name})
         self.write_manifest(manifest)
@@ -930,7 +930,7 @@ class DocsDistributionTest(TestCase):
                 with self.assertRaisesRegex(Exception, 'invalid source-with-webui bundle'):
                     self.macros['source_bundle_download'](prepared_webui=True)
         manifest = self.manifest()
-        name = f'bifroest-{manifest["version"]}-source-with-webui-bundle.tzst'
+        name = 'bifroest-source-with-webui-bundle.tzst'
         manifest['sourceWithWebUIBundle'] = name
         self.write_manifest(manifest)
         with self.assertRaisesRegex(Exception, 'unknown assets'):
@@ -957,7 +957,7 @@ class DocsDistributionTest(TestCase):
 
     def test_source_download_preview_handles_versioned_and_latest_pages(self):
         table = self.macros['source_downloads']()
-        self.assertIn('/download/v1.2.3-beta1/bifroest-v1.2.3-beta1-source-bundle.tzst', table)
+        self.assertIn('/download/v1.2.3-beta1/bifroest-source-bundle.tzst', table)
         with patch.dict(os.environ, {'VERSION': ''}):
             module = run_path(str(ROOT / 'docs/.theme/marcos/main.py'))
             environment = MacroEnvironment()
@@ -971,7 +971,25 @@ class DocsDistributionTest(TestCase):
             manifest = self.manifest()
             self.write_manifest(manifest)
             table = environment.macros['source_downloads']()
-            self.assertIn('/latest/download/bifroest-v1.2.3-beta1-source-bundle.tzst', table)
+            self.assertIn('/latest/download/bifroest-source-bundle.tzst', table)
+
+    def test_published_versioned_source_filenames_remain_manifest_owned(self):
+        manifest = self.manifest(prepared=True)
+        for key, suffix in [('sourceBundle', 'source-bundle'),
+                            ('sourceWithWebUIBundle', 'source-with-webui-bundle')]:
+            previous = manifest[key]
+            name = f'bifroest-{manifest["version"]}-{suffix}.tzst'
+            manifest[key] = name
+            next(asset for asset in manifest['assets'] if asset['name'] == previous)['name'] = name
+        self.write_manifest(manifest)
+        page = self.render_page('setup/source-builds.md')
+        table = self.macros['download_matrix']()
+        for key in ['sourceBundle', 'sourceWithWebUIBundle']:
+            url = '/download/v1.2.3-beta1/' + manifest[key]
+            self.assertIn(url, page)
+            self.assertIn(url, table)
+            self.assertEqual(3, page.count('entry for `' + manifest[key] + '`'))
+            self.assertNotIn('/download/v1.2.3-beta1/bifroest-source-', page + table)
 
     def test_windows_guide_distinguishes_msi_and_manual_service_ownership(self):
         page = (ROOT / 'docs/setup/windows.md').read_text()

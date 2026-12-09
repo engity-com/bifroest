@@ -17,12 +17,19 @@ signed RPMs. No prebuilt release executable, nFPM or local SRPM build is used.
 No COPR credentials, webhook or additional GitHub release job is needed for this
 manual first build. Do not trigger before the source bundle and checksums exist.
 
+New releases publish `bifroest-source-with-webui-bundle.tzst` and
+`bifroest-checksums.txt` under the selected release tag. The archive filename is
+version-independent; the tag in `Source0` pins the version. Older releases, such
+as `v1.1.0`, retain their original versioned filenames. When adapting the recipe
+for an older release, use its manifest's filename in both `Source0` and the
+checksum lookup.
+
 After a successful build, users install it with `sudo dnf copr enable engity/bifroest`
 and `sudo dnf install bifroest`. There is no edition-specific package to select.
 
 ## Build policy
 
-- `source-with-webui-bundle.tzst` is checked against the release checksum list
+- `bifroest-source-with-webui-bundle.tzst` is checked against the release checksum list
   before extraction. It contains prepared JS/CSS and npm input sources/licenses,
   without frontend build/test tools or Go-generated WASM/runtime files.
 - The build uses Fedora's Go with `GOTOOLCHAIN=local`, `GOPROXY=off` and
