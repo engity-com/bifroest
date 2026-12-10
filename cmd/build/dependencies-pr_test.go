@@ -22,6 +22,7 @@ import (
 	"github.com/google/go-github/v65/github"
 	"github.com/stretchr/testify/require"
 
+	"github.com/engity-com/bifroest/internal/build/gotool"
 	"github.com/engity-com/bifroest/internal/conpty"
 	"github.com/engity-com/bifroest/internal/mozilla/certdata"
 )
@@ -458,6 +459,10 @@ func TestUpdatePrDoesNotWriteWhenEveryDependencyIsCurrent(t *testing.T) {
 	files := map[string]string{
 		dependencyToolsPath:         "tool_version_go: \"1.27.4\"\ntool_version_bun: \"1.4.5\"\n",
 		dependencyMisePath:          "[tasks.example]\nrun = \"go version\"\n",
+		dependencySourceGuidePath:   testSourceGuide("1.27.4", "1.4.5"),
+		gotool.ReviewedLicensePath:  "reviewed license",
+		"biome.json":                `{}`,
+		"web/package.json":          `{"packageManager":"bun@1.4.5"}`,
 		defaultCaCertsTargetFn:      certificates.String(),
 		dependencyBuildWorkflowPath: dependencyImages[0].source + "@" + digests[dependencyImages[0].source],
 		dependencyBuildMatrixPath: dependencyImages[0].source + "@" + digests[dependencyImages[0].source] + "\n" +
@@ -477,11 +482,6 @@ func TestUpdatePrDoesNotWriteWhenEveryDependencyIsCurrent(t *testing.T) {
 		raw, err := gos.ReadFile(filepath.Join("..", "..", filepath.FromSlash(filename)))
 		require.NoError(t, err)
 		files[filename] = string(raw)
-	}
-	for _, companion := range dependencyToolCompanions {
-		raw, err := gos.ReadFile(filepath.Join("..", "..", companion.path))
-		require.NoError(t, err)
-		files[companion.path] = string(raw)
 	}
 	writes := 0
 	var serverURL string
@@ -516,6 +516,10 @@ func TestUpdatePrDoesNotWriteWhenEveryDependencyIsCurrent(t *testing.T) {
 	serverURL = strings.TrimSuffix(client.BaseURL.String(), "/")
 	repository := newDependencyTestRepo(client)
 	dependencies := newDependencies(repository.base)
+	dependencies.toolHTTPClient = testDependencyHTTPClient(t, "go.dev", func(request *http.Request) ([]byte, int) {
+		t.Errorf("unexpected tool download without an update: %s", request.URL)
+		return nil, http.StatusNotFound
+	})
 	miseChecks := 0
 	dependencies.miseCommand = func(_ context.Context, _ string, args ...string) ([]byte, error) {
 		miseChecks++

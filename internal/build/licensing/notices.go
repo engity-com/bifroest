@@ -31,7 +31,6 @@ import (
 const (
 	thirdPartyNoticesFilename = "THIRD_PARTY_NOTICES.txt"
 	thirdPartyNoticesFormat   = "1"
-	goToolchainLicenseFile    = "BSD-3-Clause-Go-1.27.4.txt"
 	modifiedGoSourcesVersion  = "go1.22.0"
 	goLicensesTemplate        = "cmd/build/third-party-notices.tpl"
 	projectModule             = "github.com/engity-com/bifroest"
@@ -214,7 +213,6 @@ type ModuleLicense struct {
 	Expression string
 }
 
-const GoToolchainLicenseFile = goToolchainLicenseFile
 const ModifiedGoSourcesVersion = modifiedGoSourcesVersion
 const ProjectModule = projectModule
 const GoLicensesTemplate = goLicensesTemplate
@@ -624,7 +622,10 @@ func renderThirdPartyNotices(target io.Writer, platform bib.Platform, info *debu
 	if len(generators) != 0 {
 		generator = generators[0]
 	}
-	goLicense := "BSD-3-Clause-Go-" + toolcatalog.GoRelease(info.GoVersion) + ".txt"
+	goLicense := gotool.LicenseFilename(info.GoVersion)
+	if goLicense == "" {
+		return fmt.Errorf("invalid Go build version %q for license evidence", info.GoVersion)
+	}
 	write := func(format string, args ...any) error {
 		_, err := fmt.Fprintf(target, format, args...)
 		return err

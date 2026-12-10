@@ -9,9 +9,8 @@ import (
 	"github.com/echocat/slf4g"
 	"github.com/engity-com/bifroest"
 	bib "github.com/engity-com/bifroest/internal/build"
-	"github.com/engity-com/bifroest/internal/build/gotool"
+	"github.com/engity-com/bifroest/internal/build/licensing"
 	linuxpackage "github.com/engity-com/bifroest/internal/build/linux"
-	"github.com/engity-com/bifroest/internal/toolcatalog"
 	"github.com/engity-com/bifroest/pkg/sys"
 )
 
@@ -96,16 +95,9 @@ func (this *build) createLinuxPackage(ctx context.Context, binary *buildArtifact
 	if err != nil {
 		return nil, err
 	}
-	goSource, goName := "", goToolchainLicenseFile
-	if toolcatalog.SkipVersionChecks() {
-		compiler, err := gotool.ReadCompiler(ctx, root)
-		if err != nil {
-			return nil, err
-		}
-		goSource, goName, err = compiler.License(root)
-		if err != nil {
-			return nil, err
-		}
+	goSource, goName, err := licensing.GoLicense(ctx, root)
+	if err != nil {
+		return nil, err
 	}
 	contents, err := (linuxpackage.Payload{Root: root, Binary: binary.filepath,
 		Notices: binary.thirdPartyNoticesFilepath, BrowserManifest: browserBuildPath(binary),

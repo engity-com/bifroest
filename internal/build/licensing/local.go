@@ -19,18 +19,23 @@ import (
 type LocalFile = licensefiles.File
 
 func LocalFiles(root string) ([]LocalFile, error) {
-	goSource, goName := filepath.Join(root, "cmd", "build", "third-party-licenses", goToolchainLicenseFile), goToolchainLicenseFile
-	if toolcatalog.SkipVersionChecks() {
-		compiler, err := gotool.ReadCompiler(context.Background(), root)
-		if err != nil {
-			return nil, err
-		}
-		goSource, goName, err = compiler.License(root)
-		if err != nil {
-			return nil, err
-		}
+	source, name, err := GoLicense(context.Background(), root)
+	if err != nil {
+		return nil, err
 	}
-	return licensefiles.CollectWithGoLicense(root, goSource, goName)
+	return licensefiles.CollectWithGoLicense(root, source, name)
+}
+
+// GoLicense selects the local source and distribution name for the Go license.
+func GoLicense(ctx context.Context, root string) (source, name string, err error) {
+	if toolcatalog.SkipVersionChecks() {
+		compiler, err := gotool.ReadCompiler(ctx, root)
+		if err != nil {
+			return "", "", err
+		}
+		return compiler.License(root)
+	}
+	return filepath.Join(root, gotool.ReviewedLicensePath), gotool.LicenseFilename(goToolchainVersion), nil
 }
 
 func AppendLocal(target io.Writer, root string) error {

@@ -23,9 +23,10 @@ import (
 )
 
 const (
-	dependencyToolsPath = "mise.tools.yaml"
-	dependencyMisePath  = "mise.toml"
-	toolVersionPrefix   = "tool_version_"
+	dependencyToolsPath       = "mise.tools.yaml"
+	dependencyMisePath        = "mise.toml"
+	dependencySourceGuidePath = "source-bundle.md"
+	toolVersionPrefix         = "tool_version_"
 )
 
 var (
@@ -42,27 +43,39 @@ var dependencyToolCompanions = []struct {
 }{
 	{"biome", "biome.json", regexp.MustCompile(`"\$schema"\s*:\s*"https://biomejs\.dev/schemas/([^"/]+)/schema\.json"`)},
 	{"bun", "web/package.json", regexp.MustCompile(`"packageManager"\s*:\s*"bun@([^"]+)"`)},
+	{"bun", dependencySourceGuidePath, regexp.MustCompile(`(?m)^\* \[Bun\]\(https://bun\.sh/docs/installation\) \x60([^\x60\r\n]+)\x60`)},
+	{"go", dependencySourceGuidePath, regexp.MustCompile(`(?m)^\* \[Go\]\(https://go\.dev/dl/\) \x60([^\x60\r\n]+)\x60`)},
 }
 
 func dependencyToolPaths() []string {
-	paths := []string{dependencyToolsPath, dependencyMisePath}
+	paths := []string{dependencyToolsPath, dependencyMisePath, gotool.ReviewedLicensePath}
 	for _, companion := range dependencyToolCompanions {
-		paths = append(paths, companion.path)
+		if !slices.Contains(paths, companion.path) {
+			paths = append(paths, companion.path)
+		}
 	}
 	return paths
 }
 
-func dependencyToolCompanionUpdates(catalog *dependencyToolCatalog, files map[string][]byte) (map[string][]byte, error) {
+type dependencyCompanionChange struct {
+	path, tool string
+}
+
+func dependencyToolCompanionUpdates(catalog *dependencyToolCatalog, files map[string][]byte) (map[string][]byte, map[dependencyCompanionChange]bool, error) {
 	updated := map[string][]byte{}
+	changed := map[dependencyCompanionChange]bool{}
 	for _, companion := range dependencyToolCompanions {
 		version, exists := catalog.versions[companion.tool]
 		if !exists {
 			continue
 		}
 		raw := files[companion.path]
+		if staged, exists := updated[companion.path]; exists {
+			raw = staged
+		}
 		matches := companion.pattern.FindAllSubmatchIndex(raw, -1)
-		if !json.Valid(raw) || len(matches) != 1 {
-			return nil, fmt.Errorf("%s must contain exactly one managed %s version reference", companion.path, companion.tool)
+		if (strings.HasSuffix(companion.path, ".json") && !json.Valid(raw)) || len(matches) != 1 {
+			return nil, nil, fmt.Errorf("%s must contain exactly one managed %s version reference", companion.path, companion.tool)
 		}
 		start, end := matches[0][2], matches[0][3]
 		next := append([]byte{}, raw[:start]...)
@@ -70,9 +83,10 @@ func dependencyToolCompanionUpdates(catalog *dependencyToolCatalog, files map[st
 		next = append(next, raw[end:]...)
 		if !bytes.Equal(raw, next) {
 			updated[companion.path] = next
+			changed[dependencyCompanionChange{companion.path, companion.tool}] = true
 		}
 	}
-	return updated, nil
+	return updated, changed, nil
 }
 
 type dependencyMiseCommand func(context.Context, string, ...string) ([]byte, error)
@@ -264,7 +278,14 @@ func (this *dependencies) applyToolUpdates(ctx context.Context, files map[string
 			name: "MISE " + name, source: source, previous: version.Value, current: current,
 			files: []string{dependencyToolsPath}, changed: current != version.Value,
 		}
-		if name == "wix" {
+		switch name {
+		case "go":
+			if check.changed {
+				if err := this.verifyGoUpdate(ctx, files[gotool.ReviewedLicensePath], &check); err != nil {
+					return nil, err
+				}
+			}
+		case "wix":
 			check.current, check.details, err = this.reviewedWixUpdate(ctx, directory, version.Value, current)
 			if err != nil {
 				return nil, err
@@ -275,7 +296,7 @@ func (this *dependencies) applyToolUpdates(ctx context.Context, files map[string
 		changed = changed || check.changed
 		version.Value = check.current
 	}
-	companionUpdates, err := dependencyToolCompanionUpdates(catalog, files)
+	companionUpdates, companionChanges, err := dependencyToolCompanionUpdates(catalog, files)
 	if err != nil {
 		return nil, err
 	}
@@ -289,7 +310,7 @@ func (this *dependencies) applyToolUpdates(ctx context.Context, files map[string
 				continue
 			}
 			checks[i].files = append(checks[i].files, companion.path)
-			if _, exists := companionUpdates[companion.path]; exists {
+			if companionChanges[dependencyCompanionChange{companion.path, name}] {
 				checks[i].changed = true
 			}
 		}
@@ -382,6 +403,7 @@ func (this *dependencies) checkToolUpdates(ctx context.Context) error {
 		return err
 	}
 	for _, check := range checks {
+		check.warnIfReviewRequired()
 		log.With("tool", check.name).With("previous", check.previous).With("resolved", check.current).With("changed", check.changed).Info("MISE tool update preview")
 	}
 	return nil

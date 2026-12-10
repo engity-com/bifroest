@@ -194,7 +194,7 @@ test('all browser inputs preserve source bytes on CRLF-default build hosts', (t)
     const snapshot = captureBrowserInputs(root);
     assert(
         snapshot.inputs.some(
-            (input) => input.name === 'cmd/build/third-party-licenses/BSD-3-Clause-Go-1.27.4.txt',
+            (input) => input.name === 'cmd/build/third-party-licenses/BSD-3-Clause-Go.txt',
         ),
         'the byte-compared Go license must be fingerprinted and survive Windows checkout unchanged',
     );

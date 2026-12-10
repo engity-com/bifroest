@@ -13,7 +13,6 @@ import (
 
 const (
 	thirdPartyNoticesFilename = "THIRD_PARTY_NOTICES.txt"
-	goToolchainLicenseFile    = licensing.GoToolchainLicenseFile
 	modifiedGoSourcesVersion  = licensing.ModifiedGoSourcesVersion
 	projectModule             = licensing.ProjectModule
 	goLicensesTemplate        = licensing.GoLicensesTemplate

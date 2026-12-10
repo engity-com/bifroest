@@ -50,11 +50,7 @@ func (p Payload) Contents() ([]Content, error) {
 			return nil, err
 		}
 	}
-	goLicenseSource := p.GoLicenseSource
-	if goLicenseSource == "" {
-		goLicenseSource = filepath.Join(p.Root, "cmd", "build", "third-party-licenses", p.GoLicense)
-	}
-	licenses, err := licensefiles.CollectWithGoLicense(p.Root, goLicenseSource, p.GoLicense)
+	licenses, err := licensefiles.CollectWithGoLicense(p.Root, p.GoLicenseSource, p.GoLicense)
 	if err != nil {
 		return nil, err
 	}

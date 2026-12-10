@@ -207,7 +207,7 @@ func TestDistributionCompilerReportsItsActualVersionAndLicense(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reviewed := filepath.Join(root, "cmd", "build", "third-party-licenses", "BSD-3-Clause-Go-0.0.0.txt")
+	reviewed := filepath.Join(root, ReviewedLicensePath)
 	if err := os.MkdirAll(filepath.Dir(reviewed), 0755); err != nil {
 		t.Fatal(err)
 	}

@@ -30,13 +30,20 @@ const (
 var dependencyPullRequestBranchPattern = regexp.MustCompile(`^` + regexp.QuoteMeta(dependencyPullRequestBranchPrefix) + `[0-9a-f]{16}$`)
 
 type dependencyCheck struct {
-	name     string
-	source   string
-	previous string
-	current  string
-	files    []string
-	details  []string
-	changed  bool
+	name           string
+	source         string
+	previous       string
+	current        string
+	files          []string
+	details        []string
+	changed        bool
+	reviewRequired string
+}
+
+func (c dependencyCheck) warnIfReviewRequired() {
+	if c.reviewRequired != "" {
+		log.With("dependency", c.name).With("retainedVersion", c.current).Warn(c.reviewRequired)
+	}
 }
 
 type dependencyUpdatePlan struct {
@@ -87,6 +94,11 @@ func (this *dependencies) updatePrInRepository(ctx context.Context, actor string
 	if err != nil {
 		return err
 	}
+	reviewRequired := false
+	for _, check := range plan.checks {
+		check.warnIfReviewRequired()
+		reviewRequired = reviewRequired || check.reviewRequired != ""
+	}
 	if err := repository.ensureDependencyBaseCurrent(ctx, baseBranch, baseSha); err != nil {
 		return err
 	}
@@ -101,7 +113,9 @@ func (this *dependencies) updatePrInRepository(ctx context.Context, actor string
 		if err := repository.closeDependencyPullRequests(ctx, pullRequests, ""); err != nil {
 			return err
 		}
-		log.Info("Managed dependencies are current")
+		if !reviewRequired {
+			log.Info("Managed dependencies are current")
+		}
 		return nil
 	}
 
@@ -317,7 +331,9 @@ func (this *dependencyUpdatePlan) pullRequestBody() string {
 	body.WriteString("| --- | --- | --- | --- |\n")
 	for _, check := range this.checks {
 		status := "Current"
-		if check.changed {
+		if check.reviewRequired != "" {
+			status = "Review required"
+		} else if check.changed {
 			status = "Updated"
 		}
 		fmt.Fprintf(&body, "| %s | %s | `%s` | `%s` |\n", check.name, status, dependencyTableValue(check.previous), dependencyTableValue(check.current))
@@ -328,6 +344,9 @@ func (this *dependencyUpdatePlan) pullRequestBody() string {
 		fmt.Fprintf(&body, "- Files: `%s`\n", strings.Join(check.files, "`, `"))
 		if dependencyTableValue(check.previous) != check.previous || dependencyTableValue(check.current) != check.current {
 			fmt.Fprintf(&body, "- Previous: `%s`\n- Resolved: `%s`\n", check.previous, check.current)
+		}
+		if check.reviewRequired != "" {
+			fmt.Fprintln(&body, "- "+check.reviewRequired)
 		}
 		for _, detail := range check.details {
 			body.WriteString("- " + detail + "\n")

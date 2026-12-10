@@ -14,12 +14,16 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/engity-com/bifroest"
 	bib "github.com/engity-com/bifroest/internal/build"
 	"github.com/engity-com/bifroest/internal/build/browser"
+	"github.com/engity-com/bifroest/internal/build/gotool"
 	"github.com/engity-com/bifroest/internal/build/images"
 	"github.com/engity-com/bifroest/pkg/common"
 	"github.com/engity-com/bifroest/pkg/sys"
 )
+
+var testReleaseGoLicenseName = "LICENSES/BSD-3-Clause-Go-" + bifroest.ToolVersion("go") + ".txt"
 
 func TestReleaseLicenseFiles(t *testing.T) {
 	root, expected := testReleaseLicenseRoot(t)
@@ -192,7 +196,9 @@ func TestDefaultReleaseArchivesKeepLicensesAndNoticesWithoutContrib(t *testing.T
 			require.NotEmpty(t, contents[browser.ArchiveFilename])
 			require.NotEmpty(t, contents["LICENSE"])
 			require.NotEmpty(t, contents["LICENSES/Apache-2.0.txt"])
-			require.NotEmpty(t, contents["LICENSES/"+goToolchainLicenseFile])
+			reviewed, err := gos.ReadFile(gotool.ReviewedLicensePath)
+			require.NoError(t, err)
+			require.Equal(t, string(reviewed), contents[testReleaseGoLicenseName])
 			for name := range contents {
 				require.NotContains(t, strings.Split(filepath.ToSlash(name), "/"), "contrib", name)
 			}
@@ -205,22 +211,22 @@ func testReleaseLicenseRoot(t *testing.T) (string, map[string]string) {
 	t.Helper()
 	root := t.TempDir()
 	expected := map[string]string{
-		"LICENSE":                             "project license",
-		"LICENSES/BSD-3-Clause-Go-1.27.4.txt": "Go standard library license",
-		"LICENSES/MIT.txt":                    "MIT license",
-		"LICENSES/vendor/BSD-3-Clause.txt":    "BSD license",
+		"LICENSE":                          "project license",
+		testReleaseGoLicenseName:           "Go standard library license",
+		"LICENSES/MIT.txt":                 "MIT license",
+		"LICENSES/vendor/BSD-3-Clause.txt": "BSD license",
 	}
 	for name, content := range expected {
-		if name == "LICENSES/BSD-3-Clause-Go-1.27.4.txt" {
+		if name == testReleaseGoLicenseName {
 			continue
 		}
 		filename := filepath.Join(root, filepath.FromSlash(name))
 		require.NoError(t, gos.MkdirAll(filepath.Dir(filename), 0755))
 		require.NoError(t, gos.WriteFile(filename, []byte(content), 0644))
 	}
-	goLicense := filepath.Join(root, "cmd", "build", "third-party-licenses", "BSD-3-Clause-Go-1.27.4.txt")
+	goLicense := filepath.Join(root, gotool.ReviewedLicensePath)
 	require.NoError(t, gos.MkdirAll(filepath.Dir(goLicense), 0755))
-	require.NoError(t, gos.WriteFile(goLicense, []byte(expected["LICENSES/BSD-3-Clause-Go-1.27.4.txt"]), 0644))
+	require.NoError(t, gos.WriteFile(goLicense, []byte(expected[testReleaseGoLicenseName]), 0644))
 	return root, expected
 }
 
