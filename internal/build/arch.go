@@ -12,7 +12,7 @@ import (
 const (
 	fromDefaultLinux         = "scratch"
 	fromDefaultLinuxExtended = "docker.io/library/ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd"
-	fromDefaultWindows       = "mcr.microsoft.com/windows/nanoserver:ltsc2022@sha256:73dc8a32859883de357aec9c36847b5b07bb22bb60d4c9cca7d240f9d733fc97"
+	fromDefaultWindows       = "mcr.microsoft.com/windows/nanoserver:ltsc2022@sha256:c977d4012a88237627951f917efb2e2f4098c952dd9d86b3423838bfa16e279b"
 )
 
 func DefaultWindowsContainerBaseImage() string {

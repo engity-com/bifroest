@@ -15,9 +15,9 @@ import (
 )
 
 const (
-	serverCore2022 = "mcr.microsoft.com/windows/servercore:ltsc2022@sha256:1520c30a2270d9033b6d7af8c7b6d7c66af25159ac87d95cc844d2116fd3e609"
-	nanoServer2025 = "mcr.microsoft.com/windows/nanoserver:ltsc2025@sha256:4a74d1ce2c95d2236e84c79295fd473e68b5899d8b465d940aa145e7fc63526c"
-	serverCore2025 = "mcr.microsoft.com/windows/servercore:ltsc2025@sha256:38d61956eefb7902210f85f77ccb4b5f8a9d31ee31dba75191db0207a3ba2e55"
+	serverCore2022 = "mcr.microsoft.com/windows/servercore:ltsc2022@sha256:bd297a590b34334c6985e02727de43f3bdb9b7e4b0eed94c847321424f7f849a"
+	nanoServer2025 = "mcr.microsoft.com/windows/nanoserver:ltsc2025@sha256:f29bdbc2a50e7c954c5514c24f94016446cf161906444cc007a1e0973ceb8065"
+	serverCore2025 = "mcr.microsoft.com/windows/servercore:ltsc2025@sha256:ff9b3cd907a8ad1f2634cb194f9687eee3f78698a08c39abb66e9752876f3a95"
 )
 
 type windowsContainerImages struct {
