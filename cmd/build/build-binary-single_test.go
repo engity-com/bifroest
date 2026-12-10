@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	bib "github.com/engity-com/bifroest/internal/build"
+	"github.com/engity-com/bifroest/internal/build/gotool"
 	"github.com/engity-com/bifroest/pkg/sys"
 )
 
@@ -146,14 +147,14 @@ func TestSingleBinaryNoticeIncludesLocalLicenseTexts(t *testing.T) {
 	root := t.TempDir()
 	testWriteFile(t, root, "LICENSE", "project license")
 	testWriteFile(t, root, "LICENSES/BSD-3-Clause.txt", "modified Go license")
-	testWriteFile(t, root, "cmd/build/third-party-licenses/"+goToolchainLicenseFile, "Go toolchain license")
+	testWriteFile(t, root, gotool.ReviewedLicensePath, "Go toolchain license")
 	notice := filepath.Join(root, "notices.txt")
 	require.NoError(t, os.WriteFile(notice, []byte("collected dependency notices\n"), 0644))
 	t.Chdir(root)
 	require.NoError(t, appendSingleBinaryLicenses(notice))
 	raw, err := os.ReadFile(notice)
 	require.NoError(t, err)
-	for _, text := range []string{"collected dependency notices", "project license", "modified Go license", "Go toolchain license", "LICENSES/" + goToolchainLicenseFile} {
+	for _, text := range []string{"collected dependency notices", "project license", "modified Go license", "Go toolchain license", testReleaseGoLicenseName} {
 		require.Contains(t, string(raw), text)
 	}
 }

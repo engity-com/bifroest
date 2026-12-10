@@ -6,8 +6,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/engity-com/bifroest/internal/toolcatalog"
 )
 
 type compilerLicenseFixture struct {
@@ -18,15 +16,7 @@ type compilerLicenseFixture struct {
 
 func newCompilerLicenseFixture(t *testing.T) compilerLicenseFixture {
 	t.Helper()
-	catalog, err := os.ReadFile("../../../mise.tools.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	tools, err := toolcatalog.Parse(catalog)
-	if err != nil {
-		t.Fatal(err)
-	}
-	text, err := os.ReadFile(filepath.Join("..", "..", "..", "cmd", "build", "third-party-licenses", "BSD-3-Clause-Go-"+tools["go"]+".txt"))
+	text, err := os.ReadFile(filepath.Join("..", "..", "..", ReviewedLicensePath))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,9 +30,23 @@ func newCompilerLicenseFixture(t *testing.T) compilerLicenseFixture {
 	if err := os.MkdirAll(fixture.compiler.Root, 0755); err != nil {
 		t.Fatal(err)
 	}
-	writeCompilerLicenseFixture(t, filepath.Join(fixture.project, "mise.tools.yaml"), catalog)
-	writeCompilerLicenseFixture(t, filepath.Join(fixture.project, "cmd", "build", "third-party-licenses", "BSD-3-Clause-Go-"+tools["go"]+".txt"), text)
+	writeCompilerLicenseFixture(t, filepath.Join(fixture.project, ReviewedLicensePath), text)
 	return fixture
+}
+
+func TestCompilerLicenseReusesReviewedTextAcrossGoReleases(t *testing.T) {
+	fixture := newCompilerLicenseFixture(t)
+	writeCompilerLicenseFixture(t, filepath.Join(fixture.compiler.Root, "LICENSE"), fixture.text)
+	for version, expected := range map[string]string{
+		"go1.27.5":        "BSD-3-Clause-Go-1.27.5.txt",
+		"go1.60.1+fedora": "BSD-3-Clause-Go-1.60.1.txt",
+	} {
+		fixture.compiler.Version = version
+		_, name, err := fixture.compiler.License(fixture.project)
+		if err != nil || name != expected {
+			t.Fatalf("compiler %s: wanted %s, got %q (%v)", version, expected, name, err)
+		}
+	}
 }
 
 func writeCompilerLicenseFixture(t *testing.T, name string, raw []byte) {

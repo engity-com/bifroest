@@ -135,7 +135,7 @@ func TestSingleBinaryIntegration(t *testing.T) {
 		require.Equal(t, "0", settings["CGO_ENABLED"])
 		notice, err := os.ReadFile(output + ".third-party-notices.txt")
 		require.NoError(t, err)
-		for _, text := range []string{"Bundled browser notices", "LICENSES/" + goToolchainLicenseFile, "Mozilla NSS CA certificate data"} {
+		for _, text := range []string{"Bundled browser notices", testReleaseGoLicenseName, "Mozilla NSS CA certificate data"} {
 			require.Contains(t, string(notice), text)
 		}
 		digest, err := sha256File(output)

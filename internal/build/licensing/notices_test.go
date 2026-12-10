@@ -18,6 +18,7 @@ import (
 )
 
 func TestGoToolchainMetadataMatchesRepository(t *testing.T) {
+	t.Setenv("BIFROEST_SKIP_TOOL_VERSION_CHECKS", "0")
 	version := strings.TrimPrefix(goToolchainVersion, "go")
 	root := filepath.Join("..", "..", "..")
 	catalogRaw, err := gos.ReadFile(filepath.Join(root, "mise.tools.yaml"))
@@ -37,9 +38,11 @@ func TestGoToolchainMetadataMatchesRepository(t *testing.T) {
 			t.Fatalf("missing %s directive in %s", directive, name)
 		})
 	}
-	require.Equal(t, "BSD-3-Clause-Go-"+version+".txt", goToolchainLicenseFile)
-	licensePath := filepath.Join("cmd", "build", "third-party-licenses", goToolchainLicenseFile)
-	license, err := gos.ReadFile(filepath.Join(root, licensePath))
+	source, label, err := GoLicense(t.Context(), root)
+	require.NoError(t, err)
+	require.Equal(t, "BSD-3-Clause-Go-"+version+".txt", label)
+	require.Equal(t, filepath.Join(root, gotool.ReviewedLicensePath), source)
+	license, err := gos.ReadFile(source)
 	require.NoError(t, err)
 	toolchainLicense, err := gos.ReadFile(filepath.Join(runtime.GOROOT(), "LICENSE"))
 	require.NoError(t, err)
@@ -47,7 +50,7 @@ func TestGoToolchainMetadataMatchesRepository(t *testing.T) {
 	require.Equal(t, normalizeNoticeText(string(toolchainLicense)), normalizeNoticeText(string(license)), "bundled license text must match the actual Go toolchain")
 	reuse, err := gos.ReadFile(filepath.Join(root, "REUSE.toml"))
 	require.NoError(t, err)
-	require.Contains(t, string(reuse), `path = "`+filepath.ToSlash(licensePath)+`"`)
+	require.Contains(t, string(reuse), `path = "`+gotool.ReviewedLicensePath+`"`)
 }
 
 func TestThirdPartyModulesRejectsOldGoToolchain(t *testing.T) {
@@ -172,7 +175,7 @@ func TestReconcileThirdPartyComponentsCanonicalizesMoby(t *testing.T) {
 	require.Contains(t, first.String(), "github.com/moby/moby/client")
 	require.Contains(t, first.String(), "Component: github.com/moby/moby")
 	require.Contains(t, first.String(), "Go standard library "+goToolchainVersion)
-	require.Contains(t, first.String(), "license: LICENSES/"+goToolchainLicenseFile)
+	require.Contains(t, first.String(), "license: LICENSES/BSD-3-Clause-Go-"+strings.TrimPrefix(info.GoVersion, "go")+".txt")
 
 	slicesReversed := []thirdPartyComponent{components[0]}
 	var second bytes.Buffer

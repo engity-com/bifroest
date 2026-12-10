@@ -11,6 +11,17 @@ import (
 	"github.com/engity-com/bifroest/internal/toolcatalog"
 )
 
+// ReviewedLicensePath is the checked-in license text, independent of the Go release.
+const ReviewedLicensePath = "cmd/build/third-party-licenses/BSD-3-Clause-Go.txt"
+
+// LicenseFilename labels distributed evidence with the compiler's upstream release.
+func LicenseFilename(version string) string {
+	if release := toolcatalog.GoRelease(version); release != "" {
+		return "BSD-3-Clause-Go-" + release + ".txt"
+	}
+	return ""
+}
+
 type Compiler struct {
 	Version string `json:"GOVERSION"`
 	Root    string `json:"GOROOT"`
@@ -41,9 +52,9 @@ func ReadCompiler(ctx context.Context, root string) (Compiler, error) {
 // License preserves the actual compiler's original notice and its actual name.
 // Relaxing an exact version pin never implicitly approves a changed license.
 func (c Compiler) License(root string) (source, name string, err error) {
-	tools, err := toolcatalog.Read(root)
-	if err != nil {
-		return "", "", err
+	name = LicenseFilename(c.Version)
+	if name == "" {
+		return "", "", fmt.Errorf("invalid Go compiler version %q for license evidence", c.Version)
 	}
 	source, err = c.licenseSource()
 	if err != nil {
@@ -53,14 +64,14 @@ func (c Compiler) License(root string) (source, name string, err error) {
 	if err != nil {
 		return "", "", err
 	}
-	reviewed, err := os.ReadFile(filepath.Join(root, "cmd", "build", "third-party-licenses", "BSD-3-Clause-Go-"+tools["go"]+".txt"))
+	reviewed, err := os.ReadFile(filepath.Join(root, ReviewedLicensePath))
 	if err != nil {
 		return "", "", err
 	}
 	if !bytes.Equal(actual, reviewed) {
 		return "", "", fmt.Errorf("selected Go standard library license changed; review the bundled notice")
 	}
-	return source, "BSD-3-Clause-Go-" + toolcatalog.GoRelease(c.Version) + ".txt", nil
+	return source, name, nil
 }
 
 func (c Compiler) licenseSource() (string, error) {

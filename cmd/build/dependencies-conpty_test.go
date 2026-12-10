@@ -16,18 +16,23 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-type conptyTestTransport func(*http.Request) (*http.Response, error)
+type dependencyTestTransport func(*http.Request) (*http.Response, error)
 
-func (f conptyTestTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+func (f dependencyTestTransport) RoundTrip(request *http.Request) (*http.Response, error) {
 	return f(request)
 }
 
 func testConptyHTTPClient(t *testing.T, respond func(*http.Request) ([]byte, int)) *http.Client {
 	t.Helper()
-	return &http.Client{Transport: conptyTestTransport(func(request *http.Request) (*http.Response, error) {
-		require.Empty(t, request.Header.Get("Authorization"), "GitHub App token must never be sent to NuGet")
+	return testDependencyHTTPClient(t, "api.nuget.org", respond)
+}
+
+func testDependencyHTTPClient(t *testing.T, host string, respond func(*http.Request) ([]byte, int)) *http.Client {
+	t.Helper()
+	return &http.Client{Transport: dependencyTestTransport(func(request *http.Request) (*http.Response, error) {
+		require.Empty(t, request.Header.Get("Authorization"), "GitHub App token must never be sent to artifact hosts")
 		require.Equal(t, "https", request.URL.Scheme)
-		require.Equal(t, "api.nuget.org", request.URL.Host)
+		require.Equal(t, host, request.URL.Host)
 		raw, status := respond(request)
 		return &http.Response{StatusCode: status, Body: io.NopCloser(bytes.NewReader(raw)), Header: make(http.Header), Request: request}, nil
 	})}

@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/engity-com/bifroest/internal/build/gotool"
 	linuxservice "github.com/engity-com/bifroest/internal/service/linux"
 )
 
@@ -18,7 +19,7 @@ func fixturePayload(t *testing.T) Payload {
 	root := t.TempDir()
 	for _, name := range []string{
 		"bifroest", "notices", "browser", "README.md", "SECURITY.md", "LICENSE",
-		"LICENSES/MIT.txt", "cmd/build/third-party-licenses/Go.txt", "contrib/configurations/on-host.yaml",
+		"LICENSES/MIT.txt", gotool.ReviewedLicensePath, "contrib/configurations/on-host.yaml",
 		"contrib/packages/linux/pam-redhat",
 	} {
 		filename := filepath.Join(root, name)
@@ -30,7 +31,8 @@ func fixturePayload(t *testing.T) Payload {
 		}
 	}
 	return Payload{Root: root, Binary: filepath.Join(root, "bifroest"), Notices: filepath.Join(root, "notices"),
-		BrowserManifest: filepath.Join(root, "browser"), GoLicense: "Go.txt"}
+		BrowserManifest: filepath.Join(root, "browser"), GoLicense: "BSD-3-Clause-Go-1.60.1.txt",
+		GoLicenseSource: filepath.Join(root, gotool.ReviewedLicensePath)}
 }
 
 func TestSharedPayloadStagesOriginalInputsAndService(t *testing.T) {
@@ -87,7 +89,7 @@ func TestSharedPayloadStagesOriginalInputsAndService(t *testing.T) {
 	}
 	for _, value := range []string{
 		`%attr(0640,root,root) %config(noreplace) "/etc/engity/bifroest/configuration.yaml"`,
-		`%license "/usr/share/doc/bifroest/LICENSES/Go.txt"`,
+		`%license "/usr/share/doc/bifroest/LICENSES/BSD-3-Clause-Go-1.60.1.txt"`,
 		`%dir %attr(0755,root,root) "/usr/share/doc/bifroest/LICENSES"`,
 		`%attr(0644,root,root) "/usr/lib/systemd/system/bifroest.service"`,
 	} {

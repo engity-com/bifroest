@@ -8,7 +8,7 @@ This guide is included in the source archive. Verify its SHA-256 against the rel
 Install these tools for the **build host** and make them available on `PATH` before going offline:
 
 <!-- --8<-- [start:requirement-go] -->
-* [Go](https://go.dev/dl/) `1.27.4`.
+* [Go](https://go.dev/dl/) `1.27.5`.
 <!-- --8<-- [end:requirement-go] -->
 <!-- --8<-- [start:requirement-bun] -->
 * [Bun](https://bun.sh/docs/installation) `1.4.5` — complete bundle only.

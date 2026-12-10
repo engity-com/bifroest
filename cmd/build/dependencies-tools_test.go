@@ -15,9 +15,15 @@ import (
 
 	"github.com/BurntSushi/toml"
 	"github.com/stretchr/testify/require"
+
+	"github.com/engity-com/bifroest/internal/build/gotool"
 )
 
 const testToolCatalog = "# Keep comments and precision.\ntool_version_node: \"22.0.0\"\ntool_version_python: \"3.14\" # Python series\ntool_version_go_example: \"2.0.1\"\n"
+
+func testSourceGuide(goVersion, bunVersion string) string {
+	return fmt.Sprintf("# Offline build\r\n\r\n* [Go](https://go.dev/dl/) `%s`.\r\n* [Bun](https://bun.sh/docs/installation) `%s` — complete bundle only.\r\n", goVersion, bunVersion)
+}
 
 func testToolFiles() map[string][]byte {
 	return map[string][]byte{
@@ -162,10 +168,11 @@ func TestToolUpdatesKeepRequiredLiteralCompanionsInTheSamePlan(t *testing.T) {
 	for _, bump := range []bool{false, true} {
 		t.Run(fmt.Sprintf("bump=%t", bump), func(t *testing.T) {
 			files := map[string][]byte{
-				dependencyToolsPath: []byte("tool_version_biome: \"2.6.3\"\ntool_version_bun: \"1.4.4\"\n"),
-				dependencyMisePath:  []byte("[tool_alias]\nbiome = \"aqua:biomejs/biome\"\n"),
-				"biome.json":        []byte("{\r\n  \"$schema\": \"https://biomejs.dev/schemas/2.6.0/schema.json\"\r\n}\r\n"),
-				"web/package.json":  []byte("{\"packageManager\": \"bun@1.4.0\", \"scripts\": {\"test\": \"untouched\"}}\n"),
+				dependencyToolsPath:       []byte("tool_version_biome: \"2.6.3\"\ntool_version_bun: \"1.4.4\"\n"),
+				dependencyMisePath:        []byte("[tool_alias]\nbiome = \"aqua:biomejs/biome\"\n"),
+				"biome.json":              []byte("{\r\n  \"$schema\": \"https://biomejs.dev/schemas/2.6.0/schema.json\"\r\n}\r\n"),
+				"web/package.json":        []byte("{\"packageManager\": \"bun@1.4.0\", \"scripts\": {\"test\": \"untouched\"}}\n"),
+				dependencySourceGuidePath: []byte(testSourceGuide("1.27.4", "1.4.0")),
 			}
 			results := map[string]any{
 				"biome": map[string]any{"name": "biome", "requested": "2.6.3", "bump": nil, "latest": "2.6.3"},
@@ -183,13 +190,15 @@ func TestToolUpdatesKeepRequiredLiteralCompanionsInTheSamePlan(t *testing.T) {
 			require.Len(t, checks, 2)
 			for _, check := range checks {
 				require.True(t, check.changed, "repair stale literal companions even without a new tool version")
-				require.Len(t, check.files, 2)
 			}
+			require.Equal(t, []string{dependencyToolsPath, "biome.json"}, checks[0].files)
+			require.Equal(t, []string{dependencyToolsPath, "web/package.json", dependencySourceGuidePath}, checks[1].files)
 			catalog, err := parseDependencyToolCatalog(files[dependencyToolsPath])
 			require.NoError(t, err)
 			require.Equal(t, "{\r\n  \"$schema\": \"https://biomejs.dev/schemas/"+catalog.versions["biome"].Value+"/schema.json\"\r\n}\r\n", string(files["biome.json"]))
 			require.Equal(t, "{\"packageManager\": \"bun@"+catalog.versions["bun"].Value+"\", \"scripts\": {\"test\": \"untouched\"}}\n", string(files["web/package.json"]))
-			next, err := dependencyToolCompanionUpdates(catalog, files)
+			require.Equal(t, testSourceGuide("1.27.4", catalog.versions["bun"].Value), string(files[dependencySourceGuidePath]))
+			next, _, err := dependencyToolCompanionUpdates(catalog, files)
 			require.NoError(t, err)
 			require.Empty(t, next, "reconciliation is idempotent")
 		})
@@ -231,7 +240,7 @@ func TestRepositoryToolCompanionsMatchTheCanonicalCatalog(t *testing.T) {
 	}
 	catalog, err := parseDependencyToolCatalog(files[dependencyToolsPath])
 	require.NoError(t, err)
-	updates, err := dependencyToolCompanionUpdates(catalog, files)
+	updates, _, err := dependencyToolCompanionUpdates(catalog, files)
 	require.NoError(t, err)
 	require.Empty(t, updates, "literal references must never drift from the canonical tool catalog")
 }
@@ -311,8 +320,8 @@ func TestToolResolutionFailureCannotPublishAnyDependencyUpdate(t *testing.T) {
 	require.Zero(t, writes, "no blobs, tree, branch, PR updates or closures after a tool lookup failure")
 }
 
-// Opt in explicitly: these checks use real upstream version metadata, not
-// tool downloads. The ordinary suite remains offline and deterministic.
+// Opt in explicitly: these checks use real upstream metadata and may inspect a
+// Go source archive, but never install tools. The ordinary suite stays offline.
 func TestToolUpdatesWithNativeMiseWithoutInstallingTools(t *testing.T) {
 	if gos.Getenv("BIFROEST_TEST_MISE_UPDATES") != "1" {
 		t.Skip("set BIFROEST_TEST_MISE_UPDATES=1 for native MISE metadata integration")
@@ -324,6 +333,9 @@ func TestToolUpdatesWithNativeMiseWithoutInstallingTools(t *testing.T) {
 	}
 	files := testToolFiles()
 	files[dependencyToolsPath] = append(files[dependencyToolsPath], []byte("tool_version_go: \"1.27.4\"\ntool_version_docker_cli: \"29.7.2\"\ntool_version_luacheck: \"1.2.0\"\n")...)
+	files[dependencySourceGuidePath] = []byte(testSourceGuide("1.27.4", "1.4.5"))
+	files[gotool.ReviewedLicensePath], err = gos.ReadFile(filepath.Join("..", "..", gotool.ReviewedLicensePath))
+	require.NoError(t, err)
 	files[dependencyMisePath] = []byte("[tool_alias]\ngo_example = \"go:github.com/google/go-licenses/v2\"\ndocker_cli = \"docker-cli\"\nluacheck = \"github:lunarmodules/luacheck\"\n")
 	dependencies := &dependencies{miseCommand: func(ctx context.Context, directory string, args ...string) ([]byte, error) {
 		raw, err := runDependencyMise(ctx, directory, args...)
@@ -334,4 +346,6 @@ func TestToolUpdatesWithNativeMiseWithoutInstallingTools(t *testing.T) {
 	checks, err := dependencies.applyToolUpdates(t.Context(), files)
 	require.NoError(t, err)
 	require.Len(t, checks, 6, "include unchanged tools and aliased Go, Aqua and GitHub backends")
+	require.Equal(t, "MISE go", checks[1].name)
+	require.Contains(t, strings.Join(checks[1].details, "\n"), "Upstream `go/LICENSE` SHA-256:")
 }
