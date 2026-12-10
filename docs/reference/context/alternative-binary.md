@@ -1,29 +1,32 @@
 ---
-description: In cases when Bifröst needs to obtain an alternative variant of its binaries, this context provides the required information.
+description: In cases when Bifröst needs to obtain an alternative variant of its binaries,
+  this context provides the required information.
+title: Alternative Binary
+heading_title: Context Alternative Binary
+heading_id: context-alternative-binary
+linkTitle: Alternative Binary
 ---
-
-# Context Alternative Binary
 
 In cases when Bifröst needs to obtain an alternative variant of its binaries, this context provides the required information.
 
-## Properties
+## Properties {#properties}
 
-<<property("os", "string")>>
+{{% property name="os" typeJSON="{\"title\":\"string\"}" %}}
 
 Holds the name of the operating system, such as `linux` or `windows`.
 
-<<property("arch", "string")>>
+{{% property name="arch" typeJSON="{\"title\":\"string\"}" %}}
 
 Holds the name of the architecture, such as `amd64` or `arm64`.
 
-<<property("version", "string")>>
+{{% property name="version" typeJSON="{\"title\":\"string\"}" %}}
 
-Holds the actual version, such as `<<release_name()>>`.
+Holds the actual version, such as `{{< release-name >}}`.
 
-<<property("ext", "string")>>
+{{% property name="ext" typeJSON="{\"title\":\"string\"}" %}}
 
 Holds the extension for the target binary, such as `<empty>` or `.exe`.
 
-<<property("packageExt", "string")>>
+{{% property name="packageExt" typeJSON="{\"title\":\"string\"}" %}}
 
 Holds the extension for the package, such as `.tgz` or `.zip`.

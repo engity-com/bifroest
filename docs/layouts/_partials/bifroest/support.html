@@ -1,0 +1,4 @@
+{{- $state := printf "%v" .state -}}
+{{- $label := printf "%s is %ssupported" .label (cond (eq $state "true") "" "not ") -}}
+{{- $icon := index (dict "true" "octicons-check-circle-24" "false" "octicons-x-circle-24" "none" "octicons-circle-24") $state -}}
+{{- partial "bifroest/icon.html" (dict "name" $icon "label" $label "state" $state) -}}

@@ -1,0 +1,27 @@
+{{- /* Resolve source-file links relative to their source page. Hugo and the
+     static build make the rendered URL relative to its output page. */ -}}
+{{- $destination := .Destination -}}
+{{- $url := urls.Parse $destination -}}
+{{- $directory := "" -}}
+{{- with .Page.File }}{{ $directory = path.Dir .Path }}{{ end -}}
+{{- if and (not $url.IsAbs) (strings.HasSuffix $url.Path ".md") -}}
+  {{- $source := path.Clean (path.Join $directory $url.Path) -}}
+  {{- if hasPrefix $url.Path "/" }}{{ $source = strings.TrimPrefix "/" $url.Path }}{{ end -}}
+  {{- $target := strings.TrimSuffix ".md" $source -}}
+  {{- $target = strings.TrimSuffix "/index" $target -}}
+  {{- $target = strings.TrimSuffix "/_index" $target -}}
+  {{- if in (slice "index" "_index") $target }}{{ $target = "" }}{{ end -}}
+  {{- $destination = printf "/%s/" $target | replaceRE "/+" "/" -}}
+  {{- $destination = strings.TrimPrefix "/" $destination | relURL -}}
+  {{- with $url.RawQuery }}{{ $destination = printf "%s?%s" $destination . }}{{ end -}}
+  {{- with $url.Fragment }}{{ $destination = printf "%s#%s" $destination . }}{{ end -}}
+{{- else if and (not $url.IsAbs) $url.Path -}}
+  {{- $source := path.Clean (path.Join $directory $url.Path) -}}
+  {{- if hasPrefix $url.Path "/" }}{{ $source = strings.TrimPrefix "/" $url.Path }}{{ end -}}
+  {{- if hasPrefix $source "assets/" -}}
+    {{- $destination = $source | relURL -}}
+    {{- with $url.RawQuery }}{{ $destination = printf "%s?%s" $destination . }}{{ end -}}
+    {{- with $url.Fragment }}{{ $destination = printf "%s#%s" $destination . }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+<a href="{{ $destination | safeURL }}"{{ with .Title }} title="{{ . }}"{{ end }}>{{ .Text | safeHTML }}</a>{{- /* Keep inline CLI syntax contiguous. */ -}}

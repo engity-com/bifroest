@@ -1,0 +1,943 @@
+{
+  "sections": [
+    {
+      "page": "/navigation/group-1",
+      "menu": "home",
+      "children": [
+        {
+          "page": "/",
+          "url": "/"
+        },
+        {
+          "page": "/concept",
+          "url": "/concept/"
+        },
+        {
+          "page": "/usecases",
+          "url": "/usecases/"
+        },
+        {
+          "page": "/choosing-bifroest",
+          "url": "/choosing-bifroest/"
+        },
+        {
+          "page": "/guides",
+          "url": "/guides/",
+          "children": [
+            {
+              "page": "/guides/ssh-gateway",
+              "url": "/guides/ssh-gateway/"
+            },
+            {
+              "page": "/guides/ssh-over-https",
+              "url": "/guides/ssh-over-https/"
+            },
+            {
+              "page": "/guides/oidc",
+              "url": "/guides/oidc/",
+              "children": [
+                {
+                  "page": "/guides/oidc/keycloak-oidc-ssh",
+                  "url": "/guides/oidc/keycloak-oidc-ssh/"
+                },
+                {
+                  "page": "/guides/oidc/entra-id-oidc-ssh",
+                  "url": "/guides/oidc/entra-id-oidc-ssh/"
+                }
+              ]
+            },
+            {
+              "page": "/guides/saml",
+              "url": "/guides/saml/",
+              "children": [
+                {
+                  "page": "/guides/saml/google-saml-ssh",
+                  "url": "/guides/saml/google-saml-ssh/"
+                },
+                {
+                  "page": "/guides/saml/entra-id-saml-ssh",
+                  "url": "/guides/saml/entra-id-saml-ssh/"
+                }
+              ]
+            },
+            {
+              "page": "/guides/testing",
+              "url": "/guides/testing/"
+            },
+            {
+              "page": "/guides/browser-access",
+              "url": "/guides/browser-access/"
+            },
+            {
+              "page": "/guides/recording",
+              "url": "/guides/recording/"
+            },
+            {
+              "page": "/guides/management",
+              "url": "/guides/management/"
+            },
+            {
+              "page": "/guides/keys",
+              "url": "/guides/keys/"
+            },
+            {
+              "page": "/guides/evidence",
+              "url": "/guides/evidence/"
+            },
+            {
+              "page": "/guides/monitoring",
+              "url": "/guides/monitoring/"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "page": "/navigation/group-2",
+      "menu": "getting-started",
+      "children": [
+        {
+          "page": "/setup",
+          "url": "/setup/",
+          "children": [
+            {
+              "page": "/setup/docker",
+              "url": "/setup/docker/"
+            },
+            {
+              "page": "/setup/github-actions",
+              "url": "/setup/github-actions/"
+            },
+            {
+              "page": "/setup/kubernetes",
+              "url": "/setup/kubernetes/"
+            },
+            {
+              "page": "/setup/linux",
+              "url": "/setup/linux/"
+            },
+            {
+              "page": "/setup/macos",
+              "url": "/setup/macos/"
+            },
+            {
+              "page": "/setup/windows",
+              "url": "/setup/windows/"
+            },
+            {
+              "page": "/setup/source-builds",
+              "url": "/setup/source-builds/"
+            }
+          ]
+        },
+        {
+          "page": "/setup/operations",
+          "url": "/setup/operations/"
+        },
+        {
+          "page": "/setup/upgrade",
+          "url": "/setup/upgrade/"
+        },
+        {
+          "page": "/security",
+          "url": "/security/"
+        },
+        {
+          "page": "/legal/license",
+          "url": "/legal/license/"
+        }
+      ]
+    },
+    {
+      "page": "/reference",
+      "menu": "reference",
+      "url": "/reference/",
+      "children": [
+        {
+          "page": "/reference/configuration",
+          "url": "/reference/configuration/"
+        },
+        {
+          "page": "/reference/connection",
+          "url": "/reference/connection/",
+          "children": [
+            {
+              "page": "/reference/connection/ssh",
+              "url": "/reference/connection/ssh/"
+            },
+            {
+              "page": "/reference/connection/http",
+              "url": "/reference/connection/http/"
+            }
+          ]
+        },
+        {
+          "page": "/reference/transports",
+          "url": "/reference/transports/",
+          "children": [
+            {
+              "page": "/reference/transports/tls",
+              "url": "/reference/transports/tls/"
+            }
+          ]
+        },
+        {
+          "page": "/reference/flow",
+          "url": "/reference/flow/"
+        },
+        {
+          "page": "/reference/authorization",
+          "url": "/reference/authorization/",
+          "children": [
+            {
+              "page": "/reference/authorization/local",
+              "url": "/reference/authorization/local/"
+            },
+            {
+              "page": "/reference/authorization/oidc",
+              "url": "/reference/authorization/oidc/",
+              "children": [
+                {
+                  "page": "/reference/authorization/oidc/authorization-code",
+                  "url": "/reference/authorization/oidc/authorization-code/"
+                },
+                {
+                  "page": "/reference/authorization/oidc/device-authorization",
+                  "url": "/reference/authorization/oidc/device-authorization/"
+                }
+              ]
+            },
+            {
+              "page": "/reference/authorization/saml",
+              "url": "/reference/authorization/saml/"
+            },
+            {
+              "page": "/reference/authorization/simple",
+              "url": "/reference/authorization/simple/"
+            },
+            {
+              "page": "/reference/authorization/bifroest",
+              "url": "/reference/authorization/bifroest/"
+            },
+            {
+              "page": "/reference/authorization/htpasswd",
+              "url": "/reference/authorization/htpasswd/"
+            },
+            {
+              "page": "/reference/authorization/none",
+              "url": "/reference/authorization/none/"
+            }
+          ]
+        },
+        {
+          "page": "/reference/environment",
+          "url": "/reference/environment/",
+          "children": [
+            {
+              "page": "/reference/environment/docker",
+              "url": "/reference/environment/docker/"
+            },
+            {
+              "page": "/reference/environment/kubernetes",
+              "url": "/reference/environment/kubernetes/"
+            },
+            {
+              "page": "/reference/environment/local",
+              "url": "/reference/environment/local/"
+            },
+            {
+              "page": "/reference/environment/ssh",
+              "url": "/reference/environment/ssh/"
+            },
+            {
+              "page": "/reference/environment/dummy",
+              "url": "/reference/environment/dummy/"
+            },
+            {
+              "page": "/reference/environment/management",
+              "url": "/reference/environment/management/"
+            }
+          ]
+        },
+        {
+          "page": "/reference/session",
+          "url": "/reference/session/",
+          "children": [
+            {
+              "page": "/reference/session/fs",
+              "url": "/reference/session/fs/"
+            }
+          ]
+        },
+        {
+          "page": "/reference/auditlog",
+          "url": "/reference/auditlog/",
+          "children": [
+            {
+              "page": "/reference/auditlog/recording",
+              "url": "/reference/auditlog/recording/"
+            },
+            {
+              "page": "/reference/auditlog/events",
+              "url": "/reference/auditlog/events/"
+            },
+            {
+              "page": "/reference/auditlog/remote-targets",
+              "url": "/reference/auditlog/remote-targets/",
+              "children": [
+                {
+                  "page": "/reference/auditlog/remote-targets/s3",
+                  "url": "/reference/auditlog/remote-targets/s3/"
+                },
+                {
+                  "page": "/reference/auditlog/remote-targets/sftp",
+                  "url": "/reference/auditlog/remote-targets/sftp/"
+                },
+                {
+                  "page": "/reference/auditlog/remote-targets/webdav",
+                  "url": "/reference/auditlog/remote-targets/webdav/"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "page": "/reference/monitoring",
+          "url": "/reference/monitoring/"
+        },
+        {
+          "page": "/reference/testing",
+          "url": "/reference/testing/",
+          "children": [
+            {
+              "page": "/navigation/group-4",
+              "children": [
+                {
+                  "page": "/reference/testing/lua",
+                  "url": "/reference/testing/lua/"
+                },
+                {
+                  "page": "/reference/testing/suites",
+                  "url": "/reference/testing/suites/"
+                },
+                {
+                  "page": "/reference/testing/tests",
+                  "url": "/reference/testing/tests/"
+                },
+                {
+                  "page": "/reference/testing/input",
+                  "url": "/reference/testing/input/"
+                },
+                {
+                  "page": "/reference/testing/requests",
+                  "url": "/reference/testing/requests/"
+                },
+                {
+                  "page": "/reference/testing/local",
+                  "url": "/reference/testing/local/"
+                },
+                {
+                  "page": "/reference/testing/oidc",
+                  "url": "/reference/testing/oidc/"
+                },
+                {
+                  "page": "/reference/testing/context",
+                  "url": "/reference/testing/context/"
+                },
+                {
+                  "page": "/reference/testing/result",
+                  "url": "/reference/testing/result/"
+                },
+                {
+                  "page": "/reference/testing/assertions",
+                  "url": "/reference/testing/assertions/"
+                },
+                {
+                  "page": "/reference/testing/data-types",
+                  "url": "/reference/testing/data-types/"
+                }
+              ]
+            },
+            {
+              "page": "/reference/testing/reports",
+              "url": "/reference/testing/reports/"
+            },
+            {
+              "page": "/reference/testing/isolation",
+              "url": "/reference/testing/isolation/"
+            }
+          ]
+        },
+        {
+          "page": "/reference/cli",
+          "url": "/reference/cli/",
+          "children": [
+            {
+              "page": "/navigation/group-5",
+              "children": [
+                {
+                  "page": "/reference/cli/usage",
+                  "url": "/reference/cli/usage/"
+                },
+                {
+                  "page": "/reference/cli/management",
+                  "url": "/reference/cli/management/"
+                },
+                {
+                  "page": "/reference/cli/output",
+                  "url": "/reference/cli/output/"
+                },
+                {
+                  "page": "/reference/cli/verification",
+                  "url": "/reference/cli/verification/"
+                },
+                {
+                  "page": "/reference/cli/help",
+                  "url": "/reference/cli/help/"
+                }
+              ]
+            },
+            {
+              "page": "/reference/cli/serve",
+              "url": "/reference/cli/serve/"
+            },
+            {
+              "page": "/reference/cli/test",
+              "url": "/reference/cli/test/"
+            },
+            {
+              "page": "/reference/cli/flow",
+              "url": "/reference/cli/flow/",
+              "children": [
+                {
+                  "page": "/reference/cli/flow/ls",
+                  "url": "/reference/cli/flow/ls/"
+                },
+                {
+                  "page": "/reference/cli/flow/show",
+                  "url": "/reference/cli/flow/show/"
+                }
+              ]
+            },
+            {
+              "page": "/reference/cli/session",
+              "url": "/reference/cli/session/",
+              "children": [
+                {
+                  "page": "/reference/cli/session/ls",
+                  "url": "/reference/cli/session/ls/"
+                },
+                {
+                  "page": "/reference/cli/session/show",
+                  "url": "/reference/cli/session/show/"
+                },
+                {
+                  "page": "/reference/cli/session/disconnect",
+                  "url": "/reference/cli/session/disconnect/"
+                },
+                {
+                  "page": "/reference/cli/session/dispose",
+                  "url": "/reference/cli/session/dispose/"
+                }
+              ]
+            },
+            {
+              "page": "/reference/cli/metrics",
+              "url": "/reference/cli/metrics/",
+              "children": [
+                {
+                  "page": "/reference/cli/metrics/show",
+                  "url": "/reference/cli/metrics/show/"
+                }
+              ]
+            },
+            {
+              "page": "/reference/cli/audit",
+              "url": "/reference/cli/audit/",
+              "children": [
+                {
+                  "page": "/reference/cli/audit/ls",
+                  "url": "/reference/cli/audit/ls/"
+                },
+                {
+                  "page": "/reference/cli/audit/show",
+                  "url": "/reference/cli/audit/show/"
+                },
+                {
+                  "page": "/reference/cli/audit/events",
+                  "url": "/reference/cli/audit/events/"
+                },
+                {
+                  "page": "/reference/cli/audit/producer-id",
+                  "url": "/reference/cli/audit/producer-id/"
+                },
+                {
+                  "page": "/reference/cli/audit/verify",
+                  "url": "/reference/cli/audit/verify/"
+                },
+                {
+                  "page": "/reference/cli/audit/export",
+                  "url": "/reference/cli/audit/export/"
+                },
+                {
+                  "page": "/reference/cli/audit/merge",
+                  "url": "/reference/cli/audit/merge/"
+                }
+              ]
+            },
+            {
+              "page": "/reference/cli/recording",
+              "url": "/reference/cli/recording/",
+              "children": [
+                {
+                  "page": "/reference/cli/recording/ls",
+                  "url": "/reference/cli/recording/ls/"
+                },
+                {
+                  "page": "/reference/cli/recording/show",
+                  "url": "/reference/cli/recording/show/"
+                },
+                {
+                  "page": "/reference/cli/recording/inspect",
+                  "url": "/reference/cli/recording/inspect/"
+                },
+                {
+                  "page": "/reference/cli/recording/verify",
+                  "url": "/reference/cli/recording/verify/"
+                },
+                {
+                  "page": "/reference/cli/recording/export",
+                  "url": "/reference/cli/recording/export/"
+                },
+                {
+                  "page": "/reference/cli/recording/play",
+                  "url": "/reference/cli/recording/play/"
+                }
+              ]
+            },
+            {
+              "page": "/reference/cli/key",
+              "url": "/reference/cli/key/",
+              "children": [
+                {
+                  "page": "/reference/cli/key/generate",
+                  "url": "/reference/cli/key/generate/"
+                },
+                {
+                  "page": "/reference/cli/key/export",
+                  "url": "/reference/cli/key/export/",
+                  "children": [
+                    {
+                      "page": "/reference/cli/key/export/public",
+                      "url": "/reference/cli/key/export/public/"
+                    },
+                    {
+                      "page": "/reference/cli/key/export/ca",
+                      "url": "/reference/cli/key/export/ca/"
+                    },
+                    {
+                      "page": "/reference/cli/key/export/host",
+                      "url": "/reference/cli/key/export/host/"
+                    }
+                  ]
+                },
+                {
+                  "page": "/reference/cli/key/import",
+                  "url": "/reference/cli/key/import/",
+                  "children": [
+                    {
+                      "page": "/reference/cli/key/import/ca",
+                      "url": "/reference/cli/key/import/ca/"
+                    },
+                    {
+                      "page": "/reference/cli/key/import/host",
+                      "url": "/reference/cli/key/import/host/"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "page": "/reference/cli/id",
+              "url": "/reference/cli/id/",
+              "children": [
+                {
+                  "page": "/reference/cli/id/convert",
+                  "url": "/reference/cli/id/convert/"
+                }
+              ]
+            },
+            {
+              "page": "/reference/cli/service",
+              "url": "/reference/cli/service/",
+              "children": [
+                {
+                  "page": "/reference/cli/service/install",
+                  "url": "/reference/cli/service/install/"
+                },
+                {
+                  "page": "/reference/cli/service/remove",
+                  "url": "/reference/cli/service/remove/"
+                },
+                {
+                  "page": "/reference/cli/service/start",
+                  "url": "/reference/cli/service/start/"
+                },
+                {
+                  "page": "/reference/cli/service/stop",
+                  "url": "/reference/cli/service/stop/"
+                },
+                {
+                  "page": "/reference/cli/service/enable",
+                  "url": "/reference/cli/service/enable/"
+                },
+                {
+                  "page": "/reference/cli/service/disable",
+                  "url": "/reference/cli/service/disable/"
+                }
+              ]
+            },
+            {
+              "page": "/reference/cli/version",
+              "url": "/reference/cli/version/"
+            }
+          ]
+        },
+        {
+          "page": "/reference/templating",
+          "url": "/reference/templating/",
+          "children": []
+        },
+        {
+          "page": "/reference/context",
+          "url": "/reference/context/",
+          "children": [
+            {
+              "page": "/reference/context/alternative-binary",
+              "url": "/reference/context/alternative-binary/"
+            },
+            {
+              "page": "/reference/context/authentication",
+              "url": "/reference/context/authentication/"
+            },
+            {
+              "page": "/reference/context/authorization",
+              "url": "/reference/context/authorization/"
+            },
+            {
+              "page": "/reference/context/authorization-request",
+              "url": "/reference/context/authorization-request/"
+            },
+            {
+              "page": "/reference/context/connection",
+              "url": "/reference/context/connection/"
+            },
+            {
+              "page": "/reference/context/environment",
+              "url": "/reference/context/environment/"
+            },
+            {
+              "page": "/reference/context/container",
+              "url": "/reference/context/container/"
+            },
+            {
+              "page": "/reference/context/core",
+              "url": "/reference/context/core/"
+            },
+            {
+              "page": "/reference/context/local-environment",
+              "url": "/reference/context/local-environment/"
+            },
+            {
+              "page": "/reference/context/local-group",
+              "url": "/reference/context/local-group/"
+            },
+            {
+              "page": "/reference/context/local-user",
+              "url": "/reference/context/local-user/"
+            },
+            {
+              "page": "/reference/context/oidc-token",
+              "url": "/reference/context/oidc-token/"
+            },
+            {
+              "page": "/reference/context/oidc-id-token",
+              "url": "/reference/context/oidc-id-token/"
+            },
+            {
+              "page": "/reference/context/oidc-user-info",
+              "url": "/reference/context/oidc-user-info/"
+            },
+            {
+              "page": "/reference/context/preparation-process",
+              "url": "/reference/context/preparation-process/"
+            },
+            {
+              "page": "/reference/context/remote",
+              "url": "/reference/context/remote/"
+            },
+            {
+              "page": "/reference/context/simple-entry",
+              "url": "/reference/context/simple-entry/"
+            }
+          ]
+        },
+        {
+          "page": "/reference/data-type",
+          "url": "/reference/data-type/"
+        },
+        {
+          "page": "/reference/housekeeping",
+          "url": "/reference/housekeeping/"
+        },
+        {
+          "page": "/reference/alternatives",
+          "url": "/reference/alternatives/"
+        }
+      ]
+    },
+    {
+      "page": "/formats",
+      "menu": "formats",
+      "url": "/formats/",
+      "children": [
+        {
+          "page": "/formats/container",
+          "url": "/formats/container/"
+        },
+        {
+          "page": "/formats/audit",
+          "url": "/formats/audit/"
+        },
+        {
+          "page": "/formats/recording",
+          "url": "/formats/recording/"
+        },
+        {
+          "page": "/formats/cast",
+          "url": "/formats/cast/"
+        },
+        {
+          "page": "/formats/audit-vectors",
+          "url": "/formats/audit-vectors/"
+        },
+        {
+          "page": "/formats/recording-vectors",
+          "url": "/formats/recording-vectors/"
+        }
+      ]
+    },
+    {
+      "page": "/navigation/group-6",
+      "menu": "community",
+      "children": [
+        {
+          "page": "/community",
+          "url": "/community/"
+        },
+        {
+          "page": "/navigation/link-7",
+          "url": "https://github.com/engity-com/bifroest/issues"
+        },
+        {
+          "page": "/navigation/link-8",
+          "url": "https://github.com/engity-com/bifroest/discussions"
+        },
+        {
+          "page": "/community/contributing",
+          "url": "/community/contributing/"
+        },
+        {
+          "page": "/community/code-of-conduct",
+          "url": "/community/code-of-conduct/"
+        }
+      ]
+    }
+  ],
+  "children_by_url": {
+    "/guides/": [
+      "/guides/ssh-gateway",
+      "/guides/ssh-over-https",
+      "/guides/oidc",
+      "/guides/saml",
+      "/guides/testing",
+      "/guides/browser-access",
+      "/guides/recording",
+      "/guides/management",
+      "/guides/keys",
+      "/guides/evidence",
+      "/guides/monitoring"
+    ],
+    "/guides/oidc/": ["/guides/oidc/keycloak-oidc-ssh", "/guides/oidc/entra-id-oidc-ssh"],
+    "/guides/saml/": ["/guides/saml/google-saml-ssh", "/guides/saml/entra-id-saml-ssh"],
+    "/setup/": [
+      "/setup/docker",
+      "/setup/github-actions",
+      "/setup/kubernetes",
+      "/setup/linux",
+      "/setup/macos",
+      "/setup/windows",
+      "/setup/source-builds"
+    ],
+    "/reference/": [
+      "/reference/configuration",
+      "/reference/connection",
+      "/reference/transports/tls",
+      "/reference/flow",
+      "/reference/authorization",
+      "/reference/environment",
+      "/reference/session",
+      "/reference/auditlog",
+      "/reference/monitoring",
+      "/reference/testing",
+      "/reference/cli",
+      "/reference/templating",
+      "/reference/context",
+      "/reference/data-type",
+      "/reference/housekeeping",
+      "/reference/alternatives"
+    ],
+    "/reference/connection/": ["/reference/connection/ssh", "/reference/connection/http"],
+    "/reference/authorization/": [
+      "/reference/authorization/local",
+      "/reference/authorization/oidc",
+      "/reference/authorization/saml",
+      "/reference/authorization/simple",
+      "/reference/authorization/bifroest",
+      "/reference/authorization/htpasswd",
+      "/reference/authorization/none"
+    ],
+    "/reference/authorization/oidc/": [
+      "/reference/authorization/oidc/authorization-code",
+      "/reference/authorization/oidc/device-authorization"
+    ],
+    "/reference/environment/": [
+      "/reference/environment/docker",
+      "/reference/environment/kubernetes",
+      "/reference/environment/local",
+      "/reference/environment/ssh",
+      "/reference/environment/dummy",
+      "/reference/environment/management"
+    ],
+    "/reference/session/": ["/reference/session/fs"],
+    "/reference/auditlog/": [
+      "/reference/auditlog/recording",
+      "/reference/auditlog/events",
+      "/reference/auditlog/remote-targets"
+    ],
+    "/reference/auditlog/remote-targets/": [
+      "/reference/auditlog/remote-targets/s3",
+      "/reference/auditlog/remote-targets/sftp",
+      "/reference/auditlog/remote-targets/webdav"
+    ],
+    "/reference/testing/": [
+      "/reference/testing/lua",
+      "/reference/testing/suites",
+      "/reference/testing/tests",
+      "/reference/testing/input",
+      "/reference/testing/requests",
+      "/reference/testing/local",
+      "/reference/testing/oidc",
+      "/reference/testing/context",
+      "/reference/testing/result",
+      "/reference/testing/assertions",
+      "/reference/testing/data-types",
+      "/reference/testing/reports",
+      "/reference/testing/isolation"
+    ],
+    "/reference/cli/": [
+      "/reference/cli/usage",
+      "/reference/cli/management",
+      "/reference/cli/output",
+      "/reference/cli/verification",
+      "/reference/cli/help",
+      "/reference/cli/serve",
+      "/reference/cli/test",
+      "/reference/cli/flow",
+      "/reference/cli/session",
+      "/reference/cli/metrics",
+      "/reference/cli/audit",
+      "/reference/cli/recording",
+      "/reference/cli/key",
+      "/reference/cli/id",
+      "/reference/cli/service",
+      "/reference/cli/version"
+    ],
+    "/reference/cli/flow/": ["/reference/cli/flow/ls", "/reference/cli/flow/show"],
+    "/reference/cli/session/": [
+      "/reference/cli/session/ls",
+      "/reference/cli/session/show",
+      "/reference/cli/session/disconnect",
+      "/reference/cli/session/dispose"
+    ],
+    "/reference/cli/metrics/": ["/reference/cli/metrics/show"],
+    "/reference/cli/audit/": [
+      "/reference/cli/audit/ls",
+      "/reference/cli/audit/show",
+      "/reference/cli/audit/events",
+      "/reference/cli/audit/producer-id",
+      "/reference/cli/audit/verify",
+      "/reference/cli/audit/export",
+      "/reference/cli/audit/merge"
+    ],
+    "/reference/cli/recording/": [
+      "/reference/cli/recording/ls",
+      "/reference/cli/recording/show",
+      "/reference/cli/recording/inspect",
+      "/reference/cli/recording/verify",
+      "/reference/cli/recording/export",
+      "/reference/cli/recording/play"
+    ],
+    "/reference/cli/key/": [
+      "/reference/cli/key/generate",
+      "/reference/cli/key/export",
+      "/reference/cli/key/import"
+    ],
+    "/reference/cli/key/export/": [
+      "/reference/cli/key/export/public",
+      "/reference/cli/key/export/ca",
+      "/reference/cli/key/export/host"
+    ],
+    "/reference/cli/key/import/": [
+      "/reference/cli/key/import/ca",
+      "/reference/cli/key/import/host"
+    ],
+    "/reference/cli/id/": ["/reference/cli/id/convert"],
+    "/reference/cli/service/": [
+      "/reference/cli/service/install",
+      "/reference/cli/service/remove",
+      "/reference/cli/service/start",
+      "/reference/cli/service/stop",
+      "/reference/cli/service/enable",
+      "/reference/cli/service/disable"
+    ],
+    "/reference/templating/": [],
+    "/reference/context/": [
+      "/reference/context/alternative-binary",
+      "/reference/context/authentication",
+      "/reference/context/authorization",
+      "/reference/context/authorization-request",
+      "/reference/context/connection",
+      "/reference/context/environment",
+      "/reference/context/container",
+      "/reference/context/core",
+      "/reference/context/local-environment",
+      "/reference/context/local-group",
+      "/reference/context/local-user",
+      "/reference/context/oidc-token",
+      "/reference/context/oidc-id-token",
+      "/reference/context/oidc-user-info",
+      "/reference/context/preparation-process",
+      "/reference/context/remote",
+      "/reference/context/simple-entry"
+    ],
+    "/formats/": [
+      "/formats/container",
+      "/formats/audit",
+      "/formats/recording",
+      "/formats/cast",
+      "/formats/audit-vectors",
+      "/formats/recording-vectors"
+    ]
+  }
+}

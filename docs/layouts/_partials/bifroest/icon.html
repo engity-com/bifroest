@@ -1,0 +1,7 @@
+<span class="bifroest-icon" role="img" aria-label="{{ .label }}" title="{{ .label }}"{{ with .hint }} data-hint-type="{{ . }}"{{ end }}{{ with .state }} data-supported="{{ . }}"{{ end }}>
+{{- with resources.Get (printf "icons/%s.svg" .name) -}}
+  {{- .Content | strings.TrimSpace | replaceRE `<svg\b` `<svg width="16" height="16" aria-hidden="true" focusable="false"` | safeHTML -}}
+{{- else -}}
+  {{- errorf "local icon %q was not found" .name -}}
+{{- end -}}
+</span>

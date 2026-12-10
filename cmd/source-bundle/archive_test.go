@@ -27,7 +27,7 @@ func testBundle(t *testing.T) (string, *sourcebundle.Manifest, []inputFile) {
 		"go.mod": "module example.org/project\n", "vendor/example.org/LICENSE": "original copyright\n",
 		"web/src/main.ts": "export {};\n", "offline/frontend/linux.pack": "local package data",
 		"docs/index.md": "# Docs\n", "docs/assets/favicon.svg": "<svg/>\n",
-		"docs/.theme/marcos/main.py":                                    "# Documentation theme\n",
+		"docs/hugo.yaml":                                                "title: Documentation\n",
 		"docs/guides/evidence.md":                                       "# Evidence\n",
 		"docs/setup/kubernetes.md":                                      "# Kubernetes\n",
 		"docs/assets/audit-format-vectors/v1/manifest.json":             "{}\n",

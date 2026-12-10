@@ -79,9 +79,47 @@ dir = "web"
 run = "bun run test:browser:install"
 
 [tasks."install:docs"]
-tools = { python = "{{ vars.tool_version_python }}", uv = "{{ vars.tool_version_uv }}" }
-env._.python.venv = { path = ".pyvenv", create = true, uv_create_args = ["--seed"] }
-run = "python -m pip install -r docs/requirements.txt"
+description = "Resolve the pinned Hugo documentation theme independently of the product modules."
+tools = { go = "{{ vars.tool_version_go }}", hugo = "{{ vars.tool_version_hugo }}" }
+dir = "docs/tooling"
+env = { GOMODCACHE = "{{config_root}}/.cache/docs/modules", HUGO_CACHEDIR = "{{config_root}}/.cache/docs/hugo", GOWORK = "off", HUGO_MODULE_WORKSPACE = "off", HUGO_MODULE_REPLACEMENTS = false, GOTOOLCHAIN = "local" }
+run = ["go mod download", "hugo mod verify --config ../hugo.yaml", "hugo mod graph --config ../hugo.yaml"]
+
+[tasks."build:docs"]
+description = "Build the documentation offline into var/doc using the pinned Hugo and OINK."
+tools = { go = "{{ vars.tool_version_go }}", hugo = "{{ vars.tool_version_hugo }}" }
+raw_args = true
+run = "go run ./cmd/docs build"
+
+[tasks."test:docs"]
+description = "Check Hugo output, release data, navigation, search and publication paths."
+tools = { go = "{{ vars.tool_version_go }}", hugo = "{{ vars.tool_version_hugo }}" }
+env.BIFROEST_TEST_DOCS_HUGO = "1"
+run = "go test -count=1 -v ./cmd/docs ./internal/docsite"
+
+[tasks."test:docs:artifact"]
+description = "Check links and anchors in the built documentation without rebuilding it."
+tools = { go = "{{ vars.tool_version_go }}" }
+env.BIFROEST_DOCS_ARTIFACT = "{{ env.BIFROEST_DOCS_ARTIFACT | default(value='var/doc') }}"
+run = 'go test -count=1 -v -run "^TestDocumentationArtifact$" ./internal/docsite'
+
+[tasks."exec:docs"]
+description = "Run the native documentation build and inspection CLI; never publishes."
+tools = { go = "{{ vars.tool_version_go }}", hugo = "{{ vars.tool_version_hugo }}" }
+hide = true
+quiet = true
+raw_args = true
+run = "go run ./cmd/docs"
+
+[tasks."serve:docs"]
+description = "Preview Hugo on localhost with live reload and v1.1.2 release data if captured locally."
+tools = { go = "{{ vars.tool_version_go }}", hugo = "{{ vars.tool_version_hugo }}" }
+run = "go run ./cmd/docs build --serve --base-url http://localhost:1313/ --preview-release v1.1.2"
+
+[tasks."serve:docs:production"]
+description = "Serve a fresh minified v1.1.2 production preview for local Lighthouse checks."
+tools = { go = "{{ vars.tool_version_go }}", hugo = "{{ vars.tool_version_hugo }}" }
+run = "go run ./cmd/docs build --serve-production --base-url http://localhost:1314/v1.1.2/ --version v1.1.2 --manifest var/docs-migration/releases/v1.1.2/manifest.json --assets var/docs-migration/releases/v1.1.2/release.json"
 
 [tasks."lint"]
 run = [
@@ -380,32 +418,6 @@ sources = [
 ]
 outputs = [
     "../pkg/webui/assets/**/*"
-]
-
-[tasks."build:docs"]
-tools = { python = "{{ vars.tool_version_python }}", uv = "{{ vars.tool_version_uv }}" }
-env._.python.venv = { path = ".pyvenv", create = true, uv_create_args = ["--seed"] }
-run = [
-    "python -m unittest discover -s test -p 'test_docs_*.py'",
-    "mkdocs --color build -c",
-    "rm -f var/doc/requirements.txt"
-]
-run_windows = [
-    'python -m unittest discover -s test -p "test_docs_*.py"',
-    'mkdocs --color build -c',
-    '''del var\doc\requirements.txt'''
-]
-
-[tasks."serve:docs"]
-tools = { python = "{{ vars.tool_version_python }}", uv = "{{ vars.tool_version_uv }}" }
-env._.python.venv = { path = ".pyvenv", create = true, uv_create_args = ["--seed"] }
-run = [
-    "mkdocs --color serve -c",
-    "rm -f var/doc/requirements.txt"
-]
-run_windows = [
-    'mkdocs --color serve -c',
-    '''del var\doc\requirements.txt'''
 ]
 
 [tasks."build:var"]

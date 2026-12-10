@@ -1,0 +1,23 @@
+{{- $release := .Page.Site.Params.bifroest_release -}}
+{{- $sources := $release.sources | default (slice) -}}
+{{- if $sources -}}
+  {{- if .Get "intro" -}}
+New releases use the version-independent filenames `bifroest-source-bundle.tzst`
+and `bifroest-source-with-webui-bundle.tzst`. The download URL's release tag selects
+the version. The links and checksum entries below follow the selected release's
+manifest, so older releases retain their original versioned filenames.
+
+Choose your platform, then select the source bundle below it.
+  {{- else -}}
+    {{- range $sources -}}
+      {{- printf "Download [%s](%s). " .label .url | safeHTML -}}
+    {{- end -}}
+  {{- end -}}
+{{- else if $release -}}
+No source bundle is published for this release. Browse
+[the release page]({{ (partial "bifroest/release.html" .Page).url }}).
+{{- else -}}
+[Choose a release]({{ (partial "bifroest/release.html" .Page).url }}) to get its
+source bundle and exact download commands. This development preview has no
+verified release inputs.
+{{- end -}}

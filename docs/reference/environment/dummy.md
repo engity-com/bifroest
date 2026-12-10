@@ -1,21 +1,24 @@
 ---
-description: An environment created for demonstration purposes, it simply prints a message and exists immediately.
+description: An environment created for demonstration purposes, it simply prints a
+  message and exists immediately.
 toc_depth: 5
+title: Dummy
+heading_title: Dummy environment
+heading_id: dummy-environment
+linkTitle: Dummy
 ---
-
-# Dummy environment
 
 An environment created for demonstration purposes, it simply prints a message and exists immediately.
 
-This feature is usually only makes sense for cases where you want to create dummy configurations of Bifröst to demonstrate some functionality, like we're utilizing it in our demonstration configurations: [contrib/configurations/dummy-windows.yaml](<<asset_url("contrib/configurations/dummy-windows.yaml")>>).
+This feature is usually only makes sense for cases where you want to create dummy configurations of Bifröst to demonstrate some functionality, like we're utilizing it in our demonstration configurations: [contrib/configurations/dummy-windows.yaml]({{< repository-url file="contrib/configurations/dummy-windows.yaml" raw=false >}}).
 
 
-## Configuration {: #configuration}
+## Configuration { #configuration}
 
-<<property("type", "Environment Type", default="dummy", required=True)>>
+{{% property name="type" typeJSON="{\"title\":\"Environment Type\"}" required=true defaultJSON="\"dummy\"" %}}
 Has to be set to `dummy` to enable the dummy environment.
 
-<<property("loginAllowed", "bool", template_context="../context/authorization.md", default=True)>>
+{{% property name="loginAllowed" typeJSON="{\"title\":\"bool\"}" templateContext="../context/authorization.md" templateTitle="Authorization" defaultJSON="true" %}}
 Whether an authenticated user may enter this environment. Evaluated before a successful login is accepted and checked again when ensuring the environment. `false` or a template evaluation error denies access, before the banner is displayed.
 
 <h4 id="property-loginAllowed-examples">Example</h4>
@@ -28,7 +31,7 @@ loginAllowed: '{{ eq .authorization.idToken.shell "true" }}'
 
 The IdP must include the `shell` claim in the ID token. A missing or malformed claim must not be treated as permission to enter. The dummy still provides no shell or command execution.
 
-<<property("banner", "string", template_context="../context/authorization.md", default="")>>
+{{% property name="banner" typeJSON="{\"title\":\"string\"}" templateContext="../context/authorization.md" templateTitle="Authorization" defaultJSON="\"\"" %}}
 Will be displayed to the user upon connection to its environment.
 
 <h4 id="property-banner-examples">Examples</h4>
@@ -42,10 +45,10 @@ Will be displayed to the user upon connection to its environment.
    banner: "Hello, {{.authorization.idToken.name}}!\n"
    ```
 
-<<property("exitCode", "int64", template_context="../context/authorization.md", default=0)>>
+{{% property name="exitCode" typeJSON="{\"title\":\"int64\"}" templateContext="../context/authorization.md" templateTitle="Authorization" defaultJSON="0" %}}
 After [`banner`](#property-banner) was printed to the user, the environment will exit with this code.
 
-### Examples {: #examples}
+### Examples { #examples}
 
 1. Simple:
    ```yaml
@@ -57,8 +60,8 @@ After [`banner`](#property-banner) was printed to the user, the environment will
    banner: "Hello, {{.authorization.idToken.name}}!\n"
    ```
 
-## Compatibility
+## Compatibility {#compatibility}
 
-| <<dist("linux")>> | <<dist("darwin")>> | <<dist("windows")>> |
+| {{% dist os="linux" %}} | {{% dist os="darwin" %}} | {{% dist os="windows" %}} |
 | - | - | - |
-| <<compatibility_editions(True,True,"linux")>> | <<compatibility_editions(True,None,"darwin")>> | <<compatibility_editions(True,None,"windows")>> |
+| {{< compatibility-editions generic="true" extended="true" os="linux" >}} | {{< compatibility-editions generic="true" extended="none" os="darwin" >}} | {{< compatibility-editions generic="true" extended="none" os="windows" >}} |

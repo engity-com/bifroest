@@ -1,8 +1,10 @@
 ---
 description: File formats for Bifröst audit evidence and session recordings.
+title: File formats
+heading_title: File formats
+heading_id: file-formats
+linkTitle: File formats
 ---
-
-# File formats
 
 This section describes the bytes Bifröst writes and the signed evidence it
 exports. It is for people building readers, checking interoperability, or
@@ -10,7 +12,7 @@ examining test fixtures. For configuration and day-to-day use, start with
 the [audit log](../reference/auditlog/index.md) or
 [session recording](../reference/auditlog/recording.md) guides instead.
 
-## Find your format
+## Find your format {#find-your-format}
 
 | Artifact | What it contains | Read next |
 | --- | --- | --- |
@@ -24,7 +26,7 @@ and commit boundaries. The audit and recording pages then define their
 **different** map keys and signature/hash chains. A signed `.cast` is a
 verified export, not another native container.
 
-## Before trusting a file
+## Before trusting a file {#before-trusting-a-file}
 
 A valid signature alone does not identify a trusted producer. Obtain the
 expected producer ID independently of the file. To detect a missing suffix

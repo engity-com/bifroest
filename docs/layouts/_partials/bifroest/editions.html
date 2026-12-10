@@ -1,0 +1,19 @@
+{{- $os := .os | default "" -}}
+{{- $page := .page -}}
+{{- $states := dict "generic" .generic "extended" .extended -}}
+<span class="bifroest-editions">
+{{- range $index, $edition := slice "generic" "extended" -}}
+  {{- if $index }}{{ partial "bifroest/download-icon.html" "separator.svg" }}{{ end -}}
+  {{- $label := printf "Bifröst %s" (title $edition) -}}
+  {{- if $os }}{{ $label = printf "%s on %s" $label (index (dict "linux" "Linux" "darwin" "macOS" "windows" "Windows") $os) }}{{ end -}}
+  {{- $marker := partial "bifroest/support.html" (dict "state" (index $states $edition) "label" $label) -}}
+  {{- if and $os (ne (printf "%v" (index $states $edition)) "none") -}}
+    {{- $slug := cond (eq $os "darwin") "macos" $os -}}
+    {{- with $page.Site.GetPage (printf "/setup/%s" $slug) -}}
+<a href="{{ .RelPermalink }}#{{ $edition }}" data-edition="{{ $edition }}">{{ $marker | safeHTML }}</a>
+    {{- end -}}
+  {{- else -}}
+    {{ $marker | safeHTML }}
+  {{- end -}}
+{{- end -}}
+</span>

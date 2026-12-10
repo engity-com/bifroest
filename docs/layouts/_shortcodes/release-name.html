@@ -1,0 +1,4 @@
+{{- $name := (partial "bifroest/release.html" .Page).name -}}
+{{- if .Get "stripV" }}{{ $name = strings.TrimPrefix "v" $name }}{{ end -}}
+{{- if and (eq $name "latest") (.Get "placeholder") }}{{ $name = .Get "placeholder" }}{{ end -}}
+{{- $name | safeHTML -}}

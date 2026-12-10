@@ -1,0 +1,8 @@
+<div class="td-page-heading">
+  {{- if .Params.upgrade -}}
+    {{- $release := (partial "bifroest/release.html" .).name -}}
+    <h1 id="{{ .Params.heading_id | default "upgrade-notes" }}" class="upgrade-notes-headline" data-release="{{ $release }}"{{ with .Params.upgrade_baseline }} data-baseline="{{ . }}"{{ end }}>Upgrade from {{ .Params.upgrade_baseline | default "the previous stable series" }} to {{ $release }}</h1>
+  {{- else -}}
+    <h1{{ with .Params.heading_id }} id="{{ . }}"{{ end }}>{{ .Params.heading_title | default .Title }}</h1>
+  {{- end -}}
+</div>

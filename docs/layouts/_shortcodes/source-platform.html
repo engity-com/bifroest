@@ -1,0 +1,16 @@
+{{- $sources := .Page.Site.Params.bifroest_release.sources | default (slice) -}}
+{{- if $sources -}}
+  {{- $platform := .Get "platform" -}}
+  {{- $label := index (dict "linux" "Linux" "macos" "macOS" "windows" "Windows") $platform -}}
+  {{- $requirement := index (dict
+    "linux" "Requires `sha256sum`, GNU `tar` and `zstd` on `PATH`; `curl` is optional."
+    "macos" "Requires `shasum`, `tar` and `zstd` on `PATH`. Install `zstd` before going offline; the standard macOS tools provide the other commands."
+    "windows" "Requires PowerShell 5.1+ and [7-Zip](https://www.7-zip.org/) with `7z` on `PATH`. Use PowerShell, not CMD."
+  ) $platform -}}
+  {{- printf "\n### %s {#%s}\n\n%s\n\n" $label $platform $requirement | safeHTML -}}
+  {{- if eq (len $sources) 1 -}}
+    {{- partial "bifroest/source-bundle.md" (dict "page" .Page "platform" $platform "bundle" (index $sources 0)) | safeHTML -}}
+  {{- else -}}
+    {{- .Inner -}}
+  {{- end -}}
+{{- end -}}

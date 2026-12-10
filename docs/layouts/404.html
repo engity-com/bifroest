@@ -1,0 +1,25 @@
+{{- /* OINK's native error page with a recovery base: the Worker can serve
+       the same 404 document at an unknown path depth. Use the site root. */ -}}
+{{- .Page.Store.Set "tdOutputFormat" "html" -}}
+<!doctype html>
+<html{{ partial "shell/document-attrs.html" (dict "page" .) }}>
+  <head>
+    <base href="{{ .Site.Home.Permalink }}">
+    {{ partial "head.html" . }}
+  </head>
+  <body class="td-404">
+    {{ partial "skip-link.html" . }}
+    {{ if partial "shell/navbar-enabled.html" . }}{{ partial "navbar.html" . }}{{ end }}
+    <div class="container-fluid td-default td-outer">
+      <main id="td-main-content" class="td-main" tabindex="-1">
+        <div class="td-content">
+          <h1>{{ T "error_404_title" }}</h1>
+          <p>{{ T "error_404_body" }}</p>
+          <p><a href="{{ .Site.Home.Permalink }}">{{ T "error_404_home" }}</a></p>
+        </div>
+      </main>
+      {{ partial "footer.html" . }}
+    </div>
+    {{ partial "scripts.html" . }}
+  </body>
+</html>

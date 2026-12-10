@@ -1,14 +1,17 @@
 ---
-description: Everything in Bifröst starts here. A user must be authorized at first. Bifröst supports types you can choose from to adjust to your needs.
+description: Everything in Bifröst starts here. A user must be authorized at first.
+  Bifröst supports types you can choose from to adjust to your needs.
+title: Authorizations
+heading_title: Authorizations
+heading_id: authorizations
+linkTitle: Authorizations
 ---
-
-# Authorizations
 
 Everything in Bifröst starts here. Firstly, a user must be authorized. Bifröst supports [different types of authorizations](#types) you can choose from to adjust to your needs.
 
 Each [flow](../flow.md#property-authorization) selects one authorization, either inline or from the root [`authorizations` map](../configuration.md#property-authorizations). An omitted authorization uses `authorizations.default` only if defined.
 
-## Types
+## Types {#types}
 
 1. `local`: [Local](local.md)
 2. `oidcAuthorizationCode`: [OIDC Authorization Code](oidc/authorization-code.md)
@@ -21,7 +24,7 @@ Each [flow](../flow.md#property-authorization) selects one authorization, either
 
 The resulting identity is available through [Context Authentication](../context/authentication.md).
 
-## Examples
+## Examples {#examples}
 
 1. Using [local authorization](local.md):
    ```yaml

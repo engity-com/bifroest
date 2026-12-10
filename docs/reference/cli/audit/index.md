@@ -1,12 +1,15 @@
 ---
-description: Find commands for audit-log settings, event queries and signed journal processing.
+description: Find commands for audit-log settings, event queries and signed journal
+  processing.
+title: bifroest audit
+heading_title: bifroest audit
+heading_id: audit-journals
+linkTitle: audit
 ---
-
-# `bifroest audit` {: #audit-journals }
 
 Inspect configured audit logs, query verified events, or verify and export signed journal evidence. Audit logging is configured separately in the root [`auditlogs`](../../auditlog/index.md) map.
 
-## Commands
+## Commands {#commands}
 
 | Command | Purpose |
 | --- | --- |
@@ -20,7 +23,7 @@ Inspect configured audit logs, query verified events, or verify and export signe
 
 Offline journal inputs are supported by `verify` and `export`. All evidence commands preserve the signed originals; see [Trust and verification](../verification.md).
 
-## Examples
+## Examples {#examples}
 
 * [Configure basic or encrypted audit logging](../../auditlog/index.md#examples), then query it with [`audit events`](events.md#examples).
 * [Manage a host remotely](../../../guides/management.md) with separate workload and administration audit logs.

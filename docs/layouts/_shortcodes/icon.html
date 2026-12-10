@@ -1,0 +1,12 @@
+{{- $name := .Get "name" -}}
+{{- $labels := dict
+  "material-check-circle" "Documented product workflow"
+  "material-tune" "Additional integration, client setup or edition"
+  "material-swap-horizontal" "Different documented workflow"
+  "material-help-circle-outline" "Not documented in the cited sources"
+  "material-minus-circle-outline" "Not built in"
+  "material-alert-octagon" "Warning"
+  "material-file-replace-outline" "Templated"
+-}}
+{{- $label := .Get "label" | default (index $labels $name) -}}
+{{- partial "bifroest/icon.html" (dict "name" $name "label" $label "hint" (.Get "hint")) -}}

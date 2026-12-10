@@ -1,0 +1,20 @@
+{{- with .Page.Site.Params.bifroest_release -}}
+{{- $.Page.Store.Set "bifroestImageReferences" true -}}
+<div class="td-table-scroll" tabindex="0" role="region" aria-label="Container images and SBOMs">
+<table data-kind="image_downloads">
+  <thead><tr><th>Platform</th><th>Edition</th><th>Image</th><th>SBOMs</th></tr></thead>
+  <tbody>
+  {{- range .images }}
+    {{- $display := replaceRE `(@sha256:[0-9a-f]{20})[0-9a-f]{44}$` `${1}...` .reference }}
+    <tr>
+      <td>{{ .os }}/{{ .architecture }}</td><td>{{ .edition }}</td>
+      <td><a href="{{ .package_url }}" data-bifroest-image-reference data-reference="{{ .reference }}" title="Copy the image reference for Bifröst {{ .edition }} on {{ .os }}/{{ .architecture }}" aria-label="Copy the image reference for Bifröst {{ .edition }} on {{ .os }}/{{ .architecture }}"><code>{{ $display }}</code></a></td>
+      <td><a href="{{ .spdx }}">SPDX</a> · <a href="{{ .cyclonedx }}">CycloneDX</a></td>
+    </tr>
+  {{- end }}
+  </tbody>
+</table>
+</div>
+{{- else -}}
+<p>No verified release data supplied. No container references are invented.</p>
+{{- end -}}

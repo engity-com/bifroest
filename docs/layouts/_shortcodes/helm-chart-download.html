@@ -1,0 +1,5 @@
+{{- with .Page.Site.Params.bifroest_release.chart -}}
+<a href="{{ .url }}">Download the Bifröst Helm chart for {{ .version }}</a>
+{{- else -}}
+<a href="{{ (partial "bifroest/release.html" .Page).url }}">Find packaged charts on the release page.</a>
+{{- end -}}

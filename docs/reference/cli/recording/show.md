@@ -1,8 +1,10 @@
 ---
 description: Show verified repository metadata for one sealed Bifröst Recording.
+title: show
+heading_title: bifroest recording show
+heading_id: bifroest-recording-show
+linkTitle: show
 ---
-
-# `bifroest recording show`
 
 Shows verified metadata for one sealed Recording selected by auditlog name and UUID.
 
@@ -10,41 +12,41 @@ Shows verified metadata for one sealed Recording selected by auditlog name and U
 bifroest recording show default RECORDING_UUID
 ```
 
-## Syntax
+## Syntax {#syntax}
 
-<<cli_syntax("recording show", "[flags] <auditlogName> <id>")>>
+{{% cli-syntax command="recording show" arguments="[flags] <auditlogName> <id>" %}}
 
-<<cli_syntax("recording show", "[flags] <auditlogName> <id>", remote=True)>>
+{{% cli-syntax command="recording show" arguments="[flags] <auditlogName> <id>" remote=true %}}
 
-## Arguments
+## Arguments {#arguments}
 
-### `auditlogName` {: #argument-auditlogName }
+### `auditlogName` { #argument-auditlogName }
 
 Required configured auditlog name with Recording enabled.
 
-### `id` {: #argument-id }
+### `id` { #argument-id }
 
 Required Recording UUID, as returned by [`recording ls`](ls.md).
 
-## Flags {: #recording-show-flags }
+## Flags { #recording-show-flags }
 
 Includes [all general flags](../index.md#general-flags).
 
-<<flag("configuration", "File Path", "../../data-type.md#file-path", aliases=["c"], id_prefix="recording-show-", heading=3)>>
+{{% flag name="configuration" typeJSON="{\"title\":\"File Path\",\"ref\":\"../../data-type.md#file-path\"}" idPrefix="recording-show-" heading="3" aliases="c" %}}
 Local configuration file; defaults to the [platform path](../usage.md#configuration). Unavailable with `@target` or direct SSH.
 
-<<flag("format", "string", default="table", id_prefix="recording-show-", heading=3)>>
+{{% flag name="format" typeJSON="{\"title\":\"string\"}" idPrefix="recording-show-" heading="3" defaultJSON="\"table\"" %}}
 Result format: `table`, `json`, `yaml` or `cbor`.
 
-## Output
+## Output {#output}
 
 Details include Recording ID, auditlog, producer ID, format, status, timestamps, encryption state, verification scope, container size and chunk count. Encrypted Recordings expose signed outer metadata; status and other outer-seal claims do not replace full inner-Cast verification. This command does not accept a decryption identity; use [`recording verify`](verify.md) for full verification.
 
 A missing artifact, invalid signature or ID mismatch produces an error instead of metadata.
 
-## Examples
+## Examples {#examples}
 
-### Inspect a Recording found remotely
+### Inspect a Recording found remotely {#inspect-a-recording-found-remotely}
 
 1. List a repository through the [configured management alias](../../../guides/management.md):
 
@@ -60,8 +62,8 @@ A missing artifact, invalid signature or ID mismatch produces an error instead o
 
     This reads metadata without downloading the Recording to the workstation.
 
-## Availability
+## Availability {#availability}
 
-<<cli_availability(remote=True, direct_ssh=True)>>
+{{% cli-availability remote=true direct_ssh=true %}}
 
 Remote metadata access requires `access.recordings.read`, but no download permission. For a copied file, use [`recording inspect`](inspect.md).

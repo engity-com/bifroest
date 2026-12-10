@@ -1,22 +1,25 @@
 ---
-description: Configure separate workload and management flows, connect an administrator's workstation and inspect live state.
+description: Configure separate workload and management flows, connect an administrator's
+  workstation and inspect live state.
+title: Remote administration
+heading_title: Manage a Bifröst host remotely
+heading_id: manage-a-bifrost-host-remotely
+linkTitle: Remote administration
 ---
-
-# Manage a Bifröst host remotely
 
 This Linux example adds a dedicated management flow alongside a local-account workload flow. Workload and administration events go to different audit logs. The management connection can inspect metadata without downloading signed evidence.
 
 Start with an installed [Bifröst host](../setup/index.md), a local account allowed to use the workload flow, and a separate SSH key for administrator login. The paths below assume the host configuration uses `/etc/engity/bifroest` and `/var/lib/engity/bifroest`. Other platforms have [different defaults](../reference/cli/usage.md#configuration).
 
-## Examples
+## Examples {#examples}
 
-### Configure remote administration
+### Configure remote administration {#configure-remote-administration}
 
 1. Provision the administrator's **public login key** in `/etc/engity/bifroest/management_authorized_keys`. Keep the corresponding private key on the workstation as `~/.ssh/bifroest-management`. Make the server file readable by the Bifröst service user and writable only by the administrator responsible for configuration.
 
 2. Configure two audit logs and two flows:
 
-    ```yaml title="Bifröst host: /etc/engity/bifroest/configuration.yaml"
+    ```yaml {title="Bifröst host: /etc/engity/bifroest/configuration.yaml"}
     auditlogs:
       workload:
         identityFile: /etc/engity/bifroest/workload-signing-key
@@ -64,7 +67,7 @@ Start with an installed [Bifröst host](../setup/index.md), a local account allo
 
 4. Obtain the host's SSH public key through a trusted provisioning channel and install its matching `known_hosts` entry on the workstation. Add a login alias:
 
-    ```sshconfig title="Administrator workstation: ~/.ssh/config"
+    ```sshconfig {title="Administrator workstation: ~/.ssh/config"}
     Host bifroest-admin
         HostName bifroest.example.org
         User management
@@ -76,7 +79,7 @@ Start with an installed [Bifröst host](../setup/index.md), a local account allo
 
 5. Inspect the server from the workstation:
 
-    ```shell title="Administrator workstation"
+    ```shell {title="Administrator workstation"}
     bifroest @bifroest-admin flow ls
     bifroest @bifroest-admin flow show administration --format=yaml
     bifroest @bifroest-admin audit ls
@@ -85,11 +88,11 @@ Start with an installed [Bifröst host](../setup/index.md), a local account allo
 
     Settings are redacted and original downloads are disabled. The default management permissions also allow session control; use an explicit [`access` object](../reference/environment/management.md#property-access) to restrict operations.
 
-### Find a workload session and its Recording
+### Find a workload session and its Recording {#find-a-workload-session-and-its-recording}
 
 1. Using a standard SSH client and an allowed host account, open a workload shell:
 
-    ```shell title="Workload terminal"
+    ```shell {title="Workload terminal"}
     ssh alice@bifroest.example.org
     ```
 
@@ -97,7 +100,7 @@ Start with an installed [Bifröst host](../setup/index.md), a local account allo
 
 2. Inspect that session from the administration workstation:
 
-    ```shell title="Administrator workstation"
+    ```shell {title="Administrator workstation"}
     bifroest @bifroest-admin session ls --flow=local --user=alice --format=json
     bifroest @bifroest-admin session show SESSION_UUID
     ```
@@ -106,14 +109,14 @@ Start with an installed [Bifröst host](../setup/index.md), a local account allo
 
 3. In the workload shell, print a marker and exit:
 
-    ```shell title="Workload terminal"
+    ```shell {title="Workload terminal"}
     printf 'recording-check\n'
     exit
     ```
 
 4. Find the sealed Recording and inspect its metadata:
 
-    ```shell title="Administrator workstation"
+    ```shell {title="Administrator workstation"}
     bifroest @bifroest-admin recording ls workload --limit=20
     bifroest @bifroest-admin recording show workload RECORDING_UUID --format=json
     ```
@@ -122,13 +125,13 @@ Start with an installed [Bifröst host](../setup/index.md), a local account allo
 
 5. The same metadata query is available through a standard SSH client:
 
-    ```shell title="Administrator workstation"
+    ```shell {title="Administrator workstation"}
     ssh management@bifroest.example.org 'recording ls workload --limit=20'
     ```
 
     Supply the appropriate OpenSSH identity or agent for this separate connection. Direct SSH executes a management command and does not open a host shell.
 
-### Disconnect or dispose of a workload session
+### Disconnect or dispose of a workload session {#disconnect-or-dispose-of-a-workload-session}
 
 Find the workload session with `session ls`, then choose **one** action:
 
@@ -146,7 +149,7 @@ Find the workload session with `session ls`, then choose **one** action:
 
 Disposal can remove containers, Pods or managed accounts and home directories, depending on the environment. This example grants `sessions.disconnect` and `sessions.dispose` through the default access object. A command cannot target its own executing management session. See [`disconnect`](../reference/cli/session/disconnect.md) and [`dispose`](../reference/cli/session/dispose.md) for details and failure behavior.
 
-## Browser alternative
+## Browser alternative {#browser-alternative}
 
 Enable HTTPS as in [Browser access](browser-access.md). Publish the administration flow with `discoverAsSlug: Admin` and `requirement.http.includedSlug: '^Admin$'`, keeping its existing requesting-name requirement.
 
@@ -156,7 +159,7 @@ Enable HTTPS as in [Browser access](browser-access.md). Publish the administrati
 
 This example permits public browser event queries and Recording metadata, but not original downloads or playback. For controlled downloads and local decryption, follow [encrypted evidence](evidence.md).
 
-## Next steps
+## Next steps {#next-steps}
 
 * [Verify encrypted evidence on a workstation](evidence.md) enables controlled artifact transfer and keeps decryption local.
 * [Remote-access reference](../reference/cli/management.md) documents SSH agents, custom settings and permissions.

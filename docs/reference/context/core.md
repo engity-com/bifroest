@@ -1,12 +1,14 @@
 ---
 description: How to access core context information within Bifröst.
+title: Core
+heading_title: Context Core
+heading_id: context-core
+linkTitle: Core
 ---
-
-# Context Core
 
 Represents the core of Bifröst.
 
-## Properties
+## Properties {#properties}
 
 This context does not provide any kind of properties; but all functions can be used.
 

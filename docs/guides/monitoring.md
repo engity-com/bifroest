@@ -1,14 +1,17 @@
 ---
-description: Enable monitoring, scrape a Bifröst instance with Prometheus and configure Kubernetes probes.
+description: Enable monitoring, scrape a Bifröst instance with Prometheus and configure
+  Kubernetes probes.
+title: Monitoring
+heading_title: Monitor a Bifröst instance
+heading_id: monitor-a-bifrost-instance
+linkTitle: Monitoring
 ---
-
-# Monitor a Bifröst instance
 
 This guide queries metrics from an installed, configured Bifröst instance through management SSH or an existing Prometheus installation. Prometheus scraping and Kubernetes probes do not require browser or management access. The [monitoring reference](../reference/monitoring.md) defines all settings and metric semantics.
 
-## Examples
+## Examples {#examples}
 
-### Query metrics through management SSH
+### Query metrics through management SSH {#query-metrics-through-management-ssh}
 
 1. Set up the [management flow and workstation alias](management.md). No monitoring listener or Prometheus installation is needed for this example.
 2. Query the running instance:
@@ -19,11 +22,11 @@ This guide queries metrics from an installed, configured Bifröst instance throu
 
     The default table shows current values and labels. For scripts or an OpenMetrics snapshot, use `--format=json` or `--format=openmetrics`. Omit metric names to show all available families. See [`metrics show`](../reference/cli/metrics/show.md) for filtering and output details.
 
-### Scrape a host locally
+### Scrape a host locally {#scrape-a-host-locally}
 
 1. Add the monitoring block to the existing Bifröst configuration:
 
-    ```yaml title="Bifröst configuration"
+    ```yaml {title="Bifröst configuration"}
     monitoring:
       enabled: true
       addresses: ["localhost:9090"]
@@ -33,7 +36,7 @@ This guide queries metrics from an installed, configured Bifröst instance throu
 
 2. Check readiness and metrics from the same host:
 
-    ```shell title="Bifröst host"
+    ```shell {title="Bifröst host"}
     curl --fail http://localhost:9090/ready
     curl --fail http://localhost:9090/metrics
     ```
@@ -42,7 +45,7 @@ This guide queries metrics from an installed, configured Bifröst instance throu
 
 3. Add a scrape job to the local Prometheus configuration and reload Prometheus:
 
-    ```yaml title="prometheus.yml"
+    ```yaml {title="prometheus.yml"}
     scrape_configs:
       - job_name: bifroest
         scrape_interval: 15s
@@ -52,11 +55,11 @@ This guide queries metrics from an installed, configured Bifröst instance throu
 
     In Prometheus, check `up{job="bifroest"}` and `bifroest_ready`. Both should be `1`. Scrape each instance separately; do not hide individual instances behind a load-balanced scrape target.
 
-### Use a bearer token
+### Use a bearer token {#use-a-bearer-token}
 
 1. Mount or provision the same secret token in separate private files readable by Bifröst and Prometheus. Add its path to Bifröst:
 
-    ```yaml title="Bifröst configuration"
+    ```yaml {title="Bifröst configuration"}
     monitoring:
       enabled: true
       bearerTokenFile: /run/secrets/monitoring-token
@@ -64,7 +67,7 @@ This guide queries metrics from an installed, configured Bifröst instance throu
 
 2. Configure Prometheus to send it:
 
-    ```yaml title="Prometheus scrape job"
+    ```yaml {title="Prometheus scrape job"}
     job_name: bifroest
     authorization:
       credentials_file: /run/secrets/bifroest-monitoring-token
@@ -74,11 +77,11 @@ This guide queries metrics from an installed, configured Bifröst instance throu
 
     Restart Bifröst and reload Prometheus. `/metrics` now requires the token; the minimal `/ready` and `/status` probes remain token-free. For remote scraping, configure a private reachable address, an appropriate peer allowlist and [TLS](../reference/transports/tls/index.md) or an encrypted network. HTTP alone does not protect the token from interception.
 
-### Scrape a private TLS listener
+### Scrape a private TLS listener {#scrape-a-private-tls-listener}
 
 1. Provision a certificate trusted by Prometheus and readable by the Bifröst service account. Define named TLS and keep monitoring bound to a private address:
 
-    ```yaml title="Bifröst configuration"
+    ```yaml {title="Bifröst configuration"}
     tls:
       monitoring:
         certificates:
@@ -94,7 +97,7 @@ This guide queries metrics from an installed, configured Bifröst instance throu
 
 2. Restart Bifröst and configure Prometheus with its own CA trust and expected server name:
 
-    ```yaml title="Prometheus scrape job"
+    ```yaml {title="Prometheus scrape job"}
     job_name: bifroest
     scheme: https
     tls_config:
@@ -106,13 +109,13 @@ This guide queries metrics from an installed, configured Bifröst instance throu
 
 3. Reload Prometheus and check `up{job="bifroest"} == 1`. Do not use `insecure_skip_verify`. Directory-mounted certificate Secrets rotate without restarting Bifröst.
 
-### Configure Kubernetes probes
+### Configure Kubernetes probes {#configure-kubernetes-probes}
 
 The [Helm chart](../setup/kubernetes.md) already configures these probes on a private Pod port. Use the next example to add Prometheus scraping; do not add a public monitoring Service.
 
 1. In the Bifröst Pod's existing configuration, bind monitoring to the Pod network:
 
-    ```yaml title="Bifröst configuration"
+    ```yaml {title="Bifröst configuration"}
     monitoring:
       enabled: true
       addresses: [":9090"]
@@ -123,7 +126,7 @@ The [Helm chart](../setup/kubernetes.md) already configures these probes on a pr
 
 2. Add the named port and probes to the existing Bifröst container specification:
 
-    ```yaml title="Bifröst container fragment"
+    ```yaml {title="Bifröst container fragment"}
     ports:
       - name: monitoring
         containerPort: 9090
@@ -152,11 +155,11 @@ The [Helm chart](../setup/kubernetes.md) already configures these probes on a pr
 
 3. Roll out the updated Pod specification and inspect its readiness with `kubectl get pods`. Configure your existing Prometheus discovery to scrape each Pod's `monitoring` port at `/metrics`, including bearer authorization if enabled.
 
-### Scrape the Helm deployment
+### Scrape the Helm deployment {#scrape-the-helm-deployment}
 
 1. Use an existing Prometheus installation with permission to discover Pods in the `bifroest` namespace. Add this file to your [Helm installation](../setup/kubernetes.md), replacing both selectors with those of your Prometheus Pods:
 
-    ```yaml title="monitoring-values.yaml"
+    ```yaml {title="monitoring-values.yaml"}
     monitoring:
       prometheusAnnotations: true
     networkPolicy:
@@ -179,7 +182,7 @@ The [Helm chart](../setup/kubernetes.md) already configures these probes on a pr
 
 2. If Prometheus already honors Pod scrape annotations, verify that it selects the named `monitoring` port exactly once per Pod. Otherwise, add this job to its configuration and reload Prometheus:
 
-    ```yaml title="Prometheus scrape job"
+    ```yaml {title="Prometheus scrape job"}
     scrape_configs:
       - job_name: bifroest
         kubernetes_sd_configs:
@@ -208,17 +211,17 @@ The [Helm chart](../setup/kubernetes.md) already configures these probes on a pr
 
 3. Check Prometheus targets and query `up{job="bifroest"}` and `bifroest_ready`. Each ready Bifröst Pod should appear separately with both values at `1`; do not scrape through the load-balanced SSH or HTTP Service.
 
-### Verify live configuration reloads
+### Verify live configuration reloads {#verify-live-configuration-reloads}
 
 With [live reload explicitly enabled](../setup/operations.md#reload-configuration-without-restarting), check `bifroest_configuration_watch_enabled == 1`, a nonzero `bifroest_configuration_reload_last_attempt_timestamp_seconds` and `bifroest_configuration_reload_last_success == 1` on every instance. A rejected candidate can leave `/ready` healthy because the previous accepted rules remain active.
 
 Use the safe reload log categories to investigate rejection, correct the file and verify a new login. Successful unchanged polls also advance the accepted timestamp; it is not a configuration version or evidence that an external credential file was reloaded. Native-watch errors are separate from rejection: polling continues. See the [metric definitions](../reference/monitoring.md#configuration-reload).
 
-### Add operational alerts
+### Add operational alerts {#add-operational-alerts}
 
 Add these example rules to your existing Prometheus rule group and adapt the thresholds:
 
-```yaml title="Prometheus alert rules"
+```yaml {title="Prometheus alert rules"}
 groups:
   - name: bifroest
     rules:
@@ -263,7 +266,7 @@ For access/security dashboards, use `sum by (transport, result) (rate(bifroest_a
 
 The weighted active-session average is `sum(bifroest_sessions_age_sum_seconds) / sum(bifroest_sessions_age_observations)` when the denominator is greater than zero. Use oldest age to find outliers, but not as an inactivity timeout. Successful streaming channel lifetimes are deliberately absent from normal HTTP latency histograms.
 
-## Next steps
+## Next steps {#next-steps}
 
 * [Monitoring reference](../reference/monitoring.md) defines labels, measurement boundaries and TLS configuration.
 * [Audit logs](../reference/auditlog/index.md) explains strict and best-effort failure policies.

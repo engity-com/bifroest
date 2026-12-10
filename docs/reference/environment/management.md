@@ -1,9 +1,11 @@
 ---
 description: Configure authorized SSH and browser access to Bifröst management operations.
 toc_depth: 5
+title: Management
+heading_title: Management environment
+heading_id: management-environment
+linkTitle: Management
 ---
-
-# Management environment
 
 The management environment provides administrative commands over SSH and a structured browser view: inspect server state, disconnect sessions and dispose of sessions. Unlike the [local environment](local.md), it does not provide a host shell. PTYs, SFTP, agent forwarding and port forwarding are not available.
 
@@ -13,19 +15,20 @@ Management acts on the connected instance and its repositories, not a cluster-wi
 
 To keep management SSH-only when an HTTPS endpoint is enabled, set `http.enabled: false` on its flow.
 
-!!! warning "Default management access includes session control"
-    The default permissions allow [disconnecting](../cli/session/disconnect.md) and [disposing](../cli/session/dispose.md) sessions in any flow. Disposal can remove containers, Pods or managed accounts and home directories. Use an explicit `access` object for read-only or restricted access.
+> [!WARNING] Default management access includes session control
+> The default permissions allow [disconnecting](../cli/session/disconnect.md) and [disposing](../cli/session/dispose.md) sessions in any flow. Disposal can remove containers, Pods or managed accounts and home directories. Use an explicit `access` object for read-only or restricted access.
+>
 
 See [Remote access](../cli/management.md) for SSH commands and client settings, or [Browser access](../../guides/browser-access.md) for the browser view. Forced-command credentials do not grant unrestricted management access.
 
-## Configuration {: #configuration}
+## Configuration { #configuration}
 
 The common `environment.variables` option is not supported by this environment.
 
-<<property("type", "Environment Type", default="management", required=True)>>
+{{% property name="type" typeJSON="{\"title\":\"Environment Type\"}" required=true defaultJSON="\"management\"" %}}
 Must be `management`.
 
-<<property("access", "bool, template or object", template_context="../context/authorization.md")>>
+{{% property name="access" typeJSON="{\"title\":\"bool, template or object\"}" templateContext="../context/authorization.md" templateTitle="Authorization" %}}
 Controls management operations across SSH, the integrated client and the browser. Every level accepts a Boolean, a template or an object containing the known children below. A scalar applies to all descendants.
 
 If `access` is omitted, the default object grants the rights shown in the table. An **explicit object inherits no defaults**: every omitted child is recursively `false`. Thus `access: {}` denies all operations, while `access: true` grants every right, including credentials and original evidence.
@@ -52,10 +55,11 @@ Templates use the verified administrator's [authorization context](../context/au
 
 Rights are independent: session control does not grant session details, and download rights do not grant metadata listings. A browser-wide Recording download also requires `recordings.read` because it inventories the source. Sensitive audit event queries additionally require `auditlogs.events`. Forced commands further restrict permitted operations; they never expand `access`. Rights apply to operations across all target flows, not just the administrator's own sessions.
 
-!!! warning "Credentials and originals can disclose secrets"
-    `flows.credentials` can expose configured secrets; browser metadata and auditlog settings remain redacted. Original audit journals and Recordings can contain private content, even without encryption. Grant these rights only to trusted administrators. `--with-sensitive` is an explicit disclosure choice, not a permission. Client-side decryption keys remain on the client.
+> [!WARNING] Credentials and originals can disclose secrets
+> `flows.credentials` can expose configured secrets; browser metadata and auditlog settings remain redacted. Original audit journals and Recordings can contain private content, even without encryption. Grant these rights only to trusted administrators. `--with-sensitive` is an explicit disclosure choice, not a permission. Client-side decryption keys remain on the client.
+>
 
-## Examples {: #examples}
+## Examples { #examples}
 
 1. Management access, including session control, with credential disclosure and artifact downloads disabled:
     ```yaml
@@ -78,8 +82,8 @@ Rights are independent: session control does not grant session details, and down
 
 For a complete configuration with separate workload and management flows, authentication and audit logging, follow [Manage a Bifröst host remotely](../../guides/management.md). The [encrypted-evidence guide](../../guides/evidence.md) covers artifact downloads and local decryption.
 
-## Compatibility
+## Compatibility {#compatibility}
 
-| <<dist("linux")>> | <<dist("darwin")>> | <<dist("windows")>> |
+| {{% dist os="linux" %}} | {{% dist os="darwin" %}} | {{% dist os="windows" %}} |
 | - | - | - |
-| <<compatibility_editions(True,True,"linux")>> | <<compatibility_editions(True,None,"darwin")>> | <<compatibility_editions(True,None,"windows")>> |
+| {{< compatibility-editions generic="true" extended="true" os="linux" >}} | {{< compatibility-editions generic="true" extended="none" os="darwin" >}} | {{< compatibility-editions generic="true" extended="none" os="windows" >}} |

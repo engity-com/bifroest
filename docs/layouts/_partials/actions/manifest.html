@@ -1,0 +1,20 @@
+{{- /* Keep the native action registry. Its keyboard Home action is a JSON URL,
+       so Hugo's HTML relativeURLs transform does not reach it. */ -}}
+{{- $outputFormat := lower (.Store.Get "tdOutputFormat" | default "html") -}}
+{{- $context := partialCached "actions/context.html" . .Site.BaseURL .Site.Language.Lang (partial "compare/page-key.html" .) $outputFormat -}}
+{{- $home := "./" -}}
+{{- $path := strings.TrimPrefix .Site.Home.RelPermalink .RelPermalink | strings.TrimSuffix "/" -}}
+{{- if $path -}}
+  {{- $depth := len (split $path "/") -}}
+  {{- $home = strings.Repeat $depth "../" -}}
+{{- end -}}
+{{- if eq .Kind "404" }}{{ $home = .Site.Home.RelPermalink }}{{ end -}}
+{{- return (dict
+  "version" 1
+  "language" .Site.Language.Lang
+  "home" $home
+  "actions" $context.actions
+  "commands" (partialCached "actions/site-commands.html" . .Site.Language.Lang .Site.BaseURL)
+  "quickLinks" (partialCached "actions/quick-links.html" . .Site.Language.Lang .Site.BaseURL)
+  "rootOrder" (partialCached "actions/root-order.html" . .Site.Language.Lang .Site.BaseURL)
+) -}}

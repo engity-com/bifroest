@@ -1,12 +1,14 @@
 ---
 description: How environments within Bifröst work when user sessions are executed.
+title: Environments
+heading_title: Environments
+heading_id: environments
+linkTitle: Environments
 ---
-
-# Environments
 
 Bifröst executes user sessions within environments. These environments can either be the [local environment](local.md) of the host (on which Bifröst runs on) itself or even containers.
 
-## Types
+## Types {#types}
 
 1. `docker`: [Docker](docker.md) executes each user session inside a separate Docker container.
 2. `kubernetes`: [Kubernetes](kubernetes.md) executes each user session inside a separate POD in a defined cluster.
@@ -15,7 +17,7 @@ Bifröst executes user sessions within environments. These environments can eith
 5. `dummy`: [Dummy](dummy.md) for demonstration purposes, it simply prints a message and exists immediately.
 6. `management`: [Management](management.md) provides authorized structured administrative commands via SSH and HTTP without a shell.
 
-## Examples
+## Examples {#examples}
 
 1. Using [local environment](local.md):
    ```yaml

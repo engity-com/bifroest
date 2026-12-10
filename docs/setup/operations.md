@@ -1,17 +1,20 @@
 ---
-description: Operate Bifröst behind a load balancer or reverse proxy, manage instance-local state and plan restarts or recovery.
+description: Operate Bifröst behind a load balancer or reverse proxy, manage instance-local
+  state and plan restarts or recovery.
+title: Operations and availability
+heading_title: Operations and availability
+heading_id: operations-and-availability
+linkTitle: Operations and availability
 ---
-
-# Operations and availability
 
 For the configuration and delivery workflow, see the [concept](../concept.md).
 
 * **Who operates it?** You run the [host service](index.md), [container](docker.md) or [Helm deployment](kubernetes.md), supply configuration and keys, and maintain the identity provider and workload dependencies. [Management](../reference/environment/management.md) acts on that instance; it does not provide fleet-wide or tenant-scoped administration.
 * **What survives a restart?** With durable storage, [sessions and saved-access registrations](../reference/session/fs.md) can survive. Preserve keys and complete evidence repositories too; use the [checklist below](#restart-and-recovery-checklist).
-* **What happens if an instance fails?** Reconnect to the same Bifröst endpoint and sign in on a healthy instance to continue working with the workload data available there. **Bifröst sessions are not shared between instances**; reconnecting starts a new execution, not the previous shell.[^instances]
+* **What happens if an instance fails?** Reconnect to the same Bifröst endpoint and sign in on a healthy instance to continue working with the workload data available there. **Bifröst sessions are not shared between instances**; reconnecting starts a new execution, not the previous shell.<span id="fnref:instances"></span>[^instances]
 * **Is HA built in?** Not built in, but you can provide HA access by running independent instances behind a TCP load balancer such as [HAProxy](https://www.haproxy.com/documentation/haproxy-configuration-tutorials/protocol-support/tcp/) or [NGINX stream](https://nginx.org/en/docs/stream/ngx_stream_upstream_module.html). Prefer sticky sessions and a redundant load-balancer endpoint.
 
-## Choose a deployment {: #high-availability-current-limits }
+## Choose a deployment { #high-availability-current-limits }
 
 | Deployment | What to plan |
 | --- | --- |
@@ -20,9 +23,9 @@ For the configuration and delivery workflow, see the [concept](../concept.md).
 | Independent instances behind an HTTP ingress | Explicit [reverse-proxy mode](../reference/connection/http/index.md#upstream), protected backend access, controlled forwarded headers and HTTP affinity. Native SSH needs separate routing. |
 | Replacement using an instance's existing state | Coordinate exclusive repository and workload ownership. Test recovery on your actual storage and infrastructure. |
 
-**Keep repositories instance-local.** Each repository has one writer.[^writer] When replacing an instance using its existing state, prevent the old writer from accessing that state or its workloads first. Local locks are not cross-host fencing; never delete a lock file to force a second writer to start.
+**Keep repositories instance-local.** Each repository has one writer.<span id="fnref:writer"></span>[^writer] When replacing an instance using its existing state, prevent the old writer from accessing that state or its workloads first. Local locks are not cross-host fencing; never delete a lock file to force a second writer to start.
 
-## Routing and probes
+## Routing and probes {#routing-and-probes}
 
 * **Prepare the shared endpoint.** Configure [SSH host keys trusted by your clients](../reference/connection/ssh.md#keys). Choose [TLS passthrough](../reference/transports/tls/index.md) with certificates on every backend, or [explicit reverse-proxy mode](../reference/connection/http/index.md#upstream) with public TLS at the ingress. For subpaths, configure prefix stripping and forwarded headers. Keep the backend private; in Kubernetes, use an enforced NetworkPolicy allowing only the intended ingress sources.
 * **Prefer sticky sessions.** Keep [browser requests and SSH-initiated OIDC approvals](../reference/connection/http/index.md#load-balancers-and-instance-routing) on the same instance during normal operation. Configure TCP persistence through [HAProxy stick tables](https://www.haproxy.com/documentation/haproxy-configuration-tutorials/proxying-essentials/custom-rules/stick-tables/) or [NGINX upstream hashing](https://nginx.org/en/docs/stream/ngx_stream_upstream_module.html#hash).
@@ -30,11 +33,11 @@ For the configuration and delivery workflow, see the [concept](../concept.md).
 
 HTTP cookie affinity can keep browser requests on one instance, but does not tie a native SSH connection to a browser on another device. Use tested cross-transport routing, such as instance-specific OIDC endpoints. Kubernetes `ClientIP` affinity is not a general solution under NAT or when ingress routes directly to Pods.
 
-## Helm releases and persistent state
+## Helm releases and persistent state {#helm-releases-and-persistent-state}
 
 The [Helm chart](kubernetes.md) runs a StatefulSet with one persistent volume per Pod. Sessions, host keys and configured evidence repositories belong to that Pod, not to a shared cluster-wide session store. Keep writable state under `/var/lib/engity/bifroest` on Linux or `C:\ProgramData\Engity\Bifroest` on Windows, and back up complete repositories and their keys using the [restart checklist](#restart-and-recovery-checklist). Use separate releases for different Pod operating systems; do not switch OS in place without planning state migration.
 
-### Update configuration or upgrade
+### Update configuration or upgrade {#update-configuration-or-upgrade}
 
 Read the [upgrade notes](upgrade.md), back up state and allow for interrupted connections. Keep all your values files; replace `<version>` with the full target release, without its leading `v`:
 
@@ -56,11 +59,11 @@ See [live reload](#reload-configuration-without-restarting) for mode selection a
 
 Choose storage class, access mode and initial claim size before installing. Changing the StatefulSet's claim template is not a normal Helm upgrade; plan storage migration or expansion using your provisioner's supported procedure. Do not delete PVCs to make an upgrade succeed.
 
-### Add replicas
+### Add replicas {#add-replicas}
 
 Increase `replicaCount` in your Helm values only after configuring a consistently trusted SSH identity and testing [related-connection routing](#routing-and-probes). Each ordinal gets a separate PVC; there is no shared `existingClaim`. Place replicas across suitable nodes if you need node-failure tolerance. An optional disruption budget must leave at least one replica available for voluntary disruption:
 
-```yaml title="Additional Helm values"
+```yaml {title="Additional Helm values"}
 replicaCount: 2
 podDisruptionBudget:
   enabled: true
@@ -69,11 +72,11 @@ podDisruptionBudget:
 
 This does not replicate sessions or move existing shells. When several instances create Kubernetes session Pods, also review their [cleanup ownership](../reference/environment/kubernetes.md#property-cleanOrphan).
 
-### Remove or reinstall
+### Remove or reinstall {#remove-or-reinstall}
 
 `helm uninstall bifroest --namespace bifroest` stops the deployment but retains its PVCs. Scale-down also retains them. Reinstalling with the same release name, namespace and StatefulSet name can reuse that state. Keep these names stable and prevent any previous writer from running before reusing its volume. Delete PVCs or the namespace only when you deliberately want to remove the stored state and have the required backups.
 
-## Reload configuration without restarting
+## Reload configuration without restarting {#reload-configuration-without-restarting}
 
 The standalone CLI leaves live reload **off without a flag**; the Helm chart defaults to `preserve`. Start `serve` or its `run` alias with the selected file and the desired mode:
 
@@ -83,7 +86,7 @@ bifroest serve --configuration configuration.yaml --watch=preserve
 
 For Windows SCM or macOS LaunchDaemon installation, use `bifroest service install --watch=preserve` together with the usual installation options. For an existing systemd unit or container supervisor, append the flag to its existing command, preserving the binary path and other arguments, and restart once to enable it. Do not launch a second writer for the same repositories.
 
-### Watch modes
+### Watch modes {#watch-modes}
 
 | Mode | Existing connections | Reusing sessions for new connections |
 | - | - | - |
@@ -102,7 +105,7 @@ The watcher uses parent-directory notifications, a short debounce and a two-seco
 
 Only the selected YAML file is reread. An unchanged effective configuration does not reconstruct providers; changing an external credential file, template environment variable or kubeconfig alone is not a forced reload. Those dependencies keep their separately documented rotation/revalidation behavior, or require a restart. There is no SIGHUP reload interface.
 
-### Supported changes
+### Supported changes {#supported-changes}
 
 - Flow additions, modifications, ordering and removal, including effective referenced authorization/environment definitions and selection policies.
 - SSH/HTTP listener-address changes and disabling/re-enabling access. HTTP must already have been initialized at startup before it can be enabled live.
@@ -113,7 +116,7 @@ Other process settings require a restart: SSH keys/protocol options/limits, TLS 
 
 Provider files that need bootstrap creation, such as demo password files or SSH certificate subject/CA keys, must be provisioned before reloading, or created through a normal startup. Reload candidates never create, replace or roll back those credentials. Retained OIDC refresh and resource cleanup continue through their original owners. The [session restart and ownership boundary](upgrade.md#subsequent-restarts-and-runtime-metadata) still applies after process restart.
 
-### Acceptance, failure and recovery
+### Acceptance, failure and recovery {#acceptance-failure-and-recovery}
 
 Each candidate is fully validated and prepared before durable state and listener/generation publication. A malformed file, inaccessible dependency, bind failure or unsupported change keeps the last accepted configuration and access rules. Failed input is retried; restoring a valid file can recover without restart. Post-commit cleanup errors do not turn an accepted candidate into a rejection.
 
@@ -121,15 +124,15 @@ Logs identify acceptance and bounded failure categories, never raw candidate val
 
 Disabling all access listeners makes readiness false, but the process and watcher remain alive so the file can re-enable them. An uncertain persistence result instead stops admission; an unfinished runtime-write marker blocks later startup. Follow the [runtime recovery boundary](upgrade.md#subsequent-restarts-and-runtime-metadata), rather than deleting metadata or assuming rollback succeeded.
 
-### Helm defaults and overrides
+### Helm defaults and overrides {#helm-defaults-and-overrides}
 
-```yaml title="Live reload Helm values"
+```yaml {title="Live reload Helm values"}
 watch: preserve
 ```
 
 This is the chart default. It adds `--watch=preserve` to the Pod command and disables the inline configuration checksum rollout trigger. `watch` accepts the same mode names and aliases as the CLI; quoted strings are recommended for aliases such as `"no"` to avoid YAML boolean interpretation. Configuration Secrets/ConfigMaps remain mounted as directories, not `subPath` files. Allow for Kubernetes projection delay. For unsupported changes, deliberately perform a rollout; a successful `helm upgrade --wait` does not prove that the latest YAML was accepted. Activation is per instance, not a cluster-wide transaction: check every replica before considering a policy change complete.
 
-## Rotate external TLS certificates {: #rotate-external-http-certificates }
+## Rotate external TLS certificates { #rotate-external-http-certificates }
 
 1. Provision a valid [certificate/key pair](../reference/transports/tls/index.md#certificate), with private-key ownership and permissions suitable for the service account.
 2. Publish both files as one generation, preserving their configured paths. Projected Secret or Certbot symlink changes are supported; Kubernetes `subPath` mounts do not update automatically.
@@ -137,7 +140,7 @@ This is the chart default. It adds `--watch=preserve` to the Pod command and dis
 
 HTTP and monitoring reload through the same certificate manager. With TLS termination at the ingress and backend TLS disabled, rotate the ingress certificate through its own certificate manager. For multiple Pods, use externally renewed Secrets rather than uncoordinated direct ACME.
 
-## Restart or recover one instance {: #restart-and-recovery-checklist }
+## Restart or recover one instance { #restart-and-recovery-checklist }
 
 In a load-balanced deployment, take only the affected instance out of rotation; healthy instances can keep accepting connections. Keep an independent administration path and define acceptable recovery time and data loss.
 
@@ -153,5 +156,5 @@ In a load-balanced deployment, take only the affected instance out of rotation; 
 
 **Result:** the recovered instance accepts new logins again. With healthy backends available, users can reconnect and continue working while the affected instance recovers; existing shells remain tied to their original instance.
 
-[^writer]: <<asset_link("pkg/session/fs-lock_test.go", "Process-lock and crash-reopen tests")>> cover local filesystem ownership and recovery.
-[^instances]: <<asset_link("pkg/service/instance-boundaries_test.go", "Instance-boundary tests")>> and <<asset_link("pkg/service/http-remember_test.go", "saved-access restart tests")>> cover local-service isolation and resumption after restart.
+[^writer]: <span id="fn:writer"></span>[Process-lock and crash-reopen tests]({{< repository-url file="pkg/session/fs-lock_test.go" raw=false >}}) cover local filesystem ownership and recovery.
+[^instances]: <span id="fn:instances"></span>[Instance-boundary tests]({{< repository-url file="pkg/service/instance-boundaries_test.go" raw=false >}}) and [saved-access restart tests]({{< repository-url file="pkg/service/http-remember_test.go" raw=false >}}) cover local-service isolation and resumption after restart.

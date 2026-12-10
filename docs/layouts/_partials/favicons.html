@@ -1,0 +1,3 @@
+{{- /* The MkDocs favicon, fingerprinted to avoid cached theme/default icons. */ -}}
+{{- $icon := resources.Get "brand/favicon.svg" | fingerprint -}}
+<link rel="icon" type="image/svg+xml" href="{{ $icon.RelPermalink }}">

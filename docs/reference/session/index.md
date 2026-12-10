@@ -1,8 +1,10 @@
 ---
 description: How sessions are stored within Bifröst and what they are for.
+title: Sessions
+heading_title: Sessions
+heading_id: sessions
+linkTitle: Sessions
 ---
-
-# Sessions
 
 A session is grouping one or more connections of a user together. This enables the user:
 
@@ -12,11 +14,11 @@ A session is grouping one or more connections of a user together. This enables t
 
 For OIDC, a remembered key can skip the browser step, but does not disable configured refresh-token checks or permit reuse of a disposed session.
 
-## Types
+## Types {#types}
 
 1. `fs`: [Filesystem](fs.md) (default type)
 
-## Examples
+## Examples {#examples}
 
 1. Using [filesystem session](fs.md):
    ```yaml

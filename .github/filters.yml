@@ -22,8 +22,9 @@ go: &go
   - "mise.tools.yaml"
 
 docs: &docs
-  - "mkdocs.yml"
   - "docs/**"
+  - "cmd/docs/**"
+  - "internal/docsite/**"
   - "contrib/**"
   - "**/*.md"
   - "LICENSE"

@@ -1,0 +1,16 @@
+{{- if or (not .Parent) (ne .Parent.Name "tabs") }}{{ errorf "package-tab must be inside native tabs" }}{{ end -}}
+{{- $release := .Page.Site.Params.bifroest_release -}}
+{{- $format := .Get "format" -}}
+{{- $packages := where ($release.packages | default (slice)) "file_format" $format -}}
+{{- with .Get "os" }}{{ $packages = where $packages "os" . }}{{ end -}}
+{{- if $packages -}}
+  {{- $label := index (dict "archlinux" "Arch" "deb" "DEB" "rpm" "RPM" "apk" "APK" "pkg" "PKG" "msi" "MSI" "tgz" "TGZ" "zip" "ZIP") $format -}}
+  {{- $value := cond (eq $format "archlinux") "arch" $format -}}
+  {{- $body := partial "bifroest/package-table.html" (dict "packages" $packages "format" $format "os" (.Get "os")) -}}
+  {{- .Parent.Scratch.SetInMap "tabEntries" (printf "%06d" .Ordinal) (dict "label" $label "value" $value "body" $body "position" (printf "%s" .Position)) -}}
+{{- else if and (not $release) (eq $format "deb") -}}
+  {{- $body := "" -}}
+  {{- range slice "deb" "rpm" "arch" "apk" "pkg" "msi" "tgz" "zip" }}{{ $body = printf "%s<span id=\"package-%s\"></span>" $body . }}{{ end -}}
+  {{- $body = print $body "\n\nNo verified release data supplied. Package downloads and SBOMs are intentionally absent in this development preview." -}}
+  {{- .Parent.Scratch.SetInMap "tabEntries" (printf "%06d" .Ordinal) (dict "label" "Downloads" "value" "downloads" "body" $body "position" (printf "%s" .Position)) -}}
+{{- end -}}

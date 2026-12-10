@@ -11,12 +11,43 @@ path = [
   "CLA.md", "CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "LICENSE", "README.md",
   "REUSE.toml", "SECURITY.md", "download-icons.go", "download-icons_test.go",
   "tools.go", "tools_test.go", "go.mod", "go.sum", "mise.toml",
-  "mise.tools.yaml", "mkdocs.yml", "source-bundle.md",
+  "mise.tools.yaml", "source-bundle.md",
   # Bundle-only root copies; the versioned templates are covered by cmd/**.
   "build.sh", "build.cmd", "build.ps1",
 ]
 precedence = "override"
 SPDX-FileCopyrightText = "2024-2026 Engity GmbH"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = [
+  "docs/assets/icons/material-alert-octagon.svg",
+  "docs/assets/icons/material-check-circle.svg",
+  "docs/assets/icons/material-help-circle-outline.svg",
+  "docs/assets/icons/material-minus-circle-outline.svg",
+  "docs/assets/icons/material-swap-horizontal.svg",
+  "docs/assets/icons/material-tune.svg",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "Google LLC"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "docs/assets/icons/material-file-replace-outline.svg"
+precedence = "override"
+SPDX-FileCopyrightText = "Michael Richins"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "docs/assets/icons/octicons-*.svg"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 GitHub Inc."
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["docs/layouts/404.html", "docs/layouts/_partials/actions/manifest.html", "docs/layouts/_partials/actions/title-menu.html"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 PGSTY contributors", "2026 Engity GmbH"]
 SPDX-License-Identifier = "Apache-2.0"
 
 [[annotations]]
@@ -66,12 +97,6 @@ path = "pkg/crypto/ca-certs.crt"
 precedence = "override"
 SPDX-FileCopyrightText = "Mozilla Foundation and contributors"
 SPDX-License-Identifier = "MPL-2.0"
-
-[[annotations]]
-path = "docs/.theme/partials/toc-item.html"
-precedence = "override"
-SPDX-FileCopyrightText = "2016-2024 Martin Donath <martin.donath@squidfunk.com>"
-SPDX-License-Identifier = "MIT"
 
 [[annotations]]
 path = "CODE_OF_CONDUCT.md"

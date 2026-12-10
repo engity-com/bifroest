@@ -1,8 +1,11 @@
 ---
-description: Run offline Lua configuration tests, select cases and write text, JSON or JUnit results.
+description: Run offline Lua configuration tests, select cases and write text, JSON
+  or JUnit results.
+title: test
+heading_title: bifroest test
+heading_id: bifroest-test
+linkTitle: test
 ---
-
-# `bifroest test`
 
 Run offline tests against YAML configuration without starting the service,
 authenticating credentials or creating target resources. The current testing
@@ -12,13 +15,13 @@ To write a suite, start with [Test a configuration](../../guides/testing.md).
 The [testing reference](../testing/index.md) describes the Lua API and supported
 policy behavior separately from this command's invocation.
 
-## Syntax
+## Syntax {#syntax}
 
-<<cli_syntax("test", "[flags] <suites>...")>>
+{{% cli-syntax command="test" arguments="[flags] <suites>..." %}}
 
-## Arguments
+## Arguments {#arguments}
 
-### `suites` {: #argument-suites }
+### `suites` { #argument-suites }
 
 One or more suite files or directories. Directories are searched recursively for
 `*_bftest.lua`. File/directory symlinks are followed, **including outside the
@@ -28,47 +31,47 @@ terminate. Sources execute in sorted canonical-path order. `--suite` is not a fl
 A valid matching Lua file that registers no suite produces a warning on stderr;
 syntax/runtime/resource failures are errors, even when filters select no tests.
 
-## Flags {: #test-flags }
+## Flags { #test-flags }
 
 Includes [general executable flags](index.md#general-flags).
 
-<<flag("configuration", "File Path", "../data-type.md#file-path", aliases=["c"], id_prefix="test-", heading=3)>>
+{{% flag name="configuration" typeJSON="{\"title\":\"File Path\",\"ref\":\"../data-type.md#file-path\"}" idPrefix="test-" heading="3" aliases="c" %}}
 Fallback YAML file for suites without `configuration`; relative to the invocation
 directory. Otherwise the [platform configuration path](usage.md#configuration)
 is used. This does not override suite YAML. See [configuration selection](../testing/suites.md#configuration).
 
-<<flag("includes", "string", id_prefix="test-", heading=3)>>
+{{% flag name="includes" typeJSON="{\"title\":\"string\"}" idPrefix="test-" heading="3" %}}
 Repeatable Go regular expression matched against `suite.name/test.name`.
 Includes are OR-combined; without includes, all names match. Matching is by
 substring unless anchored. Invalid expressions and an empty final selection
 return 2. Filters choose tests, not which candidate source files are loaded.
 
-<<flag("excludes", "string", id_prefix="test-", heading=3)>>
+{{% flag name="excludes" typeJSON="{\"title\":\"string\"}" idPrefix="test-" heading="3" %}}
 Repeatable name filter using the same syntax. Any matching exclusion wins over
 includes. Name exclusions are not platform-skipped outcomes.
 
-<<flag("verbose", "bool", default=False, aliases=["v"], id_prefix="test-", heading=3)>>
+{{% flag name="verbose" typeJSON="{\"title\":\"bool\"}" idPrefix="test-" heading="3" defaultJSON="false" aliases="v" %}}
 Show every package, suite and test, including passing and platform-skipped cases.
 Without it, show failures/errors and per-directory summaries.
 
-<<flag("json", "File Path", "../data-type.md#file-path", id_prefix="test-", heading=3)>>
+{{% flag name="json" typeJSON="{\"title\":\"File Path\",\"ref\":\"../data-type.md#file-path\"}" idPrefix="test-" heading="3" %}}
 Write the [JSON report](../testing/reports.md#json), replacing an existing regular
 report and creating missing parent directories.
 
-<<flag("junit", "File Path", "../data-type.md#file-path", id_prefix="test-", heading=3)>>
+{{% flag name="junit" typeJSON="{\"title\":\"File Path\",\"ref\":\"../data-type.md#file-path\"}" idPrefix="test-" heading="3" %}}
 Write the [JUnit XML report](../testing/reports.md#junit-xml), with the same
 replacement/parent behavior. JSON and JUnit need distinct destinations. Symlinks,
 nonregular destinations, reserved suite filenames and captured inputs/aliases
 are protected. Multiple outputs are [not an atomic transaction](../testing/reports.md#report-files).
 
-## Output
+## Output {#output}
 
 Text goes to stdout; warnings and operational diagnostics go to stderr. The
 final `RESULT` counts tests, not assertions. Physical source directories form
 packages, including for single-file runs. See [reports](../testing/reports.md)
 for package ordering, verbose output, timings and skip/error representation.
 
-### Exit codes {: #exit-codes }
+### Exit codes { #exit-codes }
 
 | Code | Meaning |
 | --- | --- |
@@ -80,9 +83,9 @@ Code 2 takes precedence over 1. A report failure retains its destination and
 original cause, even after text has been printed. Completed result reports do
 not cause a redundant generic executable error log.
 
-## Examples
+## Examples {#examples}
 
-### Test your configuration and publish CI reports
+### Test your configuration and publish CI reports {#test-your-configuration-and-publish-ci-reports}
 
 ```shell
 bifroest test tests \
@@ -91,7 +94,7 @@ bifroest test tests \
   --junit reports/testing.xml
 ```
 
-### Select cases across directories
+### Select cases across directories {#select-cases-across-directories}
 
 ```shell
 bifroest test tests/team-a tests/team-b/access_bftest.lua \
@@ -102,7 +105,7 @@ bifroest test tests/team-a tests/team-b/access_bftest.lua \
   --verbose
 ```
 
-### Run the repository examples
+### Run the repository examples {#run-the-repository-examples}
 
 From a checkout, with its current binary:
 
@@ -111,11 +114,11 @@ bifroest test pkg/test/examples --excludes '^deliberately-red-'
 ```
 
 Without the exclusion, the deliberate failure returns 1. See the
-<<asset_link("pkg/test/README.md", "example catalogue")>> for individual directories.
+[example catalogue]({{< repository-url file="pkg/test/README.md" raw=false >}}) for individual directories.
 
-## Availability
+## Availability {#availability}
 
-<<cli_availability(local=True, remote=False, direct_ssh=False)>>
+{{% cli-availability local=true remote=false direct_ssh=false %}}
 
 The CLI uses its own OS/architecture/version metadata for
 [platform selectors](../testing/suites.md#platform). There are no platform

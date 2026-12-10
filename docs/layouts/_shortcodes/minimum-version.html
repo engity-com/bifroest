@@ -1,0 +1,5 @@
+{{- $version := .Get "version" -}}
+{{- $tested := .Get "tested" -}}
+{{- $id := .Get "id" | default (printf "minimum-version-note-%d" (add .Ordinal 1)) -}}
+{{- $note := printf "Expected minimum version %s, not a verified lower bound. Tested with %s" $version $tested -}}
+<code>{{ $version }}</code> <button type="button" class="minimum-version-note" data-hint-type="minimum-version" title="{{ $note }}" aria-label="Expected minimum version {{ $version }}: show test coverage" aria-describedby="{{ $id }}" popovertarget="{{ $id }}">✱</button><span id="{{ $id }}" class="minimum-version-popover" role="note" popover="auto">{{ $note }}</span>

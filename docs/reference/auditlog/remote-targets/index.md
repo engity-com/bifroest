@@ -1,8 +1,10 @@
 ---
 description: Replicate sealed Bifröst audit-log segments to remote storage.
+title: Remote targets
+heading_title: Remote targets
+heading_id: remote-targets
+linkTitle: Remote targets
 ---
-
-# Remote targets
 
 Remote targets copy **sealed originals**, not exports:
 
@@ -13,7 +15,7 @@ The audit journal remains authoritative and retains its segments. Remote targets
 
 Clear originals contain confidential content after decompression; encrypted originals expose signed public metadata. Protect every destination and configure its retention independently.
 
-## Available targets
+## Available targets {#available-targets}
 
 Each target needs a unique `name` within its audit log and selects an implementation with `type`:
 
@@ -21,13 +23,13 @@ Each target needs a unique `name` within its audit log and selects an implementa
 * [SFTP](sftp.md) stores segments on an SSH-authenticated SFTP server.
 * [WebDAV](webdav.md) stores segments in an HTTPS WebDAV collection.
 
-## Delivery behavior
+## Delivery behavior {#delivery-behavior}
 
 * Each target has an independent worker. Segments are delivered in order; failures retry with backoff and a fresh timeout without blocking local audit writes or other targets.
 * Filesystem notifications trigger delivery, backed by a periodic scan. If notifications fail, polling continues with a warning.
 * On shutdown, Bifröst seals a non-empty active segment and allows up to five seconds for delivery. Undelivered segments remain local for the next start.
 
-## Delivery identity
+## Delivery identity {#delivery-identity}
 
 A signed cursor under `<auditlog-directory>/.delivery/` binds the last confirmed segment to its target name and effective destination:
 
@@ -35,7 +37,7 @@ A signed cursor under `<auditlog-directory>/.delivery/` binds the last confirmed
 * For SFTP, host-key trust depends on the `knownHosts` entries or **contents** of `knownHostsFile`, not its path. Switching to `acceptAllHostKeys` also changes the destination identity.
 * Before the next delivery and again after restart, Bifröst reconstructs and verifies the predecessor chain against the cursor. Removing a confirmed local segment fails closed: a cursor alone cannot reconstruct the chain or prove a remote copy still exists.
 
-## Recording receipts
+## Recording receipts {#recording-receipts}
 
 Before publishing a sealed recording locally, Bifröst stores a signed receipt under its repository's `.delivery/`. It permanently binds the artifact's digest and size to the **selected targets and destination fingerprints at sealing time**. Later target changes cannot redirect that artifact.
 
@@ -47,7 +49,7 @@ At startup:
 
 Receipts also hold the outbox for [`session.recording.delivery.failed` and `session.recording.delivery.succeeded`](../events.md#sessionrecordingdeliveryfailed). All receipts count toward `maximumSpoolBytes`; temporary copies left by atomic replacement are recovered before admitting more spool growth.
 
-## Recording delivery
+## Recording delivery {#recording-delivery}
 
 * One sequential worker per selected target retries asynchronously with backoff and jitter; notifications have a periodic safety scan.
 * The first failure in an episode is durably recorded and audited **before another attempt**. A successful publication needs both a signed acknowledgement and success audit event. Startup replays a pending success event **without republishing**.
@@ -55,13 +57,13 @@ Receipts also hold the outbox for [`session.recording.delivery.failed` and `sess
 * Changing or removing a target with outstanding delivery (or an enabled audit obligation) fails at startup. Completed historical targets do not block changes.
 * Shutdown allows up to five seconds for acknowledgements and audit events. Unfinished work remains in the local spool for restart.
 
-## Recording retention
+## Recording retention {#recording-retention}
 
 `recording.retainFor` defaults to 30 days. It starts at sealing without targets, or at the **latest durable target acknowledgement** with targets. Each selected target's success event must also be durably marked before deletion.
 
 Housekeeping verifies the signed receipt and artifact, marks deletion durably, deletes the local artifact **before** the receipt, and retries later if verification, deletion or audit-start fails. `retainFor: 0s` stops new deletions, not one already begun. Remote copies and local audit-log segments are never deleted by Recording retention.
 
-## Example
+## Example {#example}
 
 An S3 target with bucket `company-bifroest-audit` and prefix `bifroest-auditlog` stores a sealed segment at:
 

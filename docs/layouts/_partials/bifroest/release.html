@@ -1,0 +1,9 @@
+{{- $name := "latest" -}}
+{{- $branch := "main" -}}
+{{- $url := "https://github.com/engity-com/bifroest/releases/latest" -}}
+{{- with .Site.Params.bifroest_release -}}
+  {{- $name = .version -}}
+  {{- $branch = .version -}}
+  {{- $url = printf "https://github.com/engity-com/bifroest/releases/tag/%s" .version -}}
+{{- end -}}
+{{- return (dict "name" $name "branch" $branch "url" $url) -}}

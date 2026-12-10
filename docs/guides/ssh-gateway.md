@@ -1,14 +1,17 @@
 ---
-description: Configure Bifröst as an SSH gateway to an existing OpenSSH server with a standard SSH client.
+description: Configure Bifröst as an SSH gateway to an existing OpenSSH server with
+  a standard SSH client.
+title: SSH gateway
+heading_title: SSH gateway to an OpenSSH server
+heading_id: ssh-gateway-to-an-openssh-server
+linkTitle: SSH gateway
 ---
-
-# SSH gateway to an OpenSSH server
 
 Connect with a regular SSH client to Bifröst and open a shell on a private OpenSSH server. Bifröst authenticates the incoming connection, then makes a **separate** SSH connection to the target. It is not a transparent proxy.
 
 This Linux example requires a running [Bifröst host service](../setup/linux.md#installation), an existing `target-user` account on `target.example.org`, and two distinct SSH keys: the client's key for Bifröst and Bifröst's key for the target.
 
-## Prepare the two connections
+## Prepare the two connections {#prepare-the-two-connections}
 
 1. Put the **client's public key** in `/etc/engity/bifroest/gateway-clients.pub` on the gateway. Keep the corresponding private key on the client.
 2. On the gateway, create a separate key for the target connection:
@@ -31,7 +34,7 @@ This Linux example requires a running [Bifröst host service](../setup/linux.md#
 
     Do not use `--expectedFingerprint unknown` for a production target. The fingerprint must match the host key negotiated by this command.
 
-## Configure Bifröst
+## Configure Bifröst {#configure-bifrost}
 
 Replace the host service's `/etc/engity/bifroest/configuration.yaml` with the following configuration, using your actual target address and account. Keep access to the gateway through another channel while changing its SSH service.
 
@@ -65,7 +68,7 @@ The expected output is `target-user`. Check Bifröst's own host key with the gat
 
 The example disables port forwarding. SFTP is allowed by default only if the target accepts it; the gateway does not forward arbitrary SSH session requests.
 
-## Next steps
+## Next steps {#next-steps}
 
 * [SSH over HTTPS with OpenSSH and curl](ssh-over-https.md) reaches the gateway without a direct SSH port.
 * [Record, find and replay a session](recording.md) adds audit logging and session output recording.

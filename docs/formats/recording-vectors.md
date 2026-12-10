@@ -1,8 +1,10 @@
 ---
 description: Download byte-exact native-v1 CBOR session recording vectors.
+title: Recording vectors
+heading_title: Native recording format vectors
+heading_id: native-recording-format-vectors
+linkTitle: Recording vectors
 ---
-
-# Native recording format vectors
 
 This page covers **native-v1 only**: clear CBOR `.bcast` and age-encrypted CBOR
 `.becast`. Both start with `\x89BCAST\n`. For their wire maps and hash chain see
@@ -24,7 +26,7 @@ even if the new file still round-trips. A Zstd dependency upgrade can
 change deterministic compressed bytes. Review and explicitly update the
 affected vectors before publishing.
 
-## Clear `.bcast` downloads
+## Clear `.bcast` downloads {#clear-bcast-downloads}
 
 | Vector | Purpose |
 | --- | --- |
@@ -37,7 +39,7 @@ affected vectors before publishing.
 | [`bcast-final.unit`](../assets/recording-format-vectors/native-v1/bcast-final.unit) | Complete framed signed final chunk. |
 | [`bcast-seal.unit`](../assets/recording-format-vectors/native-v1/bcast-seal.unit) | Complete framed signed seal. |
 
-## Age-encrypted native `.becast` downloads
+## Age-encrypted native `.becast` downloads {#age-encrypted-native-becast-downloads}
 
 | Vector | Purpose |
 | --- | --- |
@@ -53,7 +55,7 @@ Download the manifest above for exact byte lengths, SHA-256 values, and
 public test seeds. It is the machine-readable source of truth for the
 complete native fixture inventory.
 
-## Read the native fixtures
+## Read the native fixtures {#read-the-native-fixtures}
 
 Both native containers start with `\x89BCAST\n`, followed by a header frame, a
 continuation content frame, a final content frame, and a seal frame.
@@ -77,7 +79,7 @@ checks its signed envelope without a decryption key. Full verification and expor
 require the private key derived from `becastRecipientSeedHex` in the native manifest.
 A missing or wrong identity fails full verification and emits no export.
 
-### Identify frozen age ciphertext
+### Identify frozen age ciphertext {#identify-frozen-age-ciphertext}
 
 Age encryption is intentionally randomized. `becast-v1.becast`, its matching
 `becast-head.cbor`, and its continuation, final, and seal `.unit` files are
@@ -90,7 +92,7 @@ the same deterministic Cast.
 
 Normal tests never rewrite fixtures.
 
-### Regenerate and review vectors
+### Regenerate and review vectors {#regenerate-and-review-vectors}
 
 To regenerate the deterministic native files and manifest explicitly, run:
 

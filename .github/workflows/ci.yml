@@ -194,11 +194,11 @@ jobs:
           bundle: ${{ needs.source-bundle.outputs.metadata }}
           profile: all
 
-      - name: Cache
+      - name: Cache Hugo modules
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
-          path: ~/.cache/pip
-          key: ${{ hashFiles('docs/requirements.txt') }}
+          path: .cache/docs/modules
+          key: hugo-modules-${{ hashFiles('docs/tooling/go.mod', 'docs/tooling/go.sum') }}
 
       - name: Install MISE
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
@@ -207,8 +207,21 @@ jobs:
       - name: Install dependencies
         run: mise run install:docs
 
-      - name: Build
-        run: mise run build:docs
+      - name: Test documentation
+        run: mise run test:docs
+
+      - name: Build and verify documentation
+        env:
+          PR_NUMBER: ${{ needs.evaluate.outputs.pr }}
+        run: |
+          set -euo pipefail
+          mount=/
+          if [[ -n "${PR_NUMBER}" ]]; then
+            [[ "${PR_NUMBER}" =~ ^[1-9][0-9]*$ ]]
+            mount="/pr-${PR_NUMBER}/"
+          fi
+          mise run build:docs -- --base-url "https://bifroest.engity.org${mount}"
+          BIFROEST_DOCS_PREFIX="${mount}" mise run test:docs:artifact
 
       - name: Deploy
         if: needs.evaluate.outputs.stage-publish == 'true' && needs.evaluate.outputs.pr

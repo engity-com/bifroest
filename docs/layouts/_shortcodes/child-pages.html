@@ -1,0 +1,6 @@
+{{- $key := partial "content/navigation-key.html" .Page -}}
+{{- range index hugo.Data.docs_nav.children_by_url $key -}}
+{{- with $.Page.Site.GetPage . -}}
+{{ printf "1. [%s](%s)\n" .LinkTitle .RelPermalink | safeHTML }}
+{{- end -}}
+{{- end -}}

@@ -1,9 +1,12 @@
 ---
-description: When using Docker environments, each user session runs in a separate Docker container.
+description: When using Docker environments, each user session runs in a separate
+  Docker container.
 toc_depth: 5
+title: Docker
+heading_title: Docker environment
+heading_id: docker-environment
+linkTitle: Docker
 ---
-
-# Docker environment
 
 When using Docker environments, each user session runs in a separate Docker container. This is in contrast to the [local environment](local.md), where each user session runs on the same host as Bifröst.
 
@@ -11,15 +14,15 @@ This is useful if you explicitly do not want to give users access to the host it
 
 In another use case you can set up a [Bastion/Jump host](../../usecases.md#bastion), what allows the user to jump from one server to another network. Using different [networks](#property-networks) can be beneficial, too.
 
-## Configuration {: #configuration}
+## Configuration { #configuration}
 
-<<property("type", "Environment Type", default="docker", required=True)>>
+{{% property name="type" typeJSON="{\"title\":\"Environment Type\"}" required=true defaultJSON="\"docker\"" %}}
 Has to be set to `docker` to enable the docker environment.
 
-<<property("variables", "Environment Variables", "../data-type.md#environment-variables", template_context="../context/authorization.md")>>
+{{% property name="variables" typeJSON="{\"title\":\"Environment Variables\",\"ref\":\"../data-type.md#environment-variables\"}" templateContext="../context/authorization.md" templateTitle="Authorization" %}}
 Defines environment variables for commands and shells in the container. They override image values and values received from the SSH client, `authorized_keys` and authorization. Bifröst-generated runtime variables take precedence.
 
-<<property("loginAllowed", "bool", template_context="../context/authorization.md", default=True)>>
+{{% property name="loginAllowed" typeJSON="{\"title\":\"bool\"}" templateContext="../context/authorization.md" templateTitle="Authorization" defaultJSON="true" %}}
 Has to be true (after being evaluated) that the user is allowed to use this environment.
 
 <h4 id="property-loginAllowed-examples">Examples</h4>
@@ -33,7 +36,7 @@ Has to be true (after being evaluated) that the user is allowed to use this envi
       }}
    ```
 
-<<property("host", "string", template_context="../context/authorization.md", default="{{ env `DOCKER_HOST` }}")>>
+{{% property name="host" typeJSON="{\"title\":\"string\"}" templateContext="../context/authorization.md" templateTitle="Authorization" defaultJSON="\"{{ env `DOCKER_HOST` }}\"" %}}
 URL how to connect to the [API endpoint of the docker compatible daemon](https://docs.docker.com/reference/api/engine/latest/).
 
 Accepted protocols are:
@@ -49,10 +52,10 @@ If this variable is empty (which can be also the case if <code>{{ env \`DOCKER_H
 * Unix (such as Linux): `unix:///var/run/docker.sock`
 * Windows: `npipe:////./pipe/docker_engine`
 
-<<property("apiVersion", "string", template_context="../context/authorization.md", default="{{ env `DOCKER_API_VERSION` }}")>>
+{{% property name="apiVersion" typeJSON="{\"title\":\"string\"}" templateContext="../context/authorization.md" templateTitle="Authorization" defaultJSON="\"{{ env `DOCKER_API_VERSION` }}\"" %}}
 Defines which version of Docker API should be chosen for communication. In doubt leave this blank.
 
-<<property("certPath", "File path", "../data-type.md#file-path", template_context="../context/authorization.md", default="{{ env `DOCKER_CERT_PATH` }}")>>
+{{% property name="certPath" typeJSON="{\"title\":\"File path\",\"ref\":\"../data-type.md#file-path\"}" templateContext="../context/authorization.md" templateTitle="Authorization" defaultJSON="\"{{ env `DOCKER_CERT_PATH` }}\"" %}}
 Is a directory which should contain the following files:
 
 * `key.pem`: Private key Bifröst should connect to the Docker API with.
@@ -61,13 +64,14 @@ Is a directory which should contain the following files:
 
 If this variable is empty (which can be also the case if <code>{{ env \`DOCKER_CERT_PATH\` }}</code> evaluates to empty) and [`tlsVerify`](#property-tlsVerify) is set to `false`, all Docker API Hosts are accepted.
 
-<<property("tlsVerify", "bool", template_context="../context/authorization.md", default="{{ env `DOCKER_TLS_VERIFY` | ne `` }}")>>
+{{% property name="tlsVerify" typeJSON="{\"title\":\"bool\"}" templateContext="../context/authorization.md" templateTitle="Authorization" defaultJSON="\"{{ env `DOCKER_TLS_VERIFY` | ne `` }}\"" %}}
 If this variable is `false` (which can be also the case if <code>{{ env \`DOCKER_TLS_VERIFY\` }}</code> evaluates to empty), all Docker API Hosts are accepted.
 
-!!! danger
-     Setting this to `false` is only recommend, if connecting to the local socket connection (on the same machine - see [`host`'s default behavior](#property-host)).
+> [!DANGER]
+>  Setting this to `false` is only recommend, if connecting to the local socket connection (on the same machine - see [`host`'s default behavior](#property-host)).
+>
 
-<<property("image", "string", template_context="../context/authorization.md", default="alpine")>>
+{{% property name="image" typeJSON="{\"title\":\"string\"}" templateContext="../context/authorization.md" templateTitle="Authorization" defaultJSON="\"alpine\"" %}}
 Which OCI/Docker image should be used for this environment.
 
 Everything available within this image will be also available to the user who is connecting to the container using this image. Therefore, you should consider to creating your custom images if you need additional features like [`kubectl`](https://kubernetes.io/docs/reference/kubectl/), [`skopeo`](https://github.com/containers/skopeo), ... and use this one here.
@@ -78,12 +82,12 @@ This image needs to contain a valid [shell executable](#property-shellCommand).
 
 On Linux, image [`ENV`](https://docs.docker.com/reference/dockerfile/#env) values are not inherited by SSH commands. Bifröst deliberately clears them before starting its privileged IMP and exec wrapper, then supplies only the environment assembled for the individual authorization and SSH execution. This prevents image-controlled loader variables such as `LD_PRELOAD` from affecting the privileged wrapper. Windows containers retain their image environment for IMP and wrapper startup; the SSH target command still receives only its explicitly assembled execution environment.
 
-<<property("imagePullPolicy", "Pull Policy", "../data-type.md#pull-policy", template_context="../context/authorization.md", default="ifAbsent")>>
+{{% property name="imagePullPolicy" typeJSON="{\"title\":\"Pull Policy\",\"ref\":\"../data-type.md#pull-policy\"}" templateContext="../context/authorization.md" templateTitle="Authorization" defaultJSON="\"ifAbsent\"" %}}
 Defines what should happen if the container starts with the required image of the container.
 
 If the image needs to be pulled, it will trigger the [`image-pull` preparation process](#preparationProcess-pull-image).
 
-<<property("imagePullCredentials", "Docker Pull Credentials", "../data-type.md#docker-pull-credentials", template_context="../context/authorization.md")>>
+{{% property name="imagePullCredentials" typeJSON="{\"title\":\"Docker Pull Credentials\",\"ref\":\"../data-type.md#docker-pull-credentials\"}" templateContext="../context/authorization.md" templateTitle="Authorization" %}}
 Defines credentials which should be used to pull the defined [`image`](#property-image).
 
 <h4 id="property-imagePullCredentials-examples">Examples</h4>
@@ -107,44 +111,46 @@ Defines credentials which should be used to pull the defined [`image`](#property
    imagePullCredentials: "{{ env `MY_GREAT_SECRET` }}"
    ```
 
-<<property("networks", array_ref("string"), template_context="../context/authorization.md", default=["default"])>>
+{{% property name="networks" typeJSON="{\"title\":\"Array\",\"args\":[{\"title\":\"string\"}]}" templateContext="../context/authorization.md" templateTitle="Authorization" defaultJSON="[\"default\"]" %}}
 Defines the container networks this container should be connected to.
 
 Empty always defaults to `["default"]`.
 
-!!! note
-     As long as [`impPublishHost`](#property-impPublishHost) isn't set, the **first** network should be always reachable by Bifröst itself. This can be either the case if Bifröst itself runs inside of Docker (Bifröst in Docker) or it runs on the host machine and there is a valid route (which is the default Linux native, but not on Docker/Podman for Desktop).
+> [!NOTE]
+>  As long as [`impPublishHost`](#property-impPublishHost) isn't set, the **first** network should be always reachable by Bifröst itself. This can be either the case if Bifröst itself runs inside of Docker (Bifröst in Docker) or it runs on the host machine and there is a valid route (which is the default Linux native, but not on Docker/Podman for Desktop).
+>
 
-<<property("volumes", array_ref("string"), template_context="../context/authorization.md")>>
+{{% property name="volumes" typeJSON="{\"title\":\"Array\",\"args\":[{\"title\":\"string\"}]}" templateContext="../context/authorization.md" templateTitle="Authorization" %}}
 Defines which volumes should be mounted into the container. Each entry is an individual mount statement.
 
 This is the equivalent of `-v`/`--volume` flag of Docker. See [Bind mounts documentation of Docker](https://docs.docker.com/engine/storage/volumes/) about the syntax of these entries.
 
 We recommend to use [`mounts`](#property-mounts) instead, because it is easier to understand. `volumes` is the older version of the notation and known by experienced users.
 
-<<property("mounts", array_ref("string"), template_context="../context/authorization.md")>>
+{{% property name="mounts" typeJSON="{\"title\":\"Array\",\"args\":[{\"title\":\"string\"}]}" templateContext="../context/authorization.md" templateTitle="Authorization" %}}
 Defines which volumes should be mounted into the container. Each entry is an individual mount statement.
 
 This is the equivalent of `--mount` flag of Docker. See [Bind mounts documentation of Docker](https://docs.docker.com/engine/storage/volumes/) about the syntax of these entries.
 
-<<property("capabilities", array_ref("string"), template_context="../context/authorization.md")>>
+{{% property name="capabilities" typeJSON="{\"title\":\"Array\",\"args\":[{\"title\":\"string\"}]}" templateContext="../context/authorization.md" templateTitle="Authorization" %}}
 List of Unix kernel capabilities to be added to the container. This enables a more fine-grained version in contrast to give all capabilities to the container with [`privileged`](#property-privileged) = `true`.
 
 Does only work on Unix based systems.
 
-<<property("privileged", "bool", template_context="../context/authorization.md", default=False)>>
+{{% property name="privileged" typeJSON="{\"title\":\"bool\"}" templateContext="../context/authorization.md" templateTitle="Authorization" defaultJSON="false" %}}
 If this is set to `true` this container will have all capabilities of the system.
 
-!!! danger
-     Only enable this feature if you really need this, and you know what you're doing.
+> [!DANGER]
+>  Only enable this feature if you really need this, and you know what you're doing.
+>
 
-<<property("dnsServers", array_ref("string"), template_context="../context/authorization.md")>>
+{{% property name="dnsServers" typeJSON="{\"title\":\"Array\",\"args\":[{\"title\":\"string\"}]}" templateContext="../context/authorization.md" templateTitle="Authorization" %}}
 Defines a list of external DNS server the container should use.
 
-<<property("dnsSearch", array_ref("string"), template_context="../context/authorization.md")>>
+{{% property name="dnsSearch" typeJSON="{\"title\":\"Array\",\"args\":[{\"title\":\"string\"}]}" templateContext="../context/authorization.md" templateTitle="Authorization" %}}
 Defines custom DNS search domains for the container.
 
-<<property("shellCommand", array_ref("string"), template_context="../context/authorization.md", default="<os specific>")>>
+{{% property name="shellCommand" typeJSON="{\"title\":\"Array\",\"args\":[{\"title\":\"string\"}]}" templateContext="../context/authorization.md" templateTitle="Authorization" defaultJSON="\"<os specific>\"" %}}
 The shell which should be used to execute the user into.
 
 If not defined, the following command will be used:
@@ -152,7 +158,7 @@ If not defined, the following command will be used:
 * Linux: `["/bin/sh"]`
 * Windows: `["C:\WINDOWS\system32\cmd.exe"]`
 
-<<property("execCommand", array_ref("string"), template_context="../context/authorization.md", default="<os specific>")>>
+{{% property name="execCommand" typeJSON="{\"title\":\"Array\",\"args\":[{\"title\":\"string\"}]}" templateContext="../context/authorization.md" templateTitle="Authorization" defaultJSON="\"<os specific>\"" %}}
 If execute is used, this is the command prefix which will used for the command.
 
 If not defined, the following command will be used:
@@ -160,22 +166,22 @@ If not defined, the following command will be used:
 * Linux: `["/bin/sh", "-c"]`
 * Windows: `["C:\WINDOWS\system32\cmd.exe", "/C"]`
 
-<<property("sftpCommand", array_ref("string"), template_context="../context/authorization.md", default=["bifroest", "sftp-server"])>>
+{{% property name="sftpCommand" typeJSON="{\"title\":\"Array\",\"args\":[{\"title\":\"string\"}]}" templateContext="../context/authorization.md" templateTitle="Authorization" defaultJSON="[\"bifroest\",\"sftp-server\"]" %}}
 Defines the sftp server command which should be used. Usually you should not be required to modify this, because by default Bifröst is handling this by itself.
 
-<<property("directory", "File Path", "../data-type.md#file-path", template_context="../context/authorization.md")>>
+{{% property name="directory" typeJSON="{\"title\":\"File Path\",\"ref\":\"../data-type.md#file-path\"}" templateContext="../context/authorization.md" templateTitle="Authorization" %}}
 Defines the working directory of the initial process inside the container for each execution.
 
 If not defined the value [`WORKDIR`](https://docs.docker.com/reference/dockerfile/#workdir) will be used. If this is absent it defaults to: `/`.
 
-<<property("user", "string", template_context="../context/authorization.md")>>
+{{% property name="user" typeJSON="{\"title\":\"string\"}" templateContext="../context/authorization.md" templateTitle="Authorization" %}}
 Defines the user will run with inside the container.
 
 If not defined the value [`USER`](https://docs.docker.com/reference/dockerfile/#user) will be used. If this is absent it defaults to: `root`.
 
 Inside Linux containers, the IMP starts as root so that it can switch to this target identity. The SSH command itself runs as the selected target user and receives that user's supplementary groups when they can be resolved. Numeric UID/GID values do not require an `/etc/passwd` or `/etc/group` entry.
 
-<<property("banner", "string", template_context="../context/authorization.md", default="")>>
+{{% property name="banner" typeJSON="{\"title\":\"string\"}" templateContext="../context/authorization.md" templateTitle="Authorization" defaultJSON="\"\"" %}}
 Will be displayed to the user upon connection to its environment.
 
 <h4 id="property-banner-examples">Examples</h4>
@@ -189,27 +195,28 @@ Will be displayed to the user upon connection to its environment.
    banner: "Hello, {{.authorization.idToken.name}}!\n"
    ```
 
-<<property("portForwardingAllowed", "bool", template_context="../context/authorization.md", default=True)>>
+{{% property name="portForwardingAllowed" typeJSON="{\"title\":\"bool\"}" templateContext="../context/authorization.md" templateTitle="Authorization" defaultJSON="true" %}}
 If `true`, users are allowed to use SSH's port forwarding mechanism, subject to the applicable authorized-key policy. For `ssh -R`, the listener binds inside the session's container network namespace, not on the Bifröst host. An empty bind host uses loopback inside the container; an explicit `*` requests a wildcard bind that may be reachable over the container network, subject to policy and network configuration. The forwarded destination is reached from the SSH client. Reverse forwarding does not automatically publish a Docker host port.
 
 Each container accepts at most 64 simultaneous reverse-forwarded TCP connections across all its reverse listeners. Additional connections are closed. This limit is independent of the SSH channel limits.
 
 On Linux, reverse TCP ports 1-1023 require a target user with UID 0 (for example `user: root` or `user: "0"`). An empty `user` setting is also permitted when the resolved image user is root. An unresolvable user cannot authorize these ports. Port `0` and ports 1024 and above are unchanged. Windows containers do not have this restriction.
 
-<<property("impPublishHost", "string")>>
+{{% property name="impPublishHost" typeJSON="{\"title\":\"string\"}" %}}
 If this property is set, only the IMP port `8683` is published with a dynamically allocated host port in addition to being exposed on the container network. Other ports declared with the image's `EXPOSE` instruction are not published automatically.
 
 At this address Bifröst will then connect to the published IMP port. The value is not passed to the Docker daemon as a host-interface binding; the daemon chooses the publish interface according to its own defaults. This property is static and does not support template evaluation.
 
-!!! warning
-     To set this property makes only sense as long you have a firewall in place, which prevents external attackers to connect to the host ports, and you have no other choice. Usually Bifröst can connect via the container networks to IMP directly (see [`networks`](#property-networks)).
+> [!WARNING]
+>  To set this property makes only sense as long you have a firewall in place, which prevents external attackers to connect to the host ports, and you have no other choice. Usually Bifröst can connect via the container networks to IMP directly (see [`networks`](#property-networks)).
+>
 
 This is usually required, if you run Bifröst on a Docker/Podman for Desktop installation (such as on Windows or macOS) where the Docker daemon does not run on the host directly, but inside a virtual machine.
 
-<<property("cleanOrphan", "bool", template_context="../context/container.md", default=True)>>
+{{% property name="cleanOrphan" typeJSON="{\"title\":\"bool\"}" templateContext="../context/container.md" templateTitle="Container" defaultJSON="true" %}}
 Unscoped automatic orphan scans are currently disabled by the service: a flow label alone does not prove runtime ownership, particularly after configuration changes or a restart. `cleanOrphan` does not authorize removing another instance's or an unassigned session's container. Cleanup through a known session owner remains active. Verify and reconcile truly orphaned containers manually.
 
-## Execution lifecycle and upgrades
+## Execution lifecycle and upgrades {#execution-lifecycle-and-upgrades}
 
 Docker containers created by the current version carry the labels `org.engity.bifroest/execution-lifecycle=execution-id-v1` and `org.engity.bifroest/imp-protocol-revision=2`. These declare the execution-lifecycle and IMP protocol revisions assigned when the container was created; they do not verify the actual IMP binary, whether it is running or whether an execution is reachable. Bifröst uses a unique execution ID to route signals and exit statuses to the correct command and supervises the command's process tree.
 
@@ -219,26 +226,27 @@ On Linux, execution-scoped signaling requires Linux kernel 5.3 or later for `pid
 
 Containers without matching declared lifecycle and IMP protocol revisions cannot be reused. A missing IMP protocol revision is treated as revision 1. A normal login rejects reuse without deleting the container, even when automatic cleanup is allowed. For sessions with a known, retained runtime owner, housekeeping proactively disposes known incompatible sessions as a whole, even if still active and not expired, including their environments. Unassigned or unproven sessions are not cleaned through a newly configured provider. This includes Docker sessions after a process restart without a supported ownership proof. Preserve them for operator review and follow the [upgrade contract](../../setup/upgrade.md#existing-sessions-no-import). Invalid metadata or failed inspections also require operator review. Session storage is deleted only after the required cleanup succeeds and its retention period has elapsed.
 
-!!! warning
-    Removing the container can destroy container-local data and anonymous volumes. Back up anything you need before upgrading or allowing disposal; metadata alone is not a guarantee that the container or its data will be preserved.
+> [!WARNING]
+> Removing the container can destroy container-local data and anonymous volumes. Back up anything you need before upgrading or allowing disposal; metadata alone is not a guarantee that the container or its data will be preserved.
+>
 
-## Preparation Processes {: #preparationProcesses }
+## Preparation Processes { #preparationProcesses }
 
 If events about preparation processes are emitted by this environment, they are picked up by connections (like [SSH](../connection/ssh.md#preparationMessages)) and handled.
 
 The docker environment emits the following processes:
 
-### `pull-image` {: #preparationProcess-pull-image }
+### `pull-image` { #preparationProcess-pull-image }
 
 In cases an [image](#property-image) needs to be pulled, either it does not exist or [`imagePullPolicy`](#property-imagePullPolicy) is to [`always`](../data-type.md#pull-policy), the image pull process starts. As this will block the user interaction with its session, this process event is emitted. It makes it possible to show the progress of download to the user.
 
-#### Properties
+#### Properties {#properties}
 
-<<property("image", "string", id_prefix="preparationProcess-pull-image-", heading=5)>>
+{{% property name="image" typeJSON="{\"title\":\"string\"}" idPrefix="preparationProcess-pull-image-" heading="5" %}}
 Holds the tag of the image to be downloaded.
 
 
-## Examples {: #examples}
+## Examples { #examples}
 
 1. Simple:
    ```yaml
@@ -281,8 +289,8 @@ Holds the tag of the image to be downloaded.
    imagePullCredentials: "{{ env `MY_GREAT_SECRET` }}"
    ```
 
-## Compatibility
+## Compatibility {#compatibility}
 
-| <<dist("linux")>> | <<dist("darwin")>> | <<dist("windows")>> |
+| {{% dist os="linux" %}} | {{% dist os="darwin" %}} | {{% dist os="windows" %}} |
 | - | - | - |
-| <<compatibility_editions(True,True,"linux")>> | <<compatibility_editions(True,None,"darwin")>> | <<compatibility_editions(True,None,"windows")>> |
+| {{< compatibility-editions generic="true" extended="true" os="linux" >}} | {{< compatibility-editions generic="true" extended="none" os="darwin" >}} | {{< compatibility-editions generic="true" extended="none" os="windows" >}} |

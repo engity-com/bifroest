@@ -1,0 +1,16 @@
+[
+  {
+    "tag": "v1.0.0",
+    "manifest_sha256": "b7fe05252e8de6e8191103da0e41d7f2d3f4b6eb1191a5b5a66de1966ff1af5d",
+    "published_assets": 65,
+    "packages": 14,
+    "sources": 0
+  },
+  {
+    "tag": "v1.1.2",
+    "manifest_sha256": "c4c956948592bc912c45915346c4a73487a91997454a8c888bb266fa30c1e1e0",
+    "published_assets": 187,
+    "packages": 54,
+    "sources": 2
+  }
+]

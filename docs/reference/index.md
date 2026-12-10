@@ -1,9 +1,12 @@
 ---
 description: Reference of Bifröst, how it can be configured and operated.
+title: Introduction
+heading_title: Introduction
+heading_id: introduction
+linkTitle: Reference
 ---
-# Introduction
 
-## Concept
+## Concept {#concept}
 
 Bifröst does have the following important entities:
 
@@ -19,9 +22,10 @@ Bifröst does have the following important entities:
 
 6. [**Configuration tests**](testing/index.md) check how flow requirements, identity mapping and environment settings work together for a request. They use the same configuration you intend to deploy, with supplied authentication results and account facts. No login or session is started.
 
-## Next topics
+## Next topics {#next-topics}
 
 1. [Installation](../setup/index.md)
 2. [Configuration](configuration.md)
 3. [Command line interface (CLI)](cli/index.md)
 4. [Testing configurations](testing/index.md) and the [first-test guide](../guides/testing.md)
+5. [Transports](transports/index.md)

@@ -1,0 +1,41 @@
+{{- $command := .Get "command" -}}
+{{- $prefix := replace $command " " "-" -}}
+{{- with .Get "flagPrefix" }}{{ $prefix = . }}{{ end -}}
+{{- $flagsLink := .Get "flagsLink" | default (printf "#%s-flags" $prefix) -}}
+{{- $parts := split $command " " -}}
+{{- $result := "[`bifroest`](/reference/cli/index.md)" -}}
+{{- if .Get "remote" }}{{ $result = printf "%s [`@target`](/reference/cli/management.md#select-a-target)" $result }}{{ end -}}
+{{- range $index, $part := $parts -}}
+  {{- if eq $index (sub (len $parts) 1) -}}
+    {{- $result = printf "%s `%s`" $result $part -}}
+  {{- else -}}
+    {{- $parent := printf "/reference/cli/%s" (delimit (first (add $index 1) $parts) "/") -}}
+    {{- $target := printf "%s/index.md" $parent -}}
+    {{- if not ($.Page.Site.GetPage $parent) }}{{ $target = printf "/reference/cli/%s/index.md#%s" (delimit (first $index $parts) "/") $part }}{{ end -}}
+    {{- $result = printf "%s [`%s`](%s)" $result $part $target -}}
+  {{- end -}}
+{{- end -}}
+{{- $arguments := .Get "arguments" | default "[flags]" -}}
+{{- $links := dict -}}
+{{- with .Get "argumentLinksJSON" }}{{ $links = transform.Unmarshal (dict "format" "json") . }}{{ end -}}
+{{- $tokens := findRE `\[flags\]|\[@target\]|<[A-Za-z][A-Za-z0-9-]*>|\[[A-Za-z][A-Za-z0-9-]*\]|--[A-Za-z][A-Za-z0-9.-]*` $arguments | uniq -}}
+{{- /* Tokenize before rendering. HTML/Markdown inserted for an earlier token
+     must never be treated as another invocation argument. */ -}}
+{{- range $index, $token := $tokens }}{{ $arguments = replace $arguments $token (printf "\x1e%d\x1e" $index) }}{{ end -}}
+{{- range $index, $token := $tokens -}}
+  {{- $rendered := "" -}}
+  {{- if eq $token "[flags]" -}}
+    {{- $rendered = printf "\\[[`flags`](%s)\\]" $flagsLink -}}
+  {{- else if eq $token "[@target]" -}}
+    {{- $rendered = "\\[[`@target`](/reference/cli/management.md#select-a-target)\\]" -}}
+  {{- else if hasPrefix $token "--" -}}
+    {{- $rendered = printf "[`%s`](#%s-flag-%s)" $token $prefix (strings.TrimPrefix "--" $token) -}}
+  {{- else -}}
+    {{- $name := strings.Trim $token "[]<>" -}}
+    {{- $link := index $links $name | default (printf "#argument-%s" $name) -}}
+    {{- $rendered = printf "\\[[`%s`](%s)\\]" $name $link -}}
+    {{- if hasPrefix $token "<" }}{{ $rendered = printf "&lt;[`%s`](%s)&gt;" $name $link }}{{ end -}}
+  {{- end -}}
+  {{- $arguments = replace $arguments (printf "\x1e%d\x1e" $index) $rendered -}}
+{{- end -}}
+{{- printf "%s %s\n{.cli-syntax}\n" $result $arguments | safeHTML -}}

@@ -1,0 +1,8 @@
+{
+  "linux": true,
+  "darwin": true,
+  "windows": true,
+  "local": true,
+  "remote": false,
+  "direct_ssh": false
+}

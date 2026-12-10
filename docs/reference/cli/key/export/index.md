@@ -1,12 +1,14 @@
 ---
 description: Export SSH public keys, certificate authorities and host trust entries.
+title: bifroest key export
+heading_title: bifroest key export
+heading_id: bifroest-key-export
+linkTitle: export
 ---
-
-# `bifroest key export`
 
 Export public SSH trust material. The selected subcommand determines which identity supplies the public key and how the result is formatted.
 
-## Commands
+## Commands {#commands}
 
 | Command | Purpose |
 | --- | --- |
@@ -16,7 +18,7 @@ Export public SSH trust material. The selected subcommand determines which ident
 
 With the local or integrated CLI, `--output` selects a file on the CLI machine. Direct SSH writes stdout only. Remote export uses existing configured keys and requires `access.keys.read`. Private identities stay on their source machine.
 
-## Examples
+## Examples {#examples}
 
 * [Configure encrypted evidence](../../../../guides/evidence.md) with a dedicated recipient public key.
 * [Configure certificate authentication](../../../environment/ssh.md#openssh-certificate-authentication) using exported CA and host keys.

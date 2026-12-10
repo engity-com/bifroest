@@ -1,16 +1,19 @@
 ---
-description: Export configured public SSH identities, certificate authorities and active host keys through a separate management flow.
+description: Export configured public SSH identities, certificate authorities and
+  active host keys through a separate management flow.
+title: Remote public-key export
+heading_title: Export server public keys remotely
+heading_id: export-server-public-keys-remotely
+linkTitle: Remote public-key export
 ---
-
-# Export server public keys remotely
 
 This Linux example configures a certificate-authenticated SSH gateway and a separate management flow. An administrator exports the gateway's existing public identities to a workstation. Private keys stay on their source machines. Management access also permits session disconnection and disposal; it is not read-only.
 
 Start with an installed [Bifröst host](../setup/index.md), separate login keys for the administrator and `alice`, and an OpenSSH target for `alice` at `target.example.org`. Obtain the target host keys through a trusted provisioning channel. The first management connection also needs an independently trusted Bifröst host-key entry; remote key export cannot establish its own initial host trust.
 
-## Examples
+## Examples {#examples}
 
-### Configure the management and gateway flows
+### Configure the management and gateway flows {#configure-the-management-and-gateway-flows}
 
 1. Provision these public files on the Bifröst host:
 
@@ -24,7 +27,7 @@ Start with an installed [Bifröst host](../setup/index.md), separate login keys 
 
 2. Configure the Bifröst host:
 
-    ```yaml title="Bifröst host: /etc/engity/bifroest/configuration.yaml"
+    ```yaml {title="Bifröst host: /etc/engity/bifroest/configuration.yaml"}
     flows:
       - name: administration
         requirement:
@@ -61,7 +64,7 @@ Start with an installed [Bifröst host](../setup/index.md), separate login keys 
 
 4. After provisioning Bifröst's host key in the workstation's `~/.ssh/known_hosts`, add the login alias:
 
-    ```sshconfig title="Administrator workstation: ~/.ssh/config"
+    ```sshconfig {title="Administrator workstation: ~/.ssh/config"}
     Host bifroest-admin
         HostName bifroest.example.org
         User management
@@ -69,11 +72,11 @@ Start with an installed [Bifröst host](../setup/index.md), separate login keys 
         UserKnownHostsFile ~/.ssh/known_hosts
     ```
 
-### Export the running server's public keys
+### Export the running server's public keys {#export-the-running-servers-public-keys}
 
 1. Export the gateway's CA and subject public identity:
 
-    ```shell title="Administrator workstation"
+    ```shell {title="Administrator workstation"}
     bifroest @bifroest-admin key export ca gateway --output gateway-ca.pub
     bifroest @bifroest-admin key export public gateway --output gateway-subject.pub
     ```
@@ -82,7 +85,7 @@ Start with an installed [Bifröst host](../setup/index.md), separate login keys 
 
 2. Export Bifröst's active host keys, labeling them with its externally used address:
 
-    ```shell title="Administrator workstation"
+    ```shell {title="Administrator workstation"}
     bifroest @bifroest-admin key export host \
       --address bifroest.example.org \
       --output bifroest-known-hosts
@@ -90,11 +93,11 @@ Start with an installed [Bifröst host](../setup/index.md), separate login keys 
 
     Use `--force` only when replacing an existing workstation output file is intended. Server trust files are maintained through normal configuration management.
 
-### Use a standard SSH client
+### Use a standard SSH client {#use-a-standard-ssh-client}
 
 1. Use the same management authorization and trusted host key with a standard SSH client:
 
-    ```shell title="Administrator workstation"
+    ```shell {title="Administrator workstation"}
     ssh management@bifroest.example.org 'key export ca gateway' > gateway-ca.pub
     ssh management@bifroest.example.org 'key export public gateway' > gateway-subject.pub
     ssh management@bifroest.example.org 'key export host --address=bifroest.example.org' > bifroest-known-hosts
@@ -102,7 +105,7 @@ Start with an installed [Bifröst host](../setup/index.md), separate login keys 
 
     Supply the login identity or agent required by that SSH client. Direct SSH writes public exports to stdout; choose the workstation destination through the SSH client's output redirection.
 
-## Next steps
+## Next steps {#next-steps}
 
 * [Key reference](../reference/cli/key/index.md) documents per-command arguments and invocation modes.
 * [Management permissions](../reference/environment/management.md#configuration) describes the separate access controls.

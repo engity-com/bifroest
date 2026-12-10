@@ -1,26 +1,28 @@
 ---
 description: How to access context information about an user's connection within Bifröst.
+title: Connection
+heading_title: Context Connection
+heading_id: context-connection
+linkTitle: Connection
 ---
-
-# Context Connection
 
 Information about the incoming connection, available as `.connection`.
 
-## Properties
+## Properties {#properties}
 
-<<property("id", "string")>>
+{{% property name="id" typeJSON="{\"title\":\"string\"}" %}}
 
 The connection UUID, distinct from the session ID.
 
-<<property("transport", "string")>>
+{{% property name="transport" typeJSON="{\"title\":\"string\"}" %}}
 
 Incoming transport: `ssh` or `http`.
 
-<<property("remote", "Remote", "remote.md")>>
+{{% property name="remote" typeJSON="{\"title\":\"Remote\",\"ref\":\"remote.md\"}" %}}
 
 The requesting username and direct peer IP address.
 
-<<property("http", "object", optional=True)>>
+{{% property name="http" typeJSON="{\"title\":\"object\"}" optional=true %}}
 
 Present for HTTP and null for SSH:
 

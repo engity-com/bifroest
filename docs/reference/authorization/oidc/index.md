@@ -1,12 +1,14 @@
 ---
 description: Choose an OpenID Connect login flow for SSH and browser access.
+title: OpenID Connect (OIDC) authorization
+heading_title: OpenID Connect (OIDC) authorization
+heading_id: openid-connect-oidc-authorization
+linkTitle: OIDC
 ---
-
-# OpenID Connect (OIDC) authorization
 
 Authenticates users through an external [identity provider (IdP)](https://openid.net/developers/how-connect-works/). MFA and passkeys remain with the IdP; Bifröst's [environment](../../environment/index.md) determines where the session runs.
 
-## Choose a flow
+## Choose a flow {#choose-a-flow}
 
 | | [Authorization Code](authorization-code.md) | [Device Authorization](device-authorization.md) |
 | --- | --- | --- |
@@ -19,9 +21,9 @@ Authorization Code can offer security advantages with a suitable setup; neither 
 
 For a complete setup, see the [OIDC login guide](../../../guides/oidc/index.md).
 
-## Examples
+## Examples {#examples}
 
-### Authorization Code {: #authorization-code }
+### Authorization Code { #authorization-code }
 
 Enable the [HTTP connection](../../connection/http/index.md) and register its `/login/callback` URL at the IdP.
 
@@ -35,7 +37,7 @@ scopes: [ openid, profile, offline_access ]
 
 [Authorization Code properties and examples](authorization-code.md)
 
-### Device Authorization {: #device-auth }
+### Device Authorization { #device-auth }
 
 Enable Device Authorization for the IdP client. SSH does not need a Bifröst HTTP listener.
 

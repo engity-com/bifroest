@@ -1,0 +1,371 @@
+baseURL: https://bifroest.engity.org/
+title: Engity's Bifröst
+copyright: Copyright © 2024-2026 <a href="https://engity.com">Engity GmbH</a>
+locale: en-US
+relativeURLs: true
+resourceDir: ../../var/docs/resources
+disableKinds: [taxonomy, term, RSS]
+enableRobotsTXT: false
+
+module:
+  imports:
+    - path: github.com/pgsty/oink
+  mounts:
+    # Treat existing index.md files as branch bundles without renaming them
+    # or changing the repository's links to their source files.
+    - source: ..
+      target: content
+      files: ["! index.md", "! **/index.md", "! assets/**", "! layouts/**", "*.md", "**/*.md", "_content.gotmpl"]
+    - source: ../index.md
+      target: content/_index.md
+    - source: ../community/index.md
+      target: content/community/_index.md
+    - source: ../formats/index.md
+      target: content/formats/_index.md
+    - source: ../guides/index.md
+      target: content/guides/_index.md
+    - source: ../guides/oidc/index.md
+      target: content/guides/oidc/_index.md
+    - source: ../guides/saml/index.md
+      target: content/guides/saml/_index.md
+    - source: ../reference/index.md
+      target: content/reference/_index.md
+    - source: ../reference/auditlog/index.md
+      target: content/reference/auditlog/_index.md
+    - source: ../reference/auditlog/remote-targets/index.md
+      target: content/reference/auditlog/remote-targets/_index.md
+    - source: ../reference/authorization/index.md
+      target: content/reference/authorization/_index.md
+    - source: ../reference/authorization/oidc/index.md
+      target: content/reference/authorization/oidc/_index.md
+    - source: ../reference/cli/index.md
+      target: content/reference/cli/_index.md
+    - source: ../reference/cli/audit/index.md
+      target: content/reference/cli/audit/_index.md
+    - source: ../reference/cli/flow/index.md
+      target: content/reference/cli/flow/_index.md
+    - source: ../reference/cli/id/index.md
+      target: content/reference/cli/id/_index.md
+    - source: ../reference/cli/key/index.md
+      target: content/reference/cli/key/_index.md
+    - source: ../reference/cli/key/export/index.md
+      target: content/reference/cli/key/export/_index.md
+    - source: ../reference/cli/key/import/index.md
+      target: content/reference/cli/key/import/_index.md
+    - source: ../reference/cli/metrics/index.md
+      target: content/reference/cli/metrics/_index.md
+    - source: ../reference/cli/recording/index.md
+      target: content/reference/cli/recording/_index.md
+    - source: ../reference/cli/service/index.md
+      target: content/reference/cli/service/_index.md
+    - source: ../reference/cli/session/index.md
+      target: content/reference/cli/session/_index.md
+    - source: ../reference/connection/index.md
+      target: content/reference/connection/_index.md
+    - source: ../reference/connection/http/index.md
+      target: content/reference/connection/http/_index.md
+    - source: ../reference/context/index.md
+      target: content/reference/context/_index.md
+    - source: ../reference/environment/index.md
+      target: content/reference/environment/_index.md
+    - source: ../reference/session/index.md
+      target: content/reference/session/_index.md
+    - source: ../reference/templating/index.md
+      target: content/reference/templating/_index.md
+    - source: ../reference/testing/index.md
+      target: content/reference/testing/_index.md
+    - source: ../reference/transports/tls/index.md
+      target: content/reference/transports/tls/_index.md
+    - source: ../setup/index.md
+      target: content/setup/_index.md
+    - source: ../../internal/docsite/testdata/content
+      target: content
+    - source: ../layouts
+      target: layouts
+    - source: ../data
+      target: data
+    - source: ../assets
+      target: assets
+    - source: ../assets/icon.svg
+      target: assets/brand/icon.svg
+    - source: ../assets/favicon.svg
+      target: assets/brand/favicon.svg
+    - source: ../assets/logo-with-text.svg
+      target: assets/brand/logo-with-text.svg
+    - source: ../assets/social-banner.png
+      target: assets/brand/social-banner.png
+    - source: ../../contrib
+      target: assets/repository/contrib
+    - source: ../../source-bundle.md
+      target: assets/repository/source-bundle.md
+    - source: ../../LICENSE
+      target: assets/repository/LICENSE
+    - source: ../../CODE_OF_CONDUCT.md
+      target: assets/repository/CODE_OF_CONDUCT.md
+    - source: ../assets
+      target: static/assets
+      files: ["! css/**", "! icons/**", "! js/**"]
+    - source: ../assets/favicon.svg
+      target: static/favicon.svg
+    - source: ../assets/legacy-redirects.js
+      target: assets/js/legacy-redirects.js
+    - source: ../assets/upgrade.js
+      target: assets/js/upgrade.js
+
+markup:
+  goldmark:
+    renderer:
+      unsafe: true
+    parser:
+      attribute:
+        block: true
+  tableOfContents:
+    startLevel: 2
+    endLevel: 6
+
+outputs:
+  home: [HTML]
+  section: [HTML]
+  page: [HTML]
+
+menus:
+  main:
+    - identifier: home
+      name: Home
+      # Relative here: Hugo prefixes root-relative menu URLs before OINK
+      # resolves them, which would otherwise duplicate a release/PR base path.
+      url: ./
+      weight: 10
+      params:
+        icon: &home-icon fa-solid fa-house
+    - identifier: getting-started
+      name: Getting started
+      pageRef: /setup
+      weight: 20
+      params:
+        icon: &getting-started-icon fa-solid fa-rocket
+    - identifier: reference
+      name: Reference
+      pageRef: /reference
+      weight: 30
+      params:
+        icon: &reference-icon fa-solid fa-book
+    - identifier: formats
+      name: File formats
+      pageRef: /formats
+      weight: 40
+      params:
+        icon: &formats-icon fa-solid fa-file-code
+    - identifier: community
+      name: Community
+      pageRef: /community
+      weight: 50
+      params:
+        icon: &community-icon fa-solid fa-people-group
+
+# Native page parameters: suppress automatic child-page summaries everywhere
+# and share page icons between native sidebar rows and generated dropdowns.
+cascade:
+  - params:
+      no_list: true
+  - target:
+      path: /
+    params:
+      icon: *home-icon
+  - target:
+      path: /setup
+    params:
+      icon: *getting-started-icon
+  - target:
+      path: /reference
+    params:
+      icon: *reference-icon
+  - target:
+      path: /formats
+    params:
+      icon: *formats-icon
+  - target:
+      path: /community
+    params:
+      icon: *community-icon
+  - target:
+      path: /concept
+    params:
+      icon: fa-solid fa-diagram-project
+  - target:
+      path: /usecases
+    params:
+      icon: fa-solid fa-compass
+  - target:
+      path: /choosing-bifroest
+    params:
+      icon: fa-solid fa-scale-balanced
+  - target:
+      path: /guides
+    params:
+      icon: fa-solid fa-route
+  - target:
+      path: /setup/operations
+    params:
+      icon: fa-solid fa-gears
+  - target:
+      path: /setup/upgrade
+    params:
+      icon: fa-solid fa-arrow-up
+  - target:
+      path: /security
+    params:
+      icon: fa-solid fa-shield-halved
+  - target:
+      path: /legal/license
+    params:
+      icon: fa-solid fa-scale-balanced
+  - target:
+      path: /reference/configuration
+    params:
+      icon: fa-solid fa-sliders
+  - target:
+      path: /reference/connection
+    params:
+      icon: fa-solid fa-plug
+  - target:
+      path: /reference/transports
+    params:
+      icon: fa-solid fa-shield-halved
+  - target:
+      path: /reference/transports/tls
+    params:
+      icon: false
+  - target:
+      path: /reference/flow
+    params:
+      icon: fa-solid fa-diagram-project
+  - target:
+      path: /reference/authorization
+    params:
+      icon: fa-solid fa-key
+  - target:
+      path: /reference/environment
+    params:
+      icon: fa-solid fa-server
+  - target:
+      path: /reference/session
+    params:
+      icon: fa-solid fa-desktop
+  - target:
+      path: /reference/auditlog
+    params:
+      icon: fa-solid fa-clipboard-check
+  - target:
+      path: /reference/monitoring
+    params:
+      icon: fa-solid fa-chart-line
+  - target:
+      path: /reference/testing
+    params:
+      icon: fa-solid fa-vial
+  - target:
+      path: /reference/cli
+    params:
+      icon: fa-solid fa-terminal
+  - target:
+      path: /reference/templating
+    params:
+      icon: fa-solid fa-code
+  - target:
+      path: /reference/context
+    params:
+      icon: fa-solid fa-cubes
+  - target:
+      path: /reference/data-type
+    params:
+      icon: fa-solid fa-shapes
+  - target:
+      path: /reference/housekeeping
+    params:
+      icon: fa-solid fa-broom
+  - target:
+      path: /reference/alternatives
+    params:
+      icon: fa-solid fa-code-compare
+  - target:
+      path: /formats/container
+    params:
+      icon: fa-solid fa-box-open
+  - target:
+      path: /formats/audit
+    params:
+      icon: fa-solid fa-file-shield
+  - target:
+      path: /formats/recording
+    params:
+      icon: fa-solid fa-film
+  - target:
+      path: /formats/cast
+    params:
+      icon: fa-solid fa-play
+  - target:
+      path: /formats/audit-vectors
+    params:
+      icon: fa-solid fa-list-check
+  - target:
+      path: /formats/recording-vectors
+    params:
+      icon: fa-solid fa-list-ol
+  - target:
+      path: /navigation/link-7
+    params:
+      icon: fa-solid fa-circle-exclamation
+  - target:
+      path: /navigation/link-8
+    params:
+      icon: fa-solid fa-comments
+  - target:
+      path: /community/contributing
+    params:
+      icon: fa-solid fa-code-pull-request
+  - target:
+      path: /community/code-of-conduct
+    params:
+      icon: fa-solid fa-handshake
+
+params:
+  description: Flexible SSH server and gateway with configurable authorization and session environments.
+  github_repo: https://github.com/engity-com/bifroest
+  github_project_repo: https://github.com/engity-com/bifroest
+  github_branch: main
+  github_subdir: docs
+  # Hugo's dependency module is below docs/, but Edit/History link to the
+  # physical source files in docs/ rather than to the mounted filenames.
+  path_base_for_github_subdir:
+    from: '^.*/docs/'
+    to: ''
+  version_menu: Documentation versions
+  versions:
+    - name: Latest stable
+      version: latest
+      url: https://bifroest.engity.org/
+  offline_search: true
+  offline_search_index: content
+  logo: brand/icon.svg
+  # Display the existing vector lettering through its named SVG view, without
+  # duplicating/redrawing artwork or including the crest a second time.
+  wordmark: assets/logo-with-text.svg#wordmark
+  images: [assets/social-banner.png]
+  social:
+    twitter: ENGITY_com
+  footer_center_info: |-
+    [Legal Notice](https://engity.com/legal-notice/) · [License](/legal/license.md) ·
+    [GitHub](https://github.com/engity-com/bifroest/) · [LinkedIn](https://www.linkedin.com/company/engity/)\
+    Made possible by [our contributors](https://github.com/engity-com/bifroest/graphs/contributors), [Hugo](https://gohugo.io/), and the [OINK theme](https://oink.pgsty.com/).
+  ui:
+    docs_sidebar_root: section
+    docs_section: navigation
+    sidebar_root_menu: false
+    dark_mode: true
+    preset: slate
+    footer_style: slim
+    toc_taxonomies: false
+    quick_links: []
+    page_context_menu:
+      assistant_links: false

@@ -1,0 +1,25 @@
+sections:
+  - type: hero
+    partial: bifroest/home-hero.html
+    id: engitys-bifrost
+    eyebrow: SSH server & gateway · Your identities · Your environments
+    lead: Connect standard SSH clients or an optional browser terminal to hosts, containers, Kubernetes Pods and private SSH servers.
+    actions:
+      - label: Get started
+        url: setup/
+        icon: fa-solid fa-rocket
+        style: primary
+      - label: Use cases
+        url: usecases/
+        icon: fa-solid fa-compass
+        style: ghost
+      - label: Guides
+        url: guides/
+        icon: fa-solid fa-route
+        style: ghost
+    detail:
+      label: Compare Bifröst with OpenSSH, Warpgate and Teleport
+      url: choosing-bifroest/
+  - type: markdown
+    id: product-details
+    partial: bifroest/home-content.html

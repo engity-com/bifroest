@@ -1,12 +1,14 @@
 ---
 description: Find Bifröst commands, their arguments, and local or remote usage.
+title: Command line interface (CLI)
+heading_title: Command line interface (CLI)
+heading_id: command-line-interface-cli
+linkTitle: Command line interface
 ---
-
-# Command line interface (CLI)
 
 Use `bifroest` to run the server, inspect its state, manage SSH keys, and work with signed audit journals and session recordings.
 
-## Find a command
+## Find a command {#find-a-command}
 
 | Command | Purpose |
 | --- | --- |
@@ -24,7 +26,7 @@ Use `bifroest` to run the server, inspect its state, manage SSH keys, and work w
 
 Each executable command's reference documents its syntax, arguments, flags, output, examples and availability.
 
-## Choose how to call it
+## Choose how to call it {#choose-how-to-call-it}
 
 * **On the Bifröst host:** `bifroest session ls` reads the configured local storage.
 * **From an administrator's workstation:** `bifroest @bifroest-admin session ls` uses the integrated SSH client.
@@ -33,20 +35,20 @@ Each executable command's reference documents its syntax, arguments, flags, outp
 
 Read [Invocation and data sources](usage.md) for configuration paths and the difference between an execution mode and a file input. [Remote access](management.md) documents SSH targets, authentication and client settings.
 
-## General flags {: #general-flags }
+## General flags { #general-flags }
 
 The executable's general flags are:
 
-* [`--help`](usage.md#flag-help){: #flag-help }
-* [`--log.level`](usage.md#flag-log.level){: #flag-log.level }
-* [`--log.format`](usage.md#flag-log.format){: #flag-log.format }
-* [`--log.colorMode`](usage.md#flag-log.colorMode){: #flag-log.colorMode }
+* [`--help`](usage.md#flag-help)<span id="flag-help"></span>
+* [`--log.level`](usage.md#flag-log.level)<span id="flag-log.level"></span>
+* [`--log.format`](usage.md#flag-log.format)<span id="flag-log.format"></span>
+* [`--log.colorMode`](usage.md#flag-log.colorMode)<span id="flag-log.colorMode"></span>
 
 Command-specific flags such as `--format`, `--configuration` and `--output` are documented on the commands that accept them. Direct SSH uses the server's log settings.
 
 For more background, see [Output and errors](output.md) and [Trust and verification](verification.md).
 
-## Examples
+## Examples {#examples}
 
 For a complete setup followed by actual commands, choose an end-to-end guide:
 

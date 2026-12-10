@@ -1,0 +1,8 @@
+{{- $tag := .Get "tag" | default "" -}}
+{{- if strings.Contains $tag "*" -}}
+  {{- $version := "" -}}
+  {{- with .Page.Site.Params.bifroest_release }}{{ $version = strings.TrimPrefix "v" .version }}{{ end -}}
+  {{- if and $version (ne $tag "*") }}{{ $version = printf "-%s" $version }}{{ end -}}
+  {{- $tag = replace $tag "*" $version -}}
+{{- end -}}
+{{- printf "ghcr.io/engity-com/bifroest%s" (cond (ne $tag "") (printf ":%s" $tag) "") | safeHTML -}}

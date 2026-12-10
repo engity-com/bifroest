@@ -1,0 +1,17 @@
+{{- $packaging := .Get "packaging" -}}
+{{- $support := .Page.Site.Params.bifroest_support -}}
+<div class="td-table-scroll" tabindex="0" role="region" aria-label="Platform compatibility">
+<table data-kind="compatibility_matrix"><thead><tr><th>Architecture</th><th>Linux</th><th>macOS</th><th>Windows</th></tr></thead><tbody>
+{{- range $arch := slice "386" "amd64" "armv6" "armv7" "arm64" "riscv64" -}}
+<tr><th><code>{{ $arch }}</code></th>
+{{- range $os := slice "linux" "darwin" "windows" -}}
+  {{- $states := dict "generic" "none" "extended" "none" -}}
+  {{- range where (where $support "os" $os) "architecture" $arch -}}
+    {{- if or (ne $packaging "image") .image }}{{ $states = merge $states (dict .edition "true") }}{{ end -}}
+  {{- end -}}
+  <td>{{ partial "bifroest/editions.html" (dict "page" $.Page "os" $os "generic" $states.generic "extended" $states.extended) }}</td>
+{{- end -}}
+</tr>
+{{- end -}}
+</tbody></table>
+</div>

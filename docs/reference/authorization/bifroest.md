@@ -1,30 +1,32 @@
 ---
 toc_depth: 4
 description: Authorize certificate-based delegation from another Bifröst instance.
+title: Bifröst
+heading_title: Bifröst authorization
+heading_id: bifrost-authorization
+linkTitle: Bifröst
 ---
-
-# Bifröst authorization
 
 Authorizes access delegated by another Bifröst instance. This authorization accepts only OpenSSH user certificates carrying Bifröst's signed delegation evidence. Password and keyboard-interactive authentication are always rejected.
 
-## Properties
+## Properties {#properties}
 
-<<property("type", "Authorization Type", default="bifroest", required=True)>>
+{{% property name="type" typeJSON="{\"title\":\"Authorization Type\"}" required=true defaultJSON="\"bifroest\"" %}}
 Has to be set to `bifroest` to enable Bifröst delegation authorization.
 
-<<property("trustedUserCAs", "Public Keys", "../data-type.md#public-keys")>>
+{{% property name="trustedUserCAs" typeJSON="{\"title\":\"Public Keys\",\"ref\":\"../data-type.md#public-keys\"}" %}}
 OpenSSH public keys of the immediately upstream Bifröst certificate authorities. At least this property or [`trustedUserCAsFile`](#property-trustedUserCAsFile) is required.
 
-<<property("trustedUserCAsFile", ref("File Path", "../data-type.md#file-path", ref("Public Keys", "../data-type.md#public-keys")))>>
+{{% property name="trustedUserCAsFile" typeJSON="{\"title\":\"File Path\",\"ref\":\"../data-type.md#file-path\",\"args\":[{\"title\":\"Public Keys\",\"ref\":\"../data-type.md#public-keys\"}]}" %}}
 Same as [`trustedUserCAs`](#property-trustedUserCAs), but loaded from one file when the authorization is initialized. Both properties can be used together. A configured file must exist, contain at least one valid public key, and be no larger than 4 MiB.
 
-<<property("audiences", "list of strings")>>
+{{% property name="audiences" typeJSON="{\"title\":\"list of strings\"}" %}}
 Accepted delegation audiences. If omitted, only the name of the local flow is accepted. An explicitly configured non-empty list replaces that default; an explicitly empty list is invalid.
 
-<<property("maxCertificateValidity", "Duration", "../data-type.md#duration", default="15m")>>
+{{% property name="maxCertificateValidity" typeJSON="{\"title\":\"Duration\",\"ref\":\"../data-type.md#duration\"}" defaultJSON="\"15m\"" %}}
 Maximum interval from the evidence issuance time to the certificate's immutable `ValidBefore` boundary. Certificates exceeding this limit are rejected.
 
-## Validation
+## Validation {#validation}
 
 The presented credential has to satisfy all of these conditions:
 
@@ -39,19 +41,19 @@ The presented credential has to satisfy all of these conditions:
 
 The evidence is verified again after the client proves possession of the certificate subject key. No session is created before that proof succeeds.
 
-## Context
+## Context {#context}
 
 This authorization produces a context of type [Authorization Bifröst](../context/authorization.md#bifroest).
 
-## Examples
+## Examples {#examples}
 
-### Entry Gateway to Target Gateway {: #example-entry-gateway-to-target-gateway }
+### Entry Gateway to Target Gateway { #example-entry-gateway-to-target-gateway }
 
 **Bifröst A** sits between the Internet and the internal network. It authenticates `alice` with `simple`; internal **Bifröst B** is not Internet-accessible and trusts delegations from A.
 
 1. Configure A:
 
-    ```yaml title="/etc/engity/bifroest/configuration.yaml"
+    ```yaml {title="/etc/engity/bifroest/configuration.yaml"}
     flows:
       - name: to-target
         authorization:
@@ -73,11 +75,12 @@ This authorization produces a context of type [Authorization Bifröst](../contex
               permit-agent-forwarding: ""
     ```
 
-    !!! warning
-         The plain password is only for this minimal example. Use a password hash or another authorization in production.
+    > [!WARNING]
+    >  The plain password is only for this minimal example. Use a password hash or another authorization in production.
+    >
 
 2. Configure B with an existing local `alice` account:
-    ```yaml title="/etc/engity/bifroest/configuration.yaml"
+    ```yaml {title="/etc/engity/bifroest/configuration.yaml"}
     flows:
       - name: from-entry
         authorization:
@@ -107,8 +110,9 @@ This authorization produces a context of type [Authorization Bifröst](../contex
       to-target
     ```
 
-    !!! note
-         `bifroest key export ca` creates A's missing CA without creating a `.pub` companion file. The same CA is used when A starts.
+    > [!NOTE]
+    >  `bifroest key export ca` creates A's missing CA without creating a `.pub` companion file. The same CA is used when A starts.
+    >
 
 6. To trust the CA of A, run on B:
     ```shell
@@ -128,8 +132,8 @@ This authorization produces a context of type [Authorization Bifröst](../contex
 
 B verifies A's CA signature, the `from-entry` audience, the signed evidence and possession of A's persistent `client-key`.
 
-## Compatibility
+## Compatibility {#compatibility}
 
-| <<dist("linux")>> | <<dist("darwin")>> | <<dist("windows")>> |
+| {{% dist os="linux" %}} | {{% dist os="darwin" %}} | {{% dist os="windows" %}} |
 | - | - | - |
-| <<compatibility_editions(True,True,"linux")>> | <<compatibility_editions(True,None,"darwin")>> | <<compatibility_editions(True,None,"windows")>> |
+| {{< compatibility-editions generic="true" extended="true" os="linux" >}} | {{< compatibility-editions generic="true" extended="none" os="darwin" >}} | {{< compatibility-editions generic="true" extended="none" os="windows" >}} |

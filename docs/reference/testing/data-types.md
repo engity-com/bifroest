@@ -1,9 +1,11 @@
 ---
 description: Shared value types used by Lua test declarations, input and results.
 toc_depth: 2
+title: Data types
+heading_title: Data types
+heading_id: data-types
+linkTitle: Data types
 ---
-
-# Data types
 
 These types describe values used by the [Lua API](lua.md), not classes to
 instantiate. Object properties are documented on their owning reference pages.
@@ -17,13 +19,13 @@ Fixture strings and object keys must be valid UTF-8. Malformed byte sequences
 are rejected before JSON conversion, not replaced or normalized. Valid Unicode,
 including an explicitly supplied replacement character (`�`), is preserved.
 
-## Architecture selector {: #architecture-selector }
+## Architecture selector { #architecture-selector }
 
 A case-sensitive binary architecture identifier, such as `amd64`, `arm64` or
 `armv7`. Its string form matches `[a-z0-9][a-z0-9_-]{0,31}`.
 It selects the Bifröst binary, not the target or SSH client architecture.
 
-## Authentication method {: #authentication-method }
+## Authentication method { #authentication-method }
 
 A string selecting the authentication path: `password`, `keyboard-interactive`
 or `oidc`. The permitted transport/authorizer combinations are documented under
@@ -32,7 +34,7 @@ or `oidc`. The permitted transport/authorizer combinations are documented under
 An omitted or explicitly empty request method uses `password`. That default
 does not enable OIDC. The calculated result always contains the effective method.
 
-## Authentication mode {: #authentication-mode }
+## Authentication mode { #authentication-mode }
 
 A string describing how an authentication assumption supplies an identity:
 
@@ -46,13 +48,13 @@ Local assumptions default to `post-authentication`. Successful OIDC assumptions
 must explicitly select `verified-oidc`. Results contain the effective mode.
 See [test input](input.md#property-authentication) for the corresponding data.
 
-## Authentication outcome {: #authentication-outcome }
+## Authentication outcome { #authentication-outcome }
 
 `allow` assumes authentication succeeded; `deny` assumes it failed. This string
 is an input observation, not the expected overall [Decision](#decision).
 Even after `allow`, flow matching, identity mapping and target rules must succeed.
 
-## Data value {: #data-value }
+## Data value { #data-value }
 
 | Type | Meaning and example |
 | --- | --- |
@@ -74,13 +76,13 @@ distinct from explicit `null`. Ordinary Lua tables can build declarations and
 generate cases; use `object`/`list` for fixture data and composite assertions so
 their intended shape is explicit.
 
-## Decision {: #decision }
+## Decision { #decision }
 
 A calculated result string: `selected` when the supported selection steps
 succeeded, otherwise `deny`. There is no `allow` decision. Selection is not a
 login or complete access authorization; see [scope](index.md#scope).
 
-## Name {: #name }
+## Name { #name }
 
 A suite or test name, represented as a case-sensitive string of 1–80 Unicode
 code points. It accepts printable letters, numbers and combining marks, plus
@@ -98,14 +100,14 @@ Qualified `suite/test` names must be unique across platform-matching suites;
 mutually exclusive platform variants may share names. Filters use regular
 expressions, so escape metacharacters when matching names literally.
 
-## OS selector {: #os-selector }
+## OS selector { #os-selector }
 
 A case-sensitive binary operating-system identifier, such as `linux`, `darwin`
 or `windows`. Its string form matches `[a-z0-9][a-z0-9_-]{0,31}`.
 The selector-only group `unix` means exactly Linux and macOS.
 It selects the Bifröst binary and does not emulate another OS.
 
-## Requesting name {: #requesting-name }
+## Requesting name { #requesting-name }
 
 The requested login name as a UTF-8 string, unchanged by matching. This is not
 a suite/test [Name](#name), an authenticated identity or a target account.
@@ -117,7 +119,7 @@ a suite/test [Name](#name), an authenticated identity or a target account.
 
 Missing/null is not an empty name. Names are not trimmed.
 
-## Server authority {: #server-authority }
+## Server authority { #server-authority }
 
 A server host with an optional numeric port, represented as a string such as
 `app.example.org:8443` or `[2001:db8::1]:8443`. Ports range from 1 to 65,535;
@@ -127,14 +129,14 @@ fragment is not accepted. This is an authority, not a URL or the remote client's
 See [request normalization](requests.md#canonical-result) for canonical host
 and HTTPS origin values. An omitted port means the default HTTPS port, 443.
 
-## SID {: #sid }
+## SID { #sid }
 
 A canonically spelled Windows security identifier, represented as a string,
 for example `S-1-5-21-1-2-3-1001`. Account and group facts must use their actual
 respective identifiers within the fixture; display names are not SID aliases.
 Supplying a SID does not query or create a Windows account or group.
 
-## Slug {: #slug }
+## Slug { #slug }
 
 A case-sensitive string: `""` for the root, or one/two segments separated by
 `/`, for example `Work` or `servers/Work`. Each segment contains 1–64 ASCII
@@ -142,17 +144,17 @@ letters, digits or hyphens. The exact first segments `login`, `assets` and `api`
 are reserved. Leading/trailing slashes, empty segments and URL-encoded aliases
 are not accepted; the value is not URL-decoded.
 
-## Transport {: #transport }
+## Transport { #transport }
 
 The request transport string: `ssh` or `http`. An omitted transport uses `ssh`;
 other values, including an explicitly empty string, are errors.
 
-## Unix ID {: #unix-id }
+## Unix ID { #unix-id }
 
 A Lua integer in the range 0–4,294,967,295, used for a Unix UID or GID.
 A float such as `1001.0` is not an integer ID. Windows SIDs are a separate type.
 
-## UTC timestamp {: #utc-timestamp }
+## UTC timestamp { #utc-timestamp }
 
 A string in RFC 3339 UTC form ending in `Z`, for example
 `"2030-01-01T00:00:00Z"`. Non-UTC spellings are rejected. Raw OIDC `exp`/`iat`
@@ -160,7 +162,7 @@ claims, when included, are interpreted as whole Unix seconds. The resulting
 instants must exactly match the metadata timestamps; matching only the seconds
 component of a fractional metadata timestamp is not enough.
 
-## Version selector {: #version-selector }
+## Version selector { #version-selector }
 
 A string matching the Bifröst binary's version:
 

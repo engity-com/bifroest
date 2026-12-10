@@ -1,12 +1,15 @@
 ---
-description: Understand producer trust, verification scopes, key files and protected export destinations.
+description: Understand producer trust, verification scopes, key files and protected
+  export destinations.
+title: Trust and verification
+heading_title: Trust and verification
+heading_id: trust-and-verification
+linkTitle: Trust and verification
 ---
-
-# Trust and verification
 
 Audit and Recording commands verify signed evidence without changing its originals or creating a missing signing identity. Their reference pages specify whether they read a configured repository, a copied file or downloaded evidence.
 
-## Trust a producer
+## Trust a producer {#trust-a-producer}
 
 A valid signature proves cryptographic consistency. To establish **who produced the evidence**, the verifier needs an independently trusted signing identity.
 
@@ -20,7 +23,7 @@ The producer ID is a 64-hex identifier of the signing key. Obtain it from [`audi
 
 `recording inspect` can report untrusted self-consistency explicitly. Recording export/play accept `--allowUntrusted` as an explicit alternative to producer trust; it cannot be combined with an expected producer ID. Normal verification requires trusted evidence.
 
-## Outer and full verification
+## Outer and full verification {#outer-and-full-verification}
 
 | Scope | What is verified |
 | --- | --- |
@@ -31,7 +34,7 @@ Clear journals and Recordings can be fully verified without a decryption key. En
 
 Signing, SSH-login and encryption keys have different roles. The recipient private key belongs on the verification workstation; only its public key is configured on the server. An SSH authentication agent does not decrypt evidence. Follow [the encrypted-evidence guide](../../guides/evidence.md) for a complete setup.
 
-## Key-file requirements
+## Key-file requirements {#key-file-requirements}
 
 Loaded signing and decryption private keys must be regular, non-symlink files with exactly one hard link and a size of at most **1 MiB**:
 
@@ -40,7 +43,7 @@ Loaded signing and decryption private keys must be regular, non-symlink files wi
 
 Configured local commands do not regenerate a missing signing key. For supported audit commands, an explicit trusted producer ID permits verification without opening that signing private key. Recording selection by local auditlog name instead uses its configured identity; copied-file and remote selectors accept external producer trust as documented.
 
-## Complete evidence and live reads
+## Complete evidence and live reads {#complete-evidence-and-live-reads}
 
 An offline audit source needs the **complete journal**, including `<root>/<producer-id>/head.cbor`, all required sealed segments and any active segment. Remote delivery targets store sealed segments rather than a complete journal; a single delivered segment is not an audit CLI source. Recordings are independently sealed `.bcast` or `.becast` originals.
 
@@ -48,7 +51,7 @@ Audit commands can run while the service keeps writing. Events added during the 
 
 Verification of large journals may require temporary disk space. Use a private temporary location outside the source repositories. An unsuitable or unwritable temporary location causes verification to fail. Treat files left after a forcibly interrupted verification as sensitive and remove them only after confirming that the operation has ended.
 
-## Protected destinations
+## Protected destinations {#protected-destinations}
 
 Export files must be outside managed journal, Recording and filesystem session-storage directories. Destination checks protect the loaded configuration, signing identities, referenced encryption public keys, SFTP known-hosts files and SFTP identities, as well as supplied decryption identities. They cover active configured entries beyond the selected sources, including their Recording repositories, and apply with `--force`.
 
@@ -62,7 +65,7 @@ Named output requires an existing immediate parent directory. An existing destin
 
 A shell redirection using `>` can truncate its destination **before Bifröst starts**. Command-side checks cannot undo that truncation. Choose a separate destination, and use the command's `--output` option when saving an export. Protect managed paths against concurrent untrusted writers; the filesystem is part of the trusted boundary.
 
-## Exported views
+## Exported views {#exported-views}
 
 Audit JSON Lines are derived, unsigned views. By default, event fields contain only `name`, optional `domain` and `outcome`, accompanied by timestamps and origin metadata. A redacted export does not redact the underlying clear `.baudit` journal. Recording exports contain the full, never-redacted signed Cast. Even public metadata can be sensitive.
 

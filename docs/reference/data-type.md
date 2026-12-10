@@ -1,16 +1,18 @@
 ---
 description: A collection of simple data-types used within Bifröst.
 toc_depth: 2
+title: Data type
+heading_title: Data types
+heading_id: data-types
 ---
 
-## Arch (Architecture) {: #arch }
+## Arch (Architecture) { #arch }
 Represents an architecture. Here are all values supported where also a distribution of Bifröst is available for. See [distributions](../setup/index.md#downloads) for available values.
 
-# Data types
 
 A collection of simple data-types used within Bifröst. More complex ones are defined on their dedicated pages.
 
-## Authorized Keys
+## Authorized Keys {#authorized-keys}
 
 These are usually files in the home directory of each user, located at `~/.ssh/authorized_keys`. These files are in the format:
 ```text
@@ -39,16 +41,17 @@ Bifröst supports the following OpenSSH `authorized_keys` options:
 
 Options not listed above are not supported. A key entry using an unsupported option, such as `tunnel`, `user-rc`, `x11-forwarding`, `no-touch-required`, or `verify-required`, is rejected instead of being treated as unrestricted. `principals` without `cert-authority` is also rejected.
 
-!!! warning
-     Environment variables can change how commands and shells behave. Only configure `environment=` values that you trust, especially variables such as `PATH`, shell startup variables, or dynamic-loader settings.
+> [!WARNING]
+>  Environment variables can change how commands and shells behave. Only configure `environment=` values that you trust, especially variables such as `PATH`, shell startup variables, or dynamic-loader settings.
+>
 
-### Examples
+### Examples {#examples}
 ```text
 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC80lm5FQbbyRUut6RwZJRbxTLO3W4f08ITDi9fA3+jx me@foo.tld
 ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQDIGYzqJpPf3shQVGo98xMdl5S4LJmWme3i+sPcYseRrKziAWWGc8xzLUGnRwVe5X5v7J+IaHZ0dpnelylbnDwEvQTX+8gZybcL8RpS6u5dKqmKTv12SqcucpGStQ3O0Ec3MnRKEeMoJXIdqIVxuXxC8863H42KzkBvDjZn4qasF8IOVpGSC4+i93bNKScN6epQYzKcPCmZSSAnZJPgih0y1Z6+yNOJd+6PAFXmhBOh7yU0Ypne9szj/6o3YrPuNUj762CZyjg7ivQI/DvxwnUA2X8dnb2pyD4CGrr6YduWMl2xqUEDerNVaPc+I63QR8gIUYYmAs5uQwrDI4U0aWpC7erLMsNRa8C+YUdX+rV2+lJWSH8/k2NGrT1FoG5PWHmZTIe4juKIlAArzDAE6shauM3j4b4YLhly6mySXxT9m+EPtcrZjdEg76/0FylFUH70dx0Wf7lt50cLQIoXCJVovp/w95J6FVMYACl1y/sbDzmirg2PQkqkrr3MZnNY88jI/OuyZYAHNIjMkbriaFIkFBK4epGhsIIpsArPS8ZGZTQNBrrYWF+pf8JvJ1NaoLP+JKUP/A7l1KsqCKK3sWIRY7u8n8McK0VQMig4duHHtZ+aUGhZd/+m19UG1gg7QPUffZQM0RIPWWcsklrmlvzBqVcxgHXkZOoFqzc9WyewWQ== me-legacy@foo.tld
 ```
 
-## Docker Pull Credentials
+## Docker Pull Credentials {#docker-pull-credentials}
 To pull from an OCI/Docker image registry there can be credentials required. In these cases usually they have to be provided in this format.
 
 Bifröst accept them in the following formats:
@@ -61,7 +64,7 @@ Bifröst accept them in the following formats:
     2. put into `{"auth":"<encoded bare auth token>"}` JSON and
     3. finally base64 URL encoded by Bifröst. -> result will be as 1.
 
-## DSA Restriction
+## DSA Restriction {#dsa-restriction}
 Can be one of:
 
 * `none`
@@ -70,17 +73,17 @@ Can be one of:
 * `at-least-2048-bits`
 * `at-least-3072-bits`
 
-## Duration
+## Duration {#duration}
 A duration of time of [Go flavor](https://pkg.go.dev/time#ParseDuration). Examples: `300ms`, `6s`, `5m`, `12h` or combined `12h5m6s300ms`.
 
-## ED25519 Restriction
+## ED25519 Restriction {#ed25519-restriction}
 Can be one of:
 
 * `none`
 * `all`
 * `at-least-256-bits`
 
-## ECDSA Restriction
+## ECDSA Restriction {#ecdsa-restriction}
 Can be one of:
 
 * `none`
@@ -89,7 +92,7 @@ Can be one of:
 * `at-least-384-bits`
 * `at-least-521-bits`
 
-## Enforceable {: #enforceable }
+## Enforceable { #enforceable }
 
 `Enforceable<T>` adds an optional server-enforced value to type `T`. Without a
 prefix, the user may change the value. Prefix it with `!` to prevent changes.
@@ -100,50 +103,50 @@ The marker is read after template evaluation, so templates can decide whether
 to enforce the value. The remaining value follows the inner type's rules.
 Quote YAML values starting with `!` so they are not interpreted as tags.
 
-## Environment Variable Name {: #environment-variable-name }
+## Environment Variable Name { #environment-variable-name }
 The name of an environment variable. It has to fulfill the portable ASCII pattern `[A-Za-z_][A-Za-z0-9_]*`.
 
-## Environment Variables {: #environment-variables }
+## Environment Variables { #environment-variables }
 A map from [Environment Variable Name](#environment-variable-name) keys to string values. Values can use the template context documented by the property accepting this data type and cannot contain NUL characters.
 
-## Flow Name
+## Flow Name {#flow-name}
 Identifies flows. It has to fulfill the regular expression `[a-z][a-z0-9]+`.
 
-## File Mode
+## File Mode {#file-mode}
 The permissions to access a file in octal notation. See [Oracles documentation](https://docs.oracle.com/cd/E19504-01/802-5750/6i9g464pv/index.html) for more details.
 
-## File Path
+## File Path {#file-path}
 A location of a file on the local file system. Like `/foo/bar`
 
-## GID {: #gid }
+## GID { #gid }
 The identifier of a local group: a `uint32` on Linux, or a textual local SAM group [SID](https://en.wikipedia.org/wiki/Security_Identifier) on Windows (not an Active Directory object GUID).
 
-## Host
+## Host {#host}
 Represents a host(-name), which can be either an [IPv4](https://en.wikipedia.org/wiki/IPv4), [IPv6](https://en.wikipedia.org/wiki/IPv6) or [DNS name](https://en.wikipedia.org/wiki/Domain_Name_System).
 
-## IP Address or Network {: #ip-address-or-network }
+## IP Address or Network { #ip-address-or-network }
 
 A numeric IPv4 or IPv6 address, or a network in [CIDR notation](https://en.wikipedia.org/wiki/Classless_Inter-Domain_Routing). DNS names, ports, wildcards and IPv6 zone identifiers are not supported.
 
 Examples: `127.0.0.1`, `::1`, `192.0.2.0/24`, `2001:db8::/32`. IPv6 addresses are written without brackets.
 
-## Kubeconfig
+## Kubeconfig {#kubeconfig}
 Configuration file in YAML format that defines how to access a Kubernetes cluster. See [official Kubernetes documentation](https://kubernetes.io/docs/concepts/configuration/organize-cluster-access-kubeconfig/) for more details.
 
-## Log Color Mode
+## Log Color Mode {#log-color-mode}
 Can be one of:
 
 * `auto`
 * `always`
 * `never`
 
-## Log Format
+## Log Format {#log-format}
 Can be one of:
 
 * `text`
 * `json`
 
-## Log Level
+## Log Level {#log-level}
 Can be one of:
 
 * `TRACE`
@@ -153,22 +156,22 @@ Can be one of:
 * `ERROR`
 * `FATAL`
 
-## Net Address
+## Net Address {#net-address}
 Socket address in format <code>\[&lt;[Host](#host)&gt;]:&lt;port&gt;</code>.
 
-## Os (Operating System) {: #os }
+## Os (Operating System) { #os }
 Represents an operating system. Here are all values supported where also a distribution of Bifröst is available for. See [distributions](../setup/index.md#downloads) for available values.
 
-## Password
+## Password {#password}
 Represents an encoded or plain password that can be evaluated if it does match a requested one.
 
-## Password Type
+## Password Type {#password-type}
 Can be one of:
 
 * `plain`
 * `bcrypt`
 
-## Public Keys
+## Public Keys {#public-keys}
 
 A string containing one or more OpenSSH public-key lines. Empty lines and lines beginning with `#` are ignored. Unlike [Authorized Keys](#authorized-keys), these lines cannot contain options. Certificate-authority configuration also rejects certificate lines because each trust anchor must be a plain public key.
 
@@ -177,17 +180,17 @@ ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI... organization-user-ca
 ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAACAQ... legacy-user-ca
 ```
 
-## Pull Policy
+## Pull Policy {#pull-policy}
 Can be one of:
 
 * `ifAbsend`: The resource (e.g. an image) is pulled only if it is not already present locally.
 * `always`: Everytime a context is crated (for example a new environment) the latest version of the resource will be pulled from the remote registry (for example an image). It does not matter if the resource does already exist or not. No matter if the resource (like images) is based on digest or of the digest is the same, the digest is the same, the corresponding sub-resources will not be pulled.
 * `never`: The resource (like an image) has to be present. Otherwise, the process will fail.
 
-## Regex
+## Regex {#regex}
 Regular expression of [Go flavor](https://pkg.go.dev/regexp). You can play around with it at [regex.com](https://regex101.com/r/fRdVOl/1).
 
-## RememberMe {: #rememberme }
+## RememberMe { #rememberme }
 
 Controls whether a client may be remembered for future logins without repeating password/MFA authentication.
 
@@ -202,7 +205,7 @@ Aliases: `false`, `off`, `no`, `0`, and empty mean `forbidden`; `true`, `on`, `y
 
 In the browser, use **Remember this browser**. For SSH, send `REMEMBER_ME=true` or `REMEMBER_ME=false`, for example `ssh -o SetEnv=REMEMBER_ME=true user@host`. This controls future access, not the current authentication. `enforced` ignores opt-out. Logout, revocation, session expiry and current access restrictions still apply.
 
-## RSA Restriction
+## RSA Restriction {#rsa-restriction}
 Can be one of:
 
 * `none`
@@ -212,7 +215,7 @@ Can be one of:
 * `at-least-3072-bits`
 * `at-least-4096-bits`
 
-## SSH Ciphers
+## SSH Ciphers {#ssh-ciphers}
 Can be one of:
 
 * `aes128-cbc`
@@ -227,7 +230,7 @@ Can be one of:
 * `aes128-gcm@openssh.com`
 * `aes256-gcm@openssh.com`
 
-## SSH Key Exchange
+## SSH Key Exchange {#ssh-key-exchange}
 Can be one of:
 
 * `diffie-hellman-group1-sha1`
@@ -243,7 +246,7 @@ Can be one of:
 * `diffie-hellman-group-exchange-sha256`
 * `mlkem768x25519-sha256`
 
-## SSH Message Authentication
+## SSH Message Authentication {#ssh-message-authentication}
 Can be one of:
 
 * `hmac-sha1`
@@ -253,13 +256,13 @@ Can be one of:
 * `hmac-sha2-256-etm@openssh.com`
 * `hmac-sha2-512-etm@openssh.com`
 
-## SSH Public Key
+## SSH Public Key {#ssh-public-key}
 The public variant of an [SSH keypair](https://wiki.archlinux.org/title/SSH_keys) of a user.
 
 Please refer to the [good documentation at GitHub how to create SSH (public) keys](https://docs.github.com/de/authentication/connecting-to-github-with-ssh/generating-a-new-ssh-key-and-adding-it-to-the-ssh-agent).
 
-## UID {: #uid }
+## UID { #uid }
 The identifier of a local user: a `uint32` on Linux, or a textual local SAM user [SID](https://en.wikipedia.org/wiki/Security_Identifier on Windows (not an Active Directory object GUID).
 
-## URL
+## URL {#url}
 Represents a classical [URL](https://en.wikipedia.org/wiki/URL) to reference resources (for example) in the internet, like [https://bifroest.engity.org](https://bifroest.engity.org).

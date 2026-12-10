@@ -1,9 +1,11 @@
 ---
 title: SAML login
-description: Set up SAML login for SSH and the WebUI with signed assertions and group-based access.
+description: Set up SAML login for SSH and the WebUI with signed assertions and group-based
+  access.
+heading_title: SAML login
+heading_id: saml-login
+linkTitle: SAML login
 ---
-
-# SAML login
 
 Sign in through your identity provider, then open a session with a normal SSH client or the WebUI. This example uses SAML 2.0 and runs the session in Docker.
 
@@ -11,13 +13,13 @@ Using Google Workspace? Follow [SSH SSO with Google Workspace and SAML](google-s
 
 Using Microsoft Entra ID? Follow [SSH SSO with Microsoft Entra ID and SAML](entra-id-saml-ssh.md) for a local HTTPS example with app-role-based access.
 
-## Prerequisites
+## Prerequisites {#prerequisites}
 
 * A Linux [Bifröst host service](../../setup/linux.md#installation) with access to Docker.
 * A domain pointing to Bifröst, with TCP port 443 reachable for ACME.
 * A SAML 2.0 provider with a group you want to allow.
 
-## 1. Register the IdP application {: #idp-application }
+## 1. Register the IdP application { #idp-application }
 
 Use these settings, substituting your own domain:
 
@@ -32,11 +34,11 @@ Use these settings, substituting your own domain:
 
 Enable the app for the intended accounts. Export the IdP's XML metadata, including its signing certificates, to `/etc/engity/bifroest/idp-metadata.xml`.
 
-## 2. Configure Bifröst {: #configuration }
+## 2. Configure Bifröst { #configuration }
 
 Merge this into your host configuration. Replace the domain, ACME contact, metadata file and allowed group.
 
-```yaml title="/etc/engity/bifroest/configuration.yaml"
+```yaml {title="/etc/engity/bifroest/configuration.yaml"}
 tls:
   default:
     acme:
@@ -71,9 +73,9 @@ flows:
 
 (Re)start Bifröst to apply the configuration. Choose `maxAuthenticationAge` for your deployment; `8h` is an explicit example, not a default. SAML provides no browserless refresh or automatic detection of later IdP account/group changes.
 
-## 3. Sign in {: #sign-in }
+## 3. Sign in { #sign-in }
 
-### Via SSH {: #sign-in-via-ssh }
+### Via SSH { #sign-in-via-ssh }
 
 ```sh
 ssh gateway.example.org 'id -u'
@@ -85,7 +87,7 @@ ssh gateway.example.org 'id -u'
 
 The command should print `1000`. Never approve a login link sent by someone else.
 
-### Via WebUI {: #sign-in-via-webui }
+### Via WebUI { #sign-in-via-webui }
 
 1. Open `https://gateway.example.org/#Shell` and choose **SAML**.
 2. Sign in at your IdP in the automatically opened tab. If popups are blocked, use the displayed login link.
@@ -93,7 +95,7 @@ The command should print `1000`. Never approve a login link sent by someone else
 
 Keep the login in the original browser profile and keep the original tab open; reloading it loses the pending login.
 
-## Alternatives
+## Alternatives {#alternatives}
 
 | Need | Change |
 | --- | --- |
@@ -101,7 +103,7 @@ Keep the login in the original browser profile and keep the original tab open; r
 | No separate metadata file | Use inline XML or direct IdP settings with [`idp`](../../reference/authorization/saml.md#property-idp) instead of `idpFile`. |
 | IdP requires signed requests | Configure a dedicated [SP signing certificate and key](../../reference/authorization/saml.md#property-signingCertificateFile). |
 
-## Troubleshooting
+## Troubleshooting {#troubleshooting}
 
 | Problem | Check |
 | --- | --- |
@@ -109,7 +111,7 @@ Keep the login in the original browser profile and keep the original tab open; r
 | SAML response is rejected | Registered ACS URL and SP Entity ID, signed assertion, public port/prefix, TLS and system clock |
 | IdP login succeeds, access denied | The `Groups` mapping, exact group value and environment's `loginAllowed` rule |
 
-## Next steps
+## Next steps {#next-steps}
 
 * [SAML reference](../../reference/authorization/saml.md#access-and-logout) covers authentication lifetimes and logout.
 * [Docker reference](../../reference/environment/docker.md) explains workload privileges and isolation.

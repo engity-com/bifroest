@@ -1,12 +1,14 @@
 ---
 description: Inspect Bifröst sessions and remotely disconnect or dispose of them.
+title: bifroest session
+heading_title: bifroest session
+heading_id: bifroest-session
+linkTitle: session
 ---
-
-# `bifroest session`
 
 Inspect session metadata: identity, requesting user, flow, lifecycle state and timestamps. A Bifröst session can be reused by multiple SSH connections; this listing is not a process or network-connection list.
 
-## Commands
+## Commands {#commands}
 
 | Command | Purpose |
 | --- | --- |
@@ -19,6 +21,6 @@ Local inspection reads configured filesystem session storage. Remote queries use
 
 Session control is available through `@target` or direct management SSH and requires `sessions.disconnect` or `sessions.dispose`. These rights apply across flows but do not imply `sessions.read`. A command cannot target its own executing management session.
 
-## Examples
+## Examples {#examples}
 
 [Manage a Bifröst host remotely](../../../guides/management.md) sets up a local-account flow and a separate administration connection, then uses `session ls` to find the workload session.

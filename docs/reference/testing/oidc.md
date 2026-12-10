@@ -1,8 +1,11 @@
 ---
-description: Properties of an assumed OIDC identity, including OAuth token, ID token and UserInfo data.
+description: Properties of an assumed OIDC identity, including OAuth token, ID token
+  and UserInfo data.
+title: OIDC data
+heading_title: OIDC data
+heading_id: oidc
+linkTitle: OIDC data
 ---
-
-# OIDC data {: #oidc }
 
 An OIDC test supplies the identity and data that authentication should be
 assumed to have returned. You can then test rules such as principal mapping
@@ -17,105 +20,105 @@ no data is copied between them or inferred from the requesting name.
 See [OIDC authorization](../authorization/oidc/index.md) for product configuration
 and [request methods](requests.md#authentication-methods) for SSH/HTTP eligibility.
 
-## Properties
+## Properties {#properties}
 
-<<property("issuer", "URL", "../data-type.md#url", required=True, heading=3)>>
+{{% property name="issuer" typeJSON="{\"title\":\"URL\",\"ref\":\"../data-type.md#url\"}" heading="3" required=true %}}
 The HTTPS issuer. It must exactly match the configured flow's issuer after
 supported template evaluation. An unrelated issuer is an error.
 
-<<property("subject", "string", required=True, heading=3)>>
+{{% property name="subject" typeJSON="{\"title\":\"string\"}" heading="3" required=true %}}
 The assumed authenticated subject (`sub`). This starts as the identity's
 principal; configured principal mapping can change the principal, not this subject.
 
-<<property("token", "OAuth token or null", "#token", optional=True, heading=3)>>
+{{% property name="token" typeJSON="{\"title\":\"OAuth token or null\",\"ref\":\"#token\"}" heading="3" optional=true %}}
 The OAuth token data. Supply an object when the rule needs token fields, or
 `null` for known absence. If omitted, token data is unknown and errors when read.
 
-<<property("idToken", "ID token or null", "#id-token", optional=True, heading=3)>>
+{{% property name="idToken" typeJSON="{\"title\":\"ID token or null\",\"ref\":\"#id-token\"}" heading="3" optional=true %}}
 The verified ID-token data to assume. When `retrieveIdToken` is enabled, the
 observation must be supplied even if principal mapping does not read it.
 See [visibility and absence](#visibility) for when `null` is accepted.
 
-<<property("userInfo", "UserInfo or null", "#user-info", optional=True, heading=3)>>
+{{% property name="userInfo" typeJSON="{\"title\":\"UserInfo or null\",\"ref\":\"#user-info\"}" heading="3" optional=true %}}
 The UserInfo data to assume. Enabled `retrieveUserInfo` requires an object:
 `null` is not a successful retrieval. With retrieval disabled, omission can
 leave this data unknown.
 
-## OAuth token {: #token }
+## OAuth token { #token }
 <span id="artifacts"></span>
 
 If an object is supplied, all properties below are required, including empty
 strings or an empty `extra` object where appropriate. This is a data record,
 not an encoded token. For policy access, see [OIDC Token context](../context/oidc-token.md).
 
-<<property("accessToken", "string", required=True, id_prefix="token-", heading=3)>>
+{{% property name="accessToken" typeJSON="{\"title\":\"string\"}" idPrefix="token-" heading="3" required=true %}}
 Synthetic access-token value.
 
-<<property("tokenType", "string", required=True, id_prefix="token-", heading=3)>>
+{{% property name="tokenType" typeJSON="{\"title\":\"string\"}" idPrefix="token-" heading="3" required=true %}}
 Token type, for example `Bearer`.
 
-<<property("refreshToken", "string", required=True, id_prefix="token-", heading=3)>>
+{{% property name="refreshToken" typeJSON="{\"title\":\"string\"}" idPrefix="token-" heading="3" required=true %}}
 Synthetic refresh-token value; use `""` when empty. No refresh is performed.
 
-<<property("expiry", "UTC timestamp", "data-types.md#utc-timestamp", required=True, id_prefix="token-", heading=3)>>
+{{% property name="expiry" typeJSON="{\"title\":\"UTC timestamp\",\"ref\":\"data-types.md#utc-timestamp\"}" idPrefix="token-" heading="3" required=true %}}
 Assumed expiry metadata. It is not checked as proof of token validity.
 
-<<property("extra", "Object", "lua.md#function-object", required=True, id_prefix="token-", heading=3)>>
+{{% property name="extra" typeJSON="{\"title\":\"Object\",\"ref\":\"lua.md#function-object\"}" idPrefix="token-" heading="3" required=true %}}
 Complete OAuth extra fields. Missing keys have the product's absent-value
 behavior rather than being invented. Use `object {}` for no extra fields.
 
-## ID token {: #id-token }
+## ID token { #id-token }
 
 All properties below are required when an object is supplied. The data describes
 an assumed verified token, not a JWT to verify. Policy access follows the
 [OIDC ID Token context](../context/oidc-id-token.md).
 
-<<property("issuer", "URL", "../data-type.md#url", required=True, id_prefix="id-token-", heading=3)>>
+{{% property name="issuer" typeJSON="{\"title\":\"URL\",\"ref\":\"../data-type.md#url\"}" idPrefix="id-token-" heading="3" required=true %}}
 Must agree with the OIDC identity's `issuer`.
 
-<<property("subject", "string", required=True, id_prefix="id-token-", heading=3)>>
+{{% property name="subject" typeJSON="{\"title\":\"string\"}" idPrefix="id-token-" heading="3" required=true %}}
 Must agree with the OIDC identity's `subject`.
 
-<<property("audience", array_ref("string"), required=True, id_prefix="id-token-", heading=3)>>
+{{% property name="audience" typeJSON="{\"title\":\"Array\",\"args\":[{\"title\":\"string\"}]}" idPrefix="id-token-" heading="3" required=true %}}
 The assumed audience list. Supplying it does not verify an actual token's audience.
 
-<<property("expiry", "UTC timestamp", "data-types.md#utc-timestamp", required=True, id_prefix="id-token-", heading=3)>>
+{{% property name="expiry" typeJSON="{\"title\":\"UTC timestamp\",\"ref\":\"data-types.md#utc-timestamp\"}" idPrefix="id-token-" heading="3" required=true %}}
 Assumed expiry time.
 
-<<property("issuedAt", "UTC timestamp", "data-types.md#utc-timestamp", required=True, id_prefix="id-token-", heading=3)>>
+{{% property name="issuedAt" typeJSON="{\"title\":\"UTC timestamp\",\"ref\":\"data-types.md#utc-timestamp\"}" idPrefix="id-token-" heading="3" required=true %}}
 Assumed issue time.
 
-<<property("nonce", "string", required=True, id_prefix="id-token-", heading=3)>>
+{{% property name="nonce" typeJSON="{\"title\":\"string\"}" idPrefix="id-token-" heading="3" required=true %}}
 Nonce metadata; supply `""` explicitly when empty.
 
-<<property("accessTokenHash", "string", required=True, id_prefix="id-token-", heading=3)>>
+{{% property name="accessTokenHash" typeJSON="{\"title\":\"string\"}" idPrefix="id-token-" heading="3" required=true %}}
 Access-token hash metadata; supply `""` explicitly when empty.
 
-<<property("claims", "Object", "lua.md#function-object", required=True, id_prefix="id-token-", heading=3)>>
+{{% property name="claims" typeJSON="{\"title\":\"Object\",\"ref\":\"lua.md#function-object\"}" idPrefix="id-token-" heading="3" required=true %}}
 The complete claims map. For example, a `preferred_username` claim can be used
 by the configured principal template. Use `object {}` when no raw claims are needed.
 
-## UserInfo {: #user-info }
+## UserInfo { #user-info }
 
 All properties below are required when an object is supplied. See
 [OIDC User Info context](../context/oidc-user-info.md) for policy access.
 
-<<property("subject", "string", required=True, id_prefix="user-info-", heading=3)>>
+{{% property name="subject" typeJSON="{\"title\":\"string\"}" idPrefix="user-info-" heading="3" required=true %}}
 Must agree with the OIDC identity's `subject`.
 
-<<property("profile", "string", required=True, id_prefix="user-info-", heading=3)>>
+{{% property name="profile" typeJSON="{\"title\":\"string\"}" idPrefix="user-info-" heading="3" required=true %}}
 Profile value; supply `""` explicitly when empty.
 
-<<property("email", "string", required=True, id_prefix="user-info-", heading=3)>>
+{{% property name="email" typeJSON="{\"title\":\"string\"}" idPrefix="user-info-" heading="3" required=true %}}
 Email value; supply `""` explicitly when empty.
 
-<<property("emailVerified", "bool", required=True, id_prefix="user-info-", heading=3)>>
+{{% property name="emailVerified" typeJSON="{\"title\":\"bool\"}" idPrefix="user-info-" heading="3" required=true %}}
 Assumed email-verification state. `false` is a value, not an omitted observation.
 
-<<property("claims", "Object", "lua.md#function-object", required=True, id_prefix="user-info-", heading=3)>>
+{{% property name="claims" typeJSON="{\"title\":\"Object\",\"ref\":\"lua.md#function-object\"}" idPrefix="user-info-" heading="3" required=true %}}
 The complete UserInfo claims map, separate from ID-token claims.
 
-## Example
+## Example {#example}
 
 This is a **value for `input.authentication`**, not a complete suite. It assumes
 the configured flow is named `primary`, uses the issuer below and enables
@@ -146,9 +149,9 @@ local authentication = object {
 ```
 
 For a complete runnable configuration and suite, see the
-<<asset_link("pkg/test/examples/oidc/README.md", "OIDC examples")>>.
+[OIDC examples]({{< repository-url file="pkg/test/examples/oidc/README.md" raw=false >}}).
 
-## Visibility and absence {: #visibility }
+## Visibility and absence { #visibility }
 
 The product's `retrieveIdToken`/`retrieveUserInfo` settings determine which data
 configuration templates can read. Supplying a hidden record does not make it
@@ -162,7 +165,7 @@ OAuth token is known absent; its token fields have no value in policy templates.
 The result exposes the [identity and authentication binding](result.md#authentication),
 not token/claim dumps. Principal mapping changes only the principal.
 
-## Consistent values and types
+## Consistent values and types {#consistent-values-and-types}
 
 Metadata and any duplicate standard claims must agree. For example, a raw
 `sub` claim cannot contradict `subject`, even when the record is hidden.
@@ -174,7 +177,7 @@ them with `1.0`, not integer `1`, in a Go template. This does not change the
 integer/float distinction in the original Lua input. Canonical metadata and
 aliases such as `accessToken`/`access_token` follow the linked context references.
 
-## Timestamps in templates {: #timestamp }
+## Timestamps in templates { #timestamp }
 
 Metadata times use the [UTC timestamp](data-types.md#utc-timestamp) type.
 Configuration templates receive time values with the supplied UTC zone.

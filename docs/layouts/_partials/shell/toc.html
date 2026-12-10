@@ -1,0 +1,11 @@
+{{- /* Narrow OINK extension: preserve the existing page-specific toc_depth
+     without copying its shell or changing the native outline runtime. */ -}}
+<div class="td-shell-toc__inner" data-proofer-ignore>
+  <div class="td-shell-toc__body" id="td-shell-toc-body">
+    {{- with .Params.toc_depth -}}
+      {{ $.Fragments.ToHTML 2 (int .) false | safeHTML }}
+    {{- else -}}
+      {{ .TableOfContents | safeHTML }}
+    {{- end -}}
+  </div>
+</div>

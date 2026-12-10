@@ -1,29 +1,31 @@
 ---
 description: Show help for Bifröst CLI commands.
+title: Help
+heading_title: bifroest --help
+heading_id: bifroest-help
+linkTitle: Help
 ---
-
-# `bifroest --help`
 
 Shows command-line help for Bifröst or for a selected command path.
 
-## Syntax
+## Syntax {#syntax}
 
-<<cli_syntax("", "[<command>...] --help", flag_prefix="help")>>
+{{% cli-syntax command="" arguments="[<command>...] --help" flagPrefix="help" %}}
 
-<<cli_syntax("", "<command>... --help", remote=True, flag_prefix="help")>>
+{{% cli-syntax command="" arguments="<command>... --help" remote=true flagPrefix="help" %}}
 
-## Arguments
+## Arguments {#arguments}
 
-### `command` {: #argument-command }
+### `command` { #argument-command }
 
 `command` is an optional sequence such as `audit verify` or `key export public`. Without it, Bifröst shows the root help.
 
-## Flags {: #help-flags }
+## Flags { #help-flags }
 
-<<flag("help", "bool", default=False, aliases=["h"], id_prefix="help-", heading=3)>>
+{{% flag name="help" typeJSON="{\"title\":\"bool\"}" idPrefix="help-" heading="3" defaultJSON="false" aliases="h" %}}
 Shows help without running the selected command. For a remote target, help describes the commands and flags available to the integrated management client and does not open an SSH connection. See [general flags](index.md#general-flags).
 
-## Examples
+## Examples {#examples}
 
 ```shell
 bifroest --help
@@ -31,6 +33,6 @@ bifroest audit verify --help
 bifroest @bifroest-admin recording play --help
 ```
 
-## Availability
+## Availability {#availability}
 
-<<cli_availability(remote=True, direct_ssh=True)>>
+{{% cli-availability remote=true direct_ssh=true %}}

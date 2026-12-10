@@ -1,13 +1,16 @@
 ---
-description: How to access context information about a simple authorization entry within Bifröst.
+description: How to access context information about a simple authorization entry
+  within Bifröst.
+title: Simple Entry
+heading_title: Context Simple Entry
+heading_id: context-simple-entry
+linkTitle: Simple Entry
 ---
-
-# Context Simple Entry
 
 Represents a record of the [Simple authorization entries](../authorization/simple.md#property-entries).
 
-## Properties
+## Properties {#properties}
 
-<<property("name", "string")>>
+{{% property name="name" typeJSON="{\"title\":\"string\"}" %}}
 
 Holds the user(name) of the successfully authorized user.

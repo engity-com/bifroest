@@ -1,17 +1,17 @@
 ---
 title: SSH SSO with Microsoft Entra ID and OIDC
-description: >-
-  Set up SSH single sign-on with Microsoft Entra ID and Bifröst using OpenID
+description: Set up SSH single sign-on with Microsoft Entra ID and Bifröst using OpenID
   Connect (OIDC). Local HTTPS example with app-role-based access control.
+heading_title: SSH SSO with Microsoft Entra ID and OIDC
+heading_id: ssh-sso-with-microsoft-entra-id-and-oidc
+linkTitle: Microsoft Entra ID
 ---
-
-# SSH SSO with Microsoft Entra ID and OIDC
 
 This **local example** allows accounts with the `Bifroest.Login` app role and
 denies accounts without it. A dummy environment prints a success message and
 exits. For the other protocol, see [Entra ID with SAML](../saml/entra-id-saml-ssh.md).
 
-## What you need
+## What you need {#what-you-need}
 
 * A [Bifröst executable](../../setup/index.md#downloads).
 * A Microsoft Entra workforce tenant, with
@@ -19,29 +19,29 @@ exits. For the other protocol, see [Entra ID with SAML](../saml/entra-id-saml-ss
   access and two test accounts.
 * Free ports `8443` and `2222`. Run only one Entra example at a time.
 
-## 1. Prepare the example {: #example-files }
+## 1. Prepare the example { #example-files }
 
 Run one of these blocks in your first terminal.
 
-### Bash
+### Bash {#bash}
 
 ```bash
 mkdir bifroest-entra-oidc
 cd bifroest-entra-oidc
 
-curl -fsSL -o configuration.yaml "<<asset_url("", True)>>contrib/examples/entra-id-oidc/configuration.yaml"
+curl -fsSL -o configuration.yaml "{{< repository-url file="" raw=true >}}contrib/examples/entra-id-oidc/configuration.yaml"
 ```
 
-### PowerShell
+### PowerShell {#powershell}
 
 ```powershell
 mkdir bifroest-entra-oidc
 cd bifroest-entra-oidc
 
-Invoke-WebRequest -OutFile configuration.yaml "<<asset_url("", True)>>contrib/examples/entra-id-oidc/configuration.yaml"
+Invoke-WebRequest -OutFile configuration.yaml "{{< repository-url file="" raw=true >}}contrib/examples/entra-id-oidc/configuration.yaml"
 ```
 
-## 2. Configure Microsoft Entra ID {: #configure-entra }
+## 2. Configure Microsoft Entra ID { #configure-entra }
 
 In the [Microsoft Entra admin center](https://entra.microsoft.com), use
 **Entra ID → App registrations → New registration**:
@@ -78,11 +78,12 @@ In the [Microsoft Entra admin center](https://entra.microsoft.com), use
    Both can authenticate at Entra; only the first receives `Bifroest.Login`
    in the ID token's `roles` claim.
 
-    !!! info
+    > [!INFO]
+    >
+    > Direct user assignments need no premium group-assignment feature. You can later [assign groups instead](https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/assign-user-or-group-access-portal) with Entra ID P1 or P2; nested groups are not supported. App roles avoid [group-claim overage](https://learn.microsoft.com/en-us/entra/identity/hybrid/connect/how-to-connect-fed-group-claims) without directory lookups.
+    >
 
-        Direct user assignments need no premium group-assignment feature. You can later [assign groups instead](https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/assign-user-or-group-access-portal) with Entra ID P1 or P2; nested groups are not supported. App roles avoid [group-claim overage](https://learn.microsoft.com/en-us/entra/identity/hybrid/connect/how-to-connect-fed-group-claims) without directory lookups.
-
-## 3. Start Bifröst {: #configuration }
+## 3. Start Bifröst { #configuration }
 
 In `configuration.yaml`, replace
 
@@ -97,12 +98,13 @@ Continue in your first terminal:
 bifroest serve --configuration configuration.yaml
 ```
 
-!!! warning "Local testing only"
-    The example uses `http.tls.dummy: true`. Never use dummy TLS in production; use [trusted TLS or ACME](../../reference/transports/tls/index.md) instead.
+> [!WARNING] Local testing only
+> The example uses `http.tls.dummy: true`. Never use dummy TLS in production; use [trusted TLS or ACME](../../reference/transports/tls/index.md) instead.
+>
 
-## 4. Log in with {: #login }
+## 4. Log in with { #login }
 
-### SSH {: #ssh-login }
+### SSH { #ssh-login }
 
 Open a second terminal:
 
@@ -121,7 +123,7 @@ Repeat with the **Bifröst test only** account in a private browser window;
 accept the local certificate warning there too. Entra accepts the login, but
 Bifröst denies access because the account lacks `Bifroest.Login`.
 
-### Browser {: #browser-login }
+### Browser { #browser-login }
 
 1. Open [127.0.0.1:8443/#Entra](https://127.0.0.1:8443/#Entra). If your browser shows a certificate warning, accept it only for this local test.
 2. Choose **OIDC**.
@@ -130,14 +132,14 @@ Bifröst denies access because the account lacks `Bifroest.Login`.
 Repeat with the **Bifröst test only** account in a private browser window to
 test denied access.
 
-## 5. Stop
+## 5. Stop {#5-stop}
 
 Press **Ctrl+C** in the Bifröst terminal.
 The downloaded configuration, SSH host key and local session state remain.
 If you are finished testing, remove the demo app registration and its
 enterprise application from Entra.
 
-## Troubleshooting
+## Troubleshooting {#troubleshooting}
 
 | Problem | Check |
 | --- | --- |
@@ -148,7 +150,7 @@ enterprise application from Entra.
 | No refresh token | Keep `offline_access` in `scopes`; use a confidential **Web** registration and allow consent. |
 | Login times out or does not finish | Start a new login. If popups are blocked, use the displayed login link; keep WebUI login in the original browser profile. |
 
-## Next steps
+## Next steps {#next-steps}
 
 * Replace `dummy` with a [workload environment](../../reference/environment/index.md), keeping the app-role access rule.
 * Use [trusted TLS or ACME](../../reference/transports/tls/index.md) and a separate production app registration with its matching callback.

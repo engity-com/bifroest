@@ -1,23 +1,26 @@
 ---
-description: Download and install Bifröst on Windows amd64 or arm64 with MSI or ZIP, including service setup and package-specific SBOMs.
+description: Download and install Bifröst on Windows amd64 or arm64 with MSI or ZIP,
+  including service setup and package-specific SBOMs.
 toc_depth: 3
+title: Windows
+heading_title: Installing Bifröst on Windows
+heading_id: installing-bifrost-on-windows
+linkTitle: Windows
 ---
-
-# Installing Bifröst on Windows
 
 Select the package matching the **native architecture of Windows**: `amd64` or `arm64`.
 
-## Editions {: #editions}
+## Editions { #editions}
 
-### Generic {: #generic}
+### Generic { #generic}
 
 Use **Generic** on Windows 10, Windows Server 2016, or later. It is available as an MSI installer or ZIP package for `amd64` and `arm64`, with no additional shared-library dependencies.
 
-### Extended {: #extended}
+### Extended { #extended}
 
 No Extended edition is distributed for Windows; use Generic. Windows local-account authentication does not need the Linux-specific PAM support provided by Extended.
 
-## Choose MSI or ZIP
+## Choose MSI or ZIP {#choose-msi-or-zip}
 
 | Format | Use it when |
 | --- | --- |
@@ -26,15 +29,24 @@ No Extended edition is distributed for Windows; use Generic. Windows local-accou
 
 Neither format needs additional shared libraries.
 
-## Packages and SBOMs {: #packages}
+## Packages and SBOMs { #packages}
 
-<<package_downloads("windows")>>
+{{< tabs group="package" label="Package formats" >}}
+{{< package-tab os="windows" format="deb" >}}
+{{< package-tab os="windows" format="rpm" >}}
+{{< package-tab os="windows" format="archlinux" >}}
+{{< package-tab os="windows" format="apk" >}}
+{{< package-tab os="windows" format="pkg" >}}
+{{< package-tab os="windows" format="msi" >}}
+{{< package-tab os="windows" format="tgz" >}}
+{{< package-tab os="windows" format="zip" >}}
+{{< /tabs >}}
 
-Downloads and SBOMs show **Generic | Extended**. MSI and ZIP have their own inventories. Verify your download with [the SHA-256 checksums](<<release_asset_url("bifroest-checksums.txt")>>).
+Downloads and SBOMs show **Generic | Extended**. MSI and ZIP have their own inventories. Verify your download with [the SHA-256 checksums]({{< release-asset file="bifroest-checksums.txt" >}}).
 
-## MSI installation
+## MSI installation {#msi-installation}
 
-1. **Download and verify the MSI** for your Windows architecture using the [packages above](#packages) and the release's [SHA-256 checksums](<<release_asset_url("bifroest-checksums.txt")>>).
+1. **Download and verify the MSI** for your Windows architecture using the [packages above](#packages) and the release's [SHA-256 checksums]({{< release-asset file="bifroest-checksums.txt" >}}).
 
 2. **Open the installer and choose its scope:**
 
@@ -55,7 +67,7 @@ Downloads and SBOMs show **Generic | Extended**. MSI and ZIP have their own inve
 
 5. **Use Windows-managed uninstall or maintenance.** Use **Windows Settings → Apps** or the MSI maintenance wizard; do not remove its service separately with the CLI. Configuration is preserved. If Windows reports a service as marked for deletion, close Services and other tools holding its service handle.
 
-## Manual ZIP installation
+## Manual ZIP installation {#manual-zip-installation}
 
 The following fresh-install example uses **Generic on amd64** and an existing local user, not a domain account. Select the arm64 package above for native ARM64 Windows. Read the [upgrade notes](upgrade.md) before replacing an existing installation.
 
@@ -64,11 +76,11 @@ Do not use these service-install/remove commands for an MSI-managed installation
 1. **Prepare Windows and open an elevated PowerShell window.** Use an existing local account.
    **Port 22 must be free** before starting Bifröst. Keep another way to access the machine while replacing an existing SSH server.
 
-2. **Download, verify and extract the ZIP.** Check it against the release's [SHA-256 checksums](<<release_asset_url("bifroest-checksums.txt")>>) before extracting it:
+2. **Download, verify and extract the ZIP.** Check it against the release's [SHA-256 checksums]({{< release-asset file="bifroest-checksums.txt" >}}) before extracting it:
 
     ```powershell
     $archive = Join-Path $env:TEMP 'bifroest-windows-amd64-generic.zip'
-    Invoke-WebRequest -Uri '<<release_asset_url("bifroest-windows-amd64-generic.zip")>>' -OutFile $archive
+    Invoke-WebRequest -Uri '{{< release-asset file="bifroest-windows-amd64-generic.zip" >}}' -OutFile $archive
     New-Item -ItemType Directory -Force 'C:\Program Files\Engity\Bifroest' | Out-Null
     Expand-Archive -LiteralPath $archive -DestinationPath 'C:\Program Files\Engity\Bifroest'
     ```
@@ -77,7 +89,7 @@ Do not use these service-install/remove commands for an MSI-managed installation
 
     ```powershell
     New-Item -ItemType Directory -Force 'C:\ProgramData\Engity\Bifroest' | Out-Null
-    Invoke-WebRequest -Uri '<<asset_url("contrib/configurations/on-host.yaml", True)>>' -OutFile 'C:\ProgramData\Engity\Bifroest\configuration.yaml'
+    Invoke-WebRequest -Uri '{{< repository-url file="contrib/configurations/on-host.yaml" raw=true >}}' -OutFile 'C:\ProgramData\Engity\Bifroest\configuration.yaml'
     ```
 
 4. **Install and start the service:**
@@ -94,11 +106,11 @@ Do not use these service-install/remove commands for an MSI-managed installation
 
 6. **Check or remove the installation if needed.** Inspect Windows Event Viewer if login fails. To remove this manually installed service, run `& 'C:\Program Files\Engity\Bifroest\bifroest.exe' service remove` and restart the previous SSH server.
 
-## Install from source {: #install-from-source}
+## Install from source { #install-from-source}
 
 Follow [Building Bifröst from source](source-builds.md) to build your own executable from the offline source bundle.
 
-## Next steps
+## Next steps {#next-steps}
 
 * [Configure local-account authentication](../reference/authorization/local.md).
 * [Review upgrade notes](upgrade.md) before replacing an existing installation.

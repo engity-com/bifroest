@@ -1,8 +1,10 @@
 ---
 description: Native audit segment fields, privacy boundary, and signed hash chain.
+title: Native audit
+heading_title: Native audit format
+heading_id: native-audit-format
+linkTitle: Native audit
 ---
-
-# Native audit format
 
 This is the version 1 byte contract for signed audit segments: clear `.baudit`
 and age-encrypted `.beaudit`. Start with the shared [container framing and CBOR
@@ -11,7 +13,7 @@ and chain. See [recording](recording.md) for session recordings,
 [audit vectors](audit-vectors.md) for downloadable examples, and the
 [audit log reference](../reference/auditlog/index.md) for operation and CLI use.
 
-## Audit maps
+## Audit maps {#audit-maps}
 
 All keys below are unsigned-integer CBOR map keys in version 1. `R` means
 required; `O` means omit the key when absent, not encode null or an empty
@@ -19,7 +21,7 @@ placeholder. The types, deterministic encoding, validation, and unit framing
 follow the [container rules](container.md). A signed `head.cbor` is one raw
 canonical CBOR map, **not** a framed, compressed, or encrypted unit.
 
-### Header (type 1)
+### Header (type 1) {#header-type-1}
 
 | Key | Field | Type | Presence |
 | --- | --- | --- | --- |
@@ -34,7 +36,7 @@ canonical CBOR map, **not** a framed, compressed, or encrypted unit.
 | 9 | recipient fingerprint (only for mode 1) | recipient | O |
 | 10 | signature | sig64 | R |
 
-### Record (type 2)
+### Record (type 2) {#record-type-2}
 
 | Key | Field | Type | Presence |
 | --- | --- | --- | --- |
@@ -85,7 +87,7 @@ IDs and recording digest are text in the established audit Event schema, not
 `session subsystem` is at most 256 UTF-8 bytes, contains no NUL, and is valid
 only when `session task` is `sftp` or `subsystem`.
 
-### Seal (type 3)
+### Seal (type 3) {#seal-type-3}
 
 | Key | Field | Type | Presence |
 | --- | --- | --- | --- |
@@ -97,7 +99,7 @@ only when `session task` is `sftp` or `subsystem`.
 | 6 | seal time | timestamp | R |
 | 7 | signature | sig64 | R |
 
-### Signed audit head
+### Signed audit head {#signed-audit-head}
 
 | Key | Field | Type | Presence |
 | --- | --- | --- | --- |
@@ -107,7 +109,7 @@ only when `session task` is `sftp` or `subsystem`.
 | 4 | last accepted record hash (zero for empty history) | hash32 | R |
 | 5 | signature | sig64 | R |
 
-## Public and confidential audit fields
+## Public and confidential audit fields {#public-and-confidential-audit-fields}
 
 Every public event contains `name` and, when present, `domain` and `outcome`.
 The signed record also contains timestamp, record ID, predecessor hash, and
@@ -149,7 +151,7 @@ and, for `.beaudit`, decryption. Redaction is not access control: `.baudit`
 reveals the private map after decompression. Even public times and outcomes
 can be correlated; do not publish them to an unprotected destination.
 
-## Audit payload limits
+## Audit payload limits {#audit-payload-limits}
 
 An audit record commits independently: write and sync its framed body; set
 and sync its commit-state byte; then atomically replace and sync the signed
@@ -172,7 +174,7 @@ static SSH environment, or SFTP target key whose private part is available
 to the server. This rule applies across all configured audit logs and
 recordings; operators must also keep dynamically rendered key paths disjoint.
 
-## Audit identity and chain
+## Audit identity and chain {#audit-identity-and-chain}
 
 The audit header binds version, encryption mode, producer ID, signing public
 key, segment sequence, previous segment hash, previous record hash, creation
@@ -226,7 +228,7 @@ anchor. Detecting deletion of a valid remote suffix also needs an
 independently retained expected chain tip: a signed head beside a mutable
 journal does not prevent rollback of both.
 
-## Checkpoints and recovery
+## Checkpoints and recovery {#checkpoints-and-recovery}
 
 The audit head's key 4 is a **record hash**, not a byte offset or Cast
 checkpoint. Find it by validating the record chain across segments. With
@@ -253,7 +255,7 @@ verification decrypts/authenticates if needed and validates the private audit
 event. The [operational audit documentation](../reference/auditlog/index.md)
 explains verification and export of a complete journal.
 
-## Verification scope
+## Verification scope {#verification-scope}
 
 Complete verification requires the available chain to end at its signed head.
 Captured-prefix verification covers only the chosen signed checkpoint. Published

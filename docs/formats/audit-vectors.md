@@ -1,8 +1,10 @@
 ---
 description: Download signed native audit format version 1 reference vectors.
+title: Audit vectors
+heading_title: Native audit format vectors
+heading_id: native-audit-format-vectors
+linkTitle: Audit vectors
 ---
-
-# Native audit format vectors
 
 These are **audit journal**, not session [recording](recording.md), vectors.
 Version 1 includes a complete sealed clear `.baudit` and a complete sealed
@@ -14,7 +16,7 @@ For the byte layout and field keys, see the [audit format](audit.md) and
 a configured journal root with a signed head, **not** a bare downloaded
 segment; see the [audit log reference](../reference/auditlog/index.md).
 
-## Downloads
+## Downloads {#downloads}
 
 The [manifest](../assets/audit-format-vectors/v1/manifest.json) is the strict
 version 1 inventory: public test seeds, producer and recipient identity,
@@ -53,7 +55,7 @@ crc32c:u32be | BFCOMMIT`. CRC32C excludes the commit-state byte. Types
 `1`, `2`, `3` mean header, record, and seal. The separate head is **raw CBOR**,
 not a framed unit.
 
-## Fixture events
+## Fixture events {#fixture-events}
 
 The two fixed UUIDv4 record IDs are
 `34e34ab8-7457-4d88-a5e4-c57791775c3a` and
@@ -71,7 +73,7 @@ second has the same flow, a session ID, exec task, and
 fields, even for the clear segment. Public envelope metadata can still be
 sensitive.
 
-## Known values
+## Known values {#known-values}
 
 | Public test value | Value |
 | --- | --- |
@@ -99,7 +101,7 @@ The manifest lists the exact lengths and raw SHA-256 for **every** download.
 The head is an independent signed checkpoint bound to the second record hash;
 it is not included in either segment hash.
 
-## Verification and reproduction
+## Verification and reproduction {#verification-and-reproduction}
 
 `mise exec -- go test ./pkg/audit -count=1` checks the exact asset list,
 manifest schema, metadata, lengths, and hashes against the actual bytes. It

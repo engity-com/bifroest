@@ -1,8 +1,11 @@
 ---
-description: Understand the offline test capability boundary, admitted Lua and Go templates, and enforced resource limits.
+description: Understand the offline test capability boundary, admitted Lua and Go
+  templates, and enforced resource limits.
+title: Isolation and limits
+heading_title: Isolation and limits
+heading_id: isolation-and-limits
+linkTitle: Isolation and limits
 ---
-
-# Isolation and limits
 
 Tests use the selected YAML configuration and the facts you supply. Lua can
 read additional fixture data only through `file_content`. Each case starts
@@ -10,12 +13,13 @@ with fresh Lua state, so variables changed by a previous
 case do not affect it. Bifröst includes GoLua v0.4.1 (Lua 5.5); you do not need
 an external Lua installation. Builds without quota support refuse to run tests.
 
-!!! warning "Not a hard OS sandbox"
-    Interpreter accounting/cooperative time limits do not impose hard process
-    RSS/CPU bounds or protect against interpreter defects and hostile concurrent
-    filesystem changes. Use an outer OS/container boundary when needed.
+> [!WARNING] Not a hard OS sandbox
+> Interpreter accounting/cooperative time limits do not impose hard process
+> RSS/CPU bounds or protect against interpreter defects and hostile concurrent
+> filesystem changes. Use an outer OS/container boundary when needed.
+>
 
-## Lua capabilities {: #lua }
+## Lua capabilities { #lua }
 
 The [Lua API](lua.md) provides `suite`, `object`, `list`, `null`, `file_content` and the
 allowlisted base functions `assert`, `error`, `type`, `tostring`, `tonumber`,
@@ -30,7 +34,7 @@ data, not executable Lua includes. See [file input rules](lua.md#function-file-c
 helper or assertion errors remain errors/failures; quotas cannot become success
 through exception handling.
 
-## Resource bounds {: #limits }
+## Resource bounds { #limits }
 
 | Resource | Limit |
 | --- | --- |
@@ -49,7 +53,7 @@ Exceeding a bound is an error, not silent truncation or a skip. Comparison outpu
 is bounded; arbitrary runtime/provider errors and YAML content are not dumped.
 Assertion values/reasons can still appear in reports: use synthetic data.
 
-## Policy templates {: #templates }
+## Policy templates { #templates }
 
 Lua quotas do not bound arbitrary Go template functions. Offline admission
 therefore permits only text, fields/literals, `if`/`else` and
@@ -61,7 +65,7 @@ Admitted expressions still use the [production renderer](../templating/index.md)
 not a separate policy implementation. [Local mapping](local.md#authentication)
 and [OIDC snapshots](oidc.md) describe additional field/method boundaries.
 
-## Configuration admission
+## Configuration admission {#configuration-admission}
 
 YAML aliases/merges are rejected before normal product decoding. Windows local
 environments require explicit host-dependent shell selectors before defaults
@@ -69,7 +73,7 @@ can enter the controlled projection. Product packages may initialize globals
 at process startup, but they are not used for these selectors. Other defaults,
 references and validation remain production behavior.
 
-## Container execution
+## Container execution {#container-execution}
 
 The normal Bifröst image accepts the same `test` command. The container runtime
 starts it; Lua cannot create containers. Prepare a locally available image and

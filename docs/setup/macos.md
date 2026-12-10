@@ -1,25 +1,28 @@
 ---
-description: Download and install Bifröst Generic on macOS arm64 or amd64 with PKG or TGZ, including service setup and package-specific SBOMs.
+description: Download and install Bifröst Generic on macOS arm64 or amd64 with PKG
+  or TGZ, including service setup and package-specific SBOMs.
 toc_depth: 3
+title: macOS
+heading_title: Installing Bifröst on macOS
+heading_id: installing-bifrost-on-macos
+linkTitle: macOS
 ---
-
-# Installing Bifröst on macOS
 
 Download **Generic** for macOS 13 or later. Choose `arm64` for Apple Silicon or `amd64` for Intel. No additional shared libraries are required. Extended is not available on macOS.
 
-## Editions {: #editions}
+## Editions { #editions}
 
-### Generic {: #generic}
+### Generic { #generic}
 
 Use **Generic** on macOS 13 or later. It is available as a native PKG installer or portable TGZ archive for `arm64` (Apple Silicon) and `amd64` (Intel), with no additional shared-library dependencies. Both formats contain the executable, `README.md`, `SECURITY.md`, browser build metadata, license texts and `THIRD_PARTY_NOTICES.txt`.
 
 The asset filenames use `darwin`, Go's operating-system identifier for macOS.
 
-### Extended {: #extended}
+### Extended { #extended}
 
 No Extended edition is distributed for macOS; use Generic.
 
-## Choose PKG or TGZ
+## Choose PKG or TGZ {#choose-pkg-or-tgz}
 
 | Format            | Use it when                                                                                                                                                                               |
 |-------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -28,13 +31,22 @@ No Extended edition is distributed for macOS; use Generic.
 
 Unlike Windows MSI, PKG does not provide an Apps-style removal entry. To [uninstall](#updates-and-removal), reopen the PKG or use the script included in the program directory.
 
-## Packages and SBOMs {: #packages}
+## Packages and SBOMs { #packages}
 
-<<package_downloads("darwin")>>
+{{< tabs group="package" label="Package formats" >}}
+{{< package-tab os="darwin" format="deb" >}}
+{{< package-tab os="darwin" format="rpm" >}}
+{{< package-tab os="darwin" format="archlinux" >}}
+{{< package-tab os="darwin" format="apk" >}}
+{{< package-tab os="darwin" format="pkg" >}}
+{{< package-tab os="darwin" format="msi" >}}
+{{< package-tab os="darwin" format="tgz" >}}
+{{< package-tab os="darwin" format="zip" >}}
+{{< /tabs >}}
 
-Downloads and SBOMs show **Generic | Extended**. PKG and TGZ have their own inventories. Verify your download with [the SHA-256 checksums](<<release_asset_url("bifroest-checksums.txt")>>). Older releases may offer only TGZ.
+Downloads and SBOMs show **Generic | Extended**. PKG and TGZ have their own inventories. Verify your download with [the SHA-256 checksums]({{< release-asset file="bifroest-checksums.txt" >}}). Older releases may offer only TGZ.
 
-## PKG installation {: #installation}
+## PKG installation { #installation}
 
 1. **Download and verify the PKG** for your Mac's native architecture from the table above. Open it in Finder. Release installers are signed with Developer ID Installer and notarized; the executable has its own Developer ID Application signature.
 
@@ -67,7 +79,7 @@ Downloads and SBOMs show **Generic | Extended**. PKG and TGZ have their own inve
 
     macOS privacy protections (TCC) still apply to SSH sessions, including when the daemon runs as root. If access to protected data is required, authorize that access deliberately; managed Macs may use an appropriate PPPC profile.
 
-### Updates and removal
+### Updates and removal {#updates-and-removal}
 
 To update, install the newer PKG in the **same scope**. Existing configuration and service settings are preserved.
 
@@ -89,7 +101,7 @@ For a user installation:
 
 The uninstaller removes the program and its package-managed service. Configuration, host keys, state, logs and user-added files are preserved.
 
-### Unattended installation
+### Unattended installation {#unattended-installation}
 
 The same native PKG can be installed with Apple's `installer` tool and standard macOS device-management tooling. The default is **system-wide program files only**, with no dependency on a logged-in user or installation dialogs:
 
@@ -97,18 +109,18 @@ The same native PKG can be installed with Apple's `installer` tool and standard 
 sudo installer -pkg ./bifroest-darwin-arm64-generic.pkg -target /
 ```
 
-To explicitly select the SSH service and enable it, use Apple's `-applyChoiceChangesXML` option with the [server choices file](<<asset_url("contrib/packages/macos/server-choices.xml", True)>>). Review the configuration before starting the service. Installer UI choices are not a device-management policy.
+To explicitly select the SSH service and enable it, use Apple's `-applyChoiceChangesXML` option with the [server choices file]({{< repository-url file="contrib/packages/macos/server-choices.xml" raw=true >}}). Review the configuration before starting the service. Installer UI choices are not a device-management policy.
 
-## Manual TGZ installation
+## Manual TGZ installation {#manual-tgz-installation}
 
 This fresh-install example uses **Generic on arm64** and an existing local user. Select the amd64 package above for an Intel Mac. Read the [upgrade notes](upgrade.md) before replacing an existing installation.
 
 1. **Prepare the Mac.** Use an existing local account. **Port 22 must be free:** disable the existing SSH listener before starting Bifröst, and keep another way to access the Mac.
 
-2. **Download, verify and extract the package.** Check it against the release's [SHA-256 checksums](<<release_asset_url("bifroest-checksums.txt")>>) before extracting it:
+2. **Download, verify and extract the package.** Check it against the release's [SHA-256 checksums]({{< release-asset file="bifroest-checksums.txt" >}}) before extracting it:
 
     ```sh
-    curl -fLsS -o bifroest-darwin-arm64-generic.tgz '<<release_asset_url("bifroest-darwin-arm64-generic.tgz")>>'
+    curl -fLsS -o bifroest-darwin-arm64-generic.tgz '{{< release-asset file="bifroest-darwin-arm64-generic.tgz" >}}'
     sudo install -d /usr/local/bin
     sudo tar -xzf bifroest-darwin-arm64-generic.tgz -C /usr/local/bin bifroest
     ```
@@ -117,7 +129,7 @@ This fresh-install example uses **Generic on arm64** and an existing local user.
 
     ```sh
     sudo install -d -o root -g wheel -m 0750 '/Library/Application Support/Engity/Bifroest'
-    sudo curl -fLsS -o '/Library/Application Support/Engity/Bifroest/configuration.yaml' '<<asset_url("contrib/configurations/on-host.yaml", True)>>'
+    sudo curl -fLsS -o '/Library/Application Support/Engity/Bifroest/configuration.yaml' '{{< repository-url file="contrib/configurations/on-host.yaml" raw=true >}}'
     sudo chown root:wheel '/Library/Application Support/Engity/Bifroest/configuration.yaml'
     sudo chmod 0640 '/Library/Application Support/Engity/Bifroest/configuration.yaml'
     ```
@@ -136,11 +148,11 @@ This fresh-install example uses **Generic on arm64** and an existing local user.
 
 6. **Check or revert the installation if needed.** Inspect `/Library/Logs/Engity/Bifroest` if login fails. To revert, run `sudo /Library/PrivilegedHelperTools/com.engity.bifroest service remove` and re-enable Remote Login.
 
-## Install from source {: #install-from-source}
+## Install from source { #install-from-source}
 
 Follow [Building Bifröst from source](source-builds.md) to build your own executable from the offline source bundle.
 
-## Next steps
+## Next steps {#next-steps}
 
 * [Configure local-account authentication](../reference/authorization/local.md).
 * [Review upgrade notes](upgrade.md) before replacing an existing installation.

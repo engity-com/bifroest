@@ -1,8 +1,10 @@
 ---
 description: Native session recording maps, chain, checkpoints, and recovery.
+title: Native recording
+heading_title: Native recording format
+heading_id: native-recording-format
+linkTitle: Native recording
 ---
-
-# Native recording format
 
 Native `.bcast` and `.becast` are signed session-recording containers. Start with the
 shared [container rules](container.md) for framing and CBOR. This page specifies
@@ -14,7 +16,7 @@ For configuration, retention, and operator commands, see
 [session recording](../reference/auditlog/recording.md). The
 [audit format](audit.md) uses different maps and hash domains.
 
-## Files and identity
+## Files and identity {#files-and-identity}
 
 Both native suffixes start with `\x89BCAST\n` (seven bytes). The signed header selects
 encryption mode `0` (clear `.bcast`) or `1` (age SSH `.becast`). The suffix is not the
@@ -32,7 +34,7 @@ in paths. Recording IDs are 16 UUIDv4 bytes in CBOR; filenames use Base58 of tho
 A suffix, embedded signing key, or embedded producer ID is not an external trust anchor.
 Encryption does not replace Ed25519 signatures.
 
-## Recording wire maps
+## Recording wire maps {#recording-wire-maps}
 
 Framing, event groups and checkpoints use version `1`. The signed recording header selects UUID rendering for canonical Cast metadata and signature messages: version `2` uses Base58; version `1` uses canonical UUID notation. Each key below is an unsigned-integer CBOR map key.
 `R` means required, even for zero or false. `O` means omit when absent, never CBOR null.
@@ -44,7 +46,7 @@ container frame) follow the [shared container rules](container.md).
 `recipient` is `SHA256:` plus unpadded standard Base64 of the 32-byte SSH recipient
 fingerprint.
 
-### Header and chunk
+### Header and chunk {#header-and-chunk}
 
 | Header (type 1) key | Field | Type | Presence |
 | --- | --- | --- | --- |
@@ -82,7 +84,7 @@ has key `7 = 0`, and the hash in key `6` equals the Cast digest in key `10`. The
 final chunk binds status, digest, Cast signature, complete Cast byte count and end time
 before a seal exists.
 
-### Decoded event group
+### Decoded event group {#decoded-event-group}
 
 The decoded chunk is exactly `{1: 1, 2: [event maps...]}`. Key `1` is the event-group
 version; key `2` is a nonempty array of at most 4096 events. Each event has required key
@@ -134,7 +136,7 @@ group boundaries.
 Native groups contain no JSON or Asciicast lines;
 [Cast rendering](cast.md#canonical-standalone-cast) produces those only at export.
 
-### Seal and recovery head
+### Seal and recovery head {#seal-and-recovery-head}
 
 | Seal (type 3) key | Field | Type | Presence |
 | --- | --- | --- | --- |
@@ -163,7 +165,7 @@ Native groups contain no JSON or Asciicast lines;
 The seal must exactly match the final chunk. The head records an exact durable
 continuation prefix, not a final chunk or an alternative source of events.
 
-## Recording identity and chain
+## Recording identity and chain {#recording-identity-and-chain}
 
 The recording header binds version, mode, recording ID, producer ID, public key, start
 time, and any recipient fingerprint. Signed outer chunk descriptors bind sequence,
@@ -172,7 +174,7 @@ information required by encrypted offline recovery. The seal binds status, count
 last unit hash, the content hash, and the pre-established signature of the exact
 canonical `.cast` export.
 
-### Sign each map
+### Sign each map {#sign-each-map}
 
 Recording header, chunk, seal and head signatures each equal
 `Ed25519.sign(D_signature || C(map without signature key))` (key 8, 8, 9 and 9
@@ -191,7 +193,7 @@ BIFROEST-BCAST-UNIT-HASH/v1\x00
 BIFROEST-BCAST-CONTENT-HASH/v1\x00
 ```
 
-### Hash committed frames
+### Hash committed frames {#hash-committed-frames}
 
 For recording magic `R` (seven bytes), with `F` the exact complete committed state-1
 frame (including CRC and marker), calculate:
@@ -213,7 +215,7 @@ equivalent of the audit sealed-segment hash. The recording head key 4 is the exa
 physical prefix length at the end of a committed continuation frame. Keys 5..8 must
 match that prefix's chunk count, last unit hash and last Cast checkpoint.
 
-### Cast checkpoint and signature
+### Cast checkpoint and signature {#cast-checkpoint-and-signature}
 
 For a nonfinal chunk, Cast key 6 is the 32 raw SHA-256 internal chaining-state bytes
 at a 64-byte block boundary, **not** a digest. These are the eight state words `H0`
@@ -246,9 +248,9 @@ the native recording. Offline export must reproduce and verify the same bytes wi
 the server's signing key. See [Canonical standalone Cast](cast.md#canonical-standalone-cast)
 for rendering rules.
 
-## Storage and recovery boundaries
+## Storage and recovery boundaries {#storage-and-recovery-boundaries}
 
-### Encode and bound each group
+### Encode and bound each group {#encode-and-bound-each-group}
 
 Each recording event-group is canonical CBOR, encoded as
 `canonical CBOR -> one Zstd frame -> (mode 1 only) one independent age SSH message -> stored CBOR byte string`.
@@ -267,7 +269,7 @@ and seal are uncompressed CBOR units.
   chunks. Configured lower limits still apply. Readers enforce encoded and decoded
   limits before publishing data.
 
-### Resume from the signed prefix
+### Resume from the signed prefix {#resume-from-the-signed-prefix}
 
 The signed `head.cbor` keys 4..8 must match the exact committed continuation prefix.
 Verify each committed successor before advancing recovery. A committed final chunk
@@ -289,7 +291,7 @@ any plausible committed state-1 unit even with damaged CRC.
 An invalid committed unit, overlapping candidate, state-0 tail before the checkpoint,
 or extra bytes fails closed.
 
-### Persist committed units
+### Persist committed units {#persist-committed-units}
 
 Recovery requires an exclusively locked, writable `WriteAt` file. Its core performs
 body-Sync and commit-byte-Sync; the caller syncs the directory after publication.
@@ -305,9 +307,9 @@ supplies locking, quota, signed-head replacement and directory sync. Neither a l
 head nor an artifact stored beside it prevents rollback of both without an external
 anchor.
 
-## What verification establishes
+## What verification establishes {#what-verification-establishes}
 
-### Choose the verification level
+### Choose the verification level {#choose-the-verification-level}
 
 Outer verification checks signed frames, CRC, identities, hashes, stored-byte
 commitments and seal without age keys. For clear payloads it also decompresses and
@@ -321,7 +323,7 @@ verifies its digest and standalone signature, and checks every Cast checkpoint.
 Both modes require an independently trusted expected producer ID; a content-supplied
 key is not that trust anchor.
 
-### Verify before export
+### Verify before export {#verify-before-export}
 
 Offline FullVerify/Export requires the same immutable `io.ReaderAt` snapshot across
 passes. It verifies the outer container, then streams independently

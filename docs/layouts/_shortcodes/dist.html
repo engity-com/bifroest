@@ -1,0 +1,6 @@
+{{- $os := .Get "os" -}}
+{{- $label := index (dict "linux" "Linux" "darwin" "macOS" "windows" "Windows") $os -}}
+{{- $slug := cond (eq $os "darwin") "macos" $os -}}
+{{- $target := printf "/setup/%s.md" $slug -}}
+{{- with .Get "edition" }}{{ $target = printf "%s#%s" $target . }}{{ $label = printf "%s %s" $label (title .) }}{{ end -}}
+{{- printf "[%s](%s)" $label $target | safeHTML -}}
