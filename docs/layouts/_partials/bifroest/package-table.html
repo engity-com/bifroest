@@ -1,0 +1,39 @@
+{{- $packages := .packages -}}
+{{- $format := .format -}}
+<div class="td-table-scroll" tabindex="0" role="region" aria-label="{{ upper $format }} downloads and SBOMs">
+<table data-kind="package_downloads" data-format="{{ $format }}">
+<thead><tr>{{ if not .os }}<th>Platform</th>{{ end }}<th>Architecture</th><th>Download</th><th>SBOMs</th></tr></thead><tbody>
+{{- $osList := slice "linux" "darwin" "windows" -}}
+{{- if .os }}{{ $osList = slice .os }}{{ end -}}
+{{- range $os := $osList -}}
+{{- range $arch := slice "386" "amd64" "armv6" "armv7" "arm64" "riscv64" -}}
+  {{- $entries := where (where $packages "os" $os) "architecture" $arch -}}
+  {{- if not $entries }}{{ continue }}{{ end -}}
+<tr>{{ if not $.os }}<td>{{ index (dict "linux" "Linux" "darwin" "macOS" "windows" "Windows") $os }}</td>{{ end }}<td><code>{{ $arch }}</code></td>
+  {{- range $column := slice "download" "sboms" -}}
+<td data-kind="{{ $column }}"><span class="distribution-editions">
+    {{- range $i, $edition := slice "generic" "extended" -}}
+      {{- if $i }}{{ partial "bifroest/download-icon.html" "separator.svg" }}{{ end -}}
+      {{- $matching := where $entries "edition" $edition -}}
+<span class="distribution-edition" data-edition="{{ $edition }}">
+      {{- if $matching -}}
+        {{- $package := index $matching 0 -}}
+        {{- $description := printf "Bifröst %s %s package for %s %s" (title $edition) (upper $format) $os $arch -}}
+        {{- if eq $column "download" -}}
+<a href="{{ $package.url }}" title="Download {{ $description }}" aria-label="Download {{ $description }}">{{ partial "bifroest/download-icon.html" (printf "%s.svg" $format) }}</a>
+        {{- else -}}
+<a href="{{ $package.spdx }}" title="Download SPDX SBOM for {{ $description }}" aria-label="Download SPDX SBOM for {{ $description }}">{{ partial "bifroest/download-icon.html" "spdx.svg" }}</a>
+<a href="{{ $package.cyclonedx }}" title="Download CycloneDX SBOM for {{ $description }}" aria-label="Download CycloneDX SBOM for {{ $description }}">{{ partial "bifroest/download-icon.html" "cyclonedx.svg" }}</a>
+        {{- end -}}
+      {{- else -}}
+<span role="img" data-supported="none" title="No {{ upper $format }} package is available for Bifröst {{ title $edition }} on {{ $os }} {{ $arch }}" aria-label="No {{ upper $format }} package is available for Bifröst {{ title $edition }} on {{ $os }} {{ $arch }}">{{ partial "bifroest/download-icon.html" "unavailable.svg" }}</span>
+      {{- end -}}
+</span>
+    {{- end -}}
+</span></td>
+  {{- end -}}
+</tr>
+{{- end -}}
+{{- end -}}
+</tbody></table>
+</div>

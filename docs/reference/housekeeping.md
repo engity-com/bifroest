@@ -1,12 +1,14 @@
 ---
-description: Bifröst must carry out some clean-up tasks periodically to ensure no sessions and connections are dangling.
+description: Bifröst must carry out some clean-up tasks periodically to ensure no
+  sessions and connections are dangling.
+title: Housekeeping
+heading_title: Housekeeping
+heading_id: housekeeping
 ---
-
-# Housekeeping
 
 Bifröst periodically removes expired sessions and resources that are no longer needed, and renews due [ACME certificates](transports/tls/index.md#acme). Cleanup remains conservative when persisted state cannot be restored safely.
 
-## Cleanup guarantees
+## Cleanup guarantees {#cleanup-guarantees}
 
 Cleanup requires a known runtime owner. Session storage is deleted only after the session, environment, and authorization were disposed successfully through that owner. Transient or unknown errors retain the session for a later retry. Permanently unusable local authorization tokens can be removed during an audited disposal.
 
@@ -21,29 +23,29 @@ For an OIDC flow, lost access can dispose a session before its retention period 
 
 Sealed session Recordings become eligible only after their retention period and every selected target's durable acknowledgement and success-audit marker. Housekeeping verifies and marks the signed receipt before deleting the artifact, then removes the receipt state. An interruption resumes this order without recreating deleted content. See [Recording remote delivery and retention](auditlog/remote-targets/index.md#delivery-behavior) and the [`housekeeping.recording.delete.*` events](auditlog/events.md#housekeepingrecordingdeletestarted).
 
-## Removed flows
+## Removed flows {#removed-flows}
 
 Removing a flow during a live configuration change revokes its access across generations. While the old runtime owner remains available, housekeeping uses its retained providers and cleanup rules. A missing flow after process restart does not reconstruct that owner: its sessions and resources are preserved, and the skip is logged as [`housekeeping.orphaned-session.cleanup.skipped`](auditlog/events.md#housekeeping-orphaned-session-cleanup-skipped).
 
 A changed environment does not transfer old sessions to its new provider. Live sessions retain their original owner; after restart, only an exact supported ownership proof permits reconstruction. Unknown or mismatched sessions remain stored even after the retention period. Inspect ownership and backend resources before removing anything manually. Restoring an earlier configuration does not revive an older session revision.
 
-## Corrupt sessions
+## Corrupt sessions {#corrupt-sessions}
 
 Corrupt entries are preserved and reported individually. The persistent runtime disables destructive session-metadata auto-repair, including when `autoRepair` is enabled: damaged evidence must not become permission to erase an unknown resource owner. One corrupt session does not block inspection of other sessions. Damaged process-wide runtime state or an unfinished runtime write instead blocks startup.
 
-## Properties
+## Properties {#properties}
 
-<<property("every", "Duration", "data-type.md#duration", default="10m")>>
+{{% property name="every" typeJSON="{\"title\":\"Duration\",\"ref\":\"data-type.md#duration\"}" defaultJSON="\"10m\"" %}}
 Interval between housekeeping runs, including ACME renewal checks after TLS startup.
 
-<<property("initialDelay", "Duration", "data-type.md#duration", default=0)>>
+{{% property name="initialDelay" typeJSON="{\"title\":\"Duration\",\"ref\":\"data-type.md#duration\"}" defaultJSON="0" %}}
 How long should be waited upon start of the application before the first run. If `0` it is also blocking, even before the first connection will be accepted.
 
-<<property("autoRepair", "bool", default=True)>>
+{{% property name="autoRepair" typeJSON="{\"title\":\"bool\"}" defaultJSON="true" %}}
 If `true` the service will try to repair potentially corrupt or broken states by itself, as long as this is safely possible.
 
-<<property("keepExpiredFor", "Duration", "data-type.md#duration", default="336h")>>
+{{% property name="keepExpiredFor" typeJSON="{\"title\":\"Duration\",\"ref\":\"data-type.md#duration\"}" defaultJSON="\"336h\"" %}}
 For how long a disposed session will be kept. The session will no longer be usable, but it might be helpful for audit reasons.
 
-!!! note
-    `336h` = 14 days
+> [!NOTE]
+> `336h` = 14 days

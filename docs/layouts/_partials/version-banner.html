@@ -1,0 +1,13 @@
+{{- /* Use OINK's notice slot above the breadcrumb/hero. Preview status is
+       known at build time; published release status is decided by hosting. */ -}}
+{{- $version := .Site.Params.version | default "" -}}
+{{- $development := eq $version "development" -}}
+{{- $pr := hasPrefix $version "pr-" -}}
+{{- $preview := or $development $pr -}}
+<aside class="td-page-notice td-page-notice--primary" role="note" data-bifroest-release-banner="{{ if $preview }}preview{{ else }}release{{ end }}"{{ if not $preview }} hidden{{ end }}>
+  <p>
+    <i class="fa-solid {{ if $preview }}fa-code-branch{{ else }}fa-circle-info{{ end }} td-page-notice__icon" aria-hidden="true"></i>
+    <span data-bifroest-release-message>{{ if $development }}You're viewing a development preview.{{ else if $pr }}You're viewing a pull request preview (PR-{{ strings.TrimPrefix "pr-" $version }}).{{ end }}</span>
+    <a data-bifroest-release-latest{{ if $preview }} href="https://bifroest.engity.org/"{{ end }}>{{ if $preview }}Go to the latest stable documentation.{{ end }}</a>
+  </p>
+</aside>

@@ -1,9 +1,9 @@
 ---
 description: Export verified audit events.
-search:
-  exclude: true
+title: Export audit events
+heading_title: Export audit events
+heading_id: export-audit-events
+search_exclude: true
 ---
-
-# Export audit events
 
 See [`audit export`](export.md) for syntax, options and examples.

@@ -1,8 +1,11 @@
 ---
-description: List configured audit logs and their journal, Recording and encryption settings.
+description: List configured audit logs and their journal, Recording and encryption
+  settings.
+title: ls
+heading_title: bifroest audit ls
+heading_id: bifroest-audit-ls
+linkTitle: ls
 ---
-
-# `bifroest audit ls`
 
 Lists the named entries in the selected configuration's `auditlogs` map.
 
@@ -10,33 +13,33 @@ Lists the named entries in the selected configuration's `auditlogs` map.
 bifroest audit ls
 ```
 
-## Syntax
+## Syntax {#syntax}
 
-<<cli_syntax("audit ls")>>
+{{% cli-syntax command="audit ls" %}}
 
-<<cli_syntax("audit ls", remote=True)>>
+{{% cli-syntax command="audit ls" remote=true %}}
 
-## Arguments
+## Arguments {#arguments}
 
 None.
 
-## Flags {: #audit-ls-flags }
+## Flags { #audit-ls-flags }
 
 Includes [all general flags](../index.md#general-flags).
 
-<<flag("configuration", "File Path", "../../data-type.md#file-path", aliases=["c"], id_prefix="audit-ls-", heading=3)>>
+{{% flag name="configuration" typeJSON="{\"title\":\"File Path\",\"ref\":\"../../data-type.md#file-path\"}" idPrefix="audit-ls-" heading="3" aliases="c" %}}
 Local configuration file; defaults to the [platform path](../usage.md#configuration). Unavailable with `@target` or direct SSH.
 
-<<flag("format", "string", default="table", id_prefix="audit-ls-", heading=3)>>
+{{% flag name="format" typeJSON="{\"title\":\"string\"}" idPrefix="audit-ls-" heading="3" defaultJSON="\"table\"" %}}
 Result format: `table`, `json`, `yaml` or `cbor`.
 
-## Output
+## Output {#output}
 
 One row per auditlog name, ordered by name, indicating whether the audit journal, session recording and encryption are configured. This describes settings, not journal verification or delivery health. Use [`audit verify`](verify.md) to verify a journal.
 
-## Examples
+## Examples {#examples}
 
-### Inspect separate workload and administration logs
+### Inspect separate workload and administration logs {#inspect-separate-workload-and-administration-logs}
 
 1. Configure the two named entries in [the management guide](../../../guides/management.md).
 2. Read their settings summary:
@@ -47,8 +50,8 @@ One row per auditlog name, ordered by name, indicating whether the audit journal
 
 3. Select `workload` or `administration` with [`audit show`](show.md).
 
-## Availability
+## Availability {#availability}
 
-<<cli_availability(remote=True, direct_ssh=True)>>
+{{% cli-availability remote=true direct_ssh=true %}}
 
 Remote queries require `access.auditlogs.read`, but no download permission.

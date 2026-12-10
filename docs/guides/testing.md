@@ -1,8 +1,11 @@
 ---
-description: Write your first configuration test, check an expected denial, and save results for CI.
+description: Write your first configuration test, check an expected denial, and save
+  results for CI.
+title: Test a configuration
+heading_title: Test a configuration
+heading_id: test-a-configuration
+linkTitle: Test a configuration
 ---
-
-# Test a configuration
 
 Suppose your configuration should send requests for `ops` to an SSH target.
 After authentication returns account `alice`, a rule should map her name to
@@ -12,7 +15,7 @@ This guide turns those expectations into tests. You need a Bifröst binary and
 a directory where you can create files. You do **not** need an SSH server, a
 running Bifröst service or an actual Alice account.
 
-## What you are testing
+## What you are testing {#what-you-are-testing}
 
 You provide the rules and an invented situation; Bifröst calculates the result:
 
@@ -29,7 +32,7 @@ supported selection rules succeeded, **not that a login or session succeeded**.
 The [scope reference](../reference/testing/index.md#scope)
 describes exactly which rules are evaluated.
 
-## 1. Choose the configuration {: #configuration }
+## 1. Choose the configuration { #configuration }
 
 Test the same YAML file you intend to use when running Bifröst. You select it
 when invoking `bifroest test`, rather than copying it into the tests directory
@@ -39,7 +42,7 @@ For this walkthrough, save the following example as `configuration.yaml` in
 your project directory. When adapting the guide to an existing configuration,
 use that file and adjust the test cases to its flows and rules instead.
 
-```yaml title="configuration.yaml"
+```yaml {title="configuration.yaml"}
 flows:
   - name: primary
     requirement:
@@ -59,12 +62,13 @@ The `principal` template adds `mapped-` to the authenticated name. The `user`
 template then uses that mapped principal as the SSH target user. These are
 Bifröst's normal YAML templates, not Lua expressions.
 
-!!! note "Offline example, not a deployment configuration"
-    No connection to `work.example.org` is made. `acceptAllHostKeys` avoids
-    requiring trust material in this fixture; do not copy that setting into
-    a production gateway without proper [target trust](../reference/environment/ssh.md).
+> [!NOTE] Offline example, not a deployment configuration
+> No connection to `work.example.org` is made. `acceptAllHostKeys` avoids
+> requiring trust material in this fixture; do not copy that setting into
+> a production gateway without proper [target trust](../reference/environment/ssh.md).
+>
 
-## 2. Describe the situation {: #write-a-suite }
+## 2. Describe the situation { #write-a-suite }
 
 Create a `tests` directory beside `configuration.yaml` and save
 `tests/access_bftest.lua`. Bifröst recognizes the `_bftest.lua` suffix.
@@ -81,7 +85,7 @@ A few Lua conventions explain the example:
 The account below uses Linux/macOS facts. On Windows, apply the changes in
 [Windows account facts](#windows) before running it.
 
-```lua title="tests/access_bftest.lua"
+```lua {title="tests/access_bftest.lua"}
 suite {
   name = "access",
   platform = { os = { "unix" } },
@@ -119,7 +123,7 @@ property name, those objects have different roles.
 
 UID `1001` is invented test data, not an account to look up on your computer.
 
-### Windows account facts {: #windows }
+### Windows account facts { #windows }
 
 Change `platform` to `{ os = { "windows" } }` and replace the account object with:
 
@@ -131,7 +135,7 @@ The SID is also invented. No account needs to be created on Windows. This
 example selects an SSH target; the additional shell settings for a local
 Windows target are explained in [Environment facts](../reference/testing/local.md#target-projection).
 
-## 3. Run the test {: #run }
+## 3. Run the test { #run }
 
 From the directory containing `configuration.yaml` and `tests`, run:
 
@@ -161,11 +165,11 @@ Leave that property out when testing the configuration selected by the command.
 Dedicated, self-contained fixtures can still use it; see
 [configuration selection](../reference/testing/suites.md#configuration).
 
-## 4. Add an expected denial {: #denial }
+## 4. Add an expected denial { #denial }
 
 Place this local variable **before `suite { ... }`** in the same file:
 
-```lua title="Denied test"
+```lua {title="Denied test"}
 local deniedRequest = {
   name = "guest-has-no-flow",
   input = object {
@@ -191,7 +195,7 @@ Run again; the summary now shows two passes. To select only the first scenario:
 bifroest test tests --configuration configuration.yaml --includes '^access/ops-'
 ```
 
-## 5. See a failure and save CI results {: #ci }
+## 5. See a failure and save CI results { #ci }
 
 Change the expected principal in the first test from `mapped-alice` to
 `wrong-user`. Its assertion now fails with a source line, expected/actual
@@ -209,20 +213,20 @@ directories are created and existing regular reports can be replaced; see
 [report files](../reference/testing/reports.md#report-files) for protections and
 write-failure behavior. Use synthetic values: assertion details may appear in reports.
 
-## Run automatically in GitHub Actions {: #github-actions }
+## Run automatically in GitHub Actions { #github-actions }
 
 To check these tests on every push and pull request, use the
 [GitHub Actions workflow](../setup/github-actions.md#configuration-tests).
 It checks out your configuration and suites, installs Bifröst with
 `engity-com/bifroest-action` and runs the tests. A failed test fails the job.
 
-## Run in a container {: #container-execution }
+## Run in a container { #container-execution }
 
 The same command is available in the normal Bifröst image. See the
 [restricted container example](../reference/testing/isolation.md#container-execution)
 for read-only inputs, non-root execution and report mounts.
 
-## Troubleshooting
+## Troubleshooting {#troubleshooting}
 
 | Problem | What to check |
 | --- | --- |
@@ -232,8 +236,8 @@ for read-only inputs, non-root execution and report mounts.
 | A template is unsupported | Check the [supported template subset](../reference/testing/isolation.md#templates). |
 | Assertions pass, but exit status is 2 | Check report paths and the filesystem cause on stderr. |
 
-## Next steps
+## Next steps {#next-steps}
 
 - Look up [Lua functions](../reference/testing/lua.md), [Suites](../reference/testing/suites.md), [Tests](../reference/testing/tests.md) or [result fields](../reference/testing/result.md).
 - Model [HTTP requests](../reference/testing/requests.md) or [OIDC data](../reference/testing/oidc.md).
-- Browse the <<asset_link("pkg/test/README.md", "complete runnable examples")>>.
+- Browse the [complete runnable examples]({{< repository-url file="pkg/test/README.md" raw=false >}}).

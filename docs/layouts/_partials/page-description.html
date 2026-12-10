@@ -1,0 +1,3 @@
+{{- /* Preserve the explicit description -> site description contract.
+     Generated summaries must not replace an empty/missing description. */ -}}
+{{- strings.TrimSpace (.Description | default .Site.Params.description) -}}

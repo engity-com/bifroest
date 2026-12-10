@@ -1,4 +1,9 @@
 <svg width="100%" height="100%" viewBox="0 0 2914 1632" version="1.1" xmlns="http://www.w3.org/2000/svg" xml:space="preserve">
+    <!-- Named views rearrange the original groups into a single-line wordmark.
+         Without a fragment the original full logo remains unchanged. -->
+    <view id="wordmark" viewBox="0 0 3030 464"/>
+    <view id="wordmark-light" viewBox="0 0 3030 464"/>
+    <view id="wordmark-dark" viewBox="0 0 3030 464"/>
     <style>
         .switchable {
             fill:#253340;
@@ -7,6 +12,23 @@
             .switchable {
                 fill:#ffffff;
             }
+        }
+        #wordmark-light:target ~ #Title .switchable {
+            fill:#253340;
+        }
+        #wordmark-dark:target ~ #Title .switchable {
+            fill:#ffffff;
+        }
+        :is(#wordmark, #wordmark-light, #wordmark-dark):target ~ #Logo {
+            display:none;
+        }
+        :is(#wordmark, #wordmark-light, #wordmark-dark):target ~ #Title #Engity {
+            /* Engity's capitals now match Bifröst's lower-case x-height;
+               both names keep the same baseline. */
+            transform:matrix(1.36,0,0,1.36,-1470.26,-584.97);
+        }
+        :is(#wordmark, #wordmark-light, #wordmark-dark):target ~ #Title #Name {
+            transform:matrix(0.77409,0,0,0.77409,759.06,-546.78);
         }
     </style>
     <g id="Logo">

@@ -1,0 +1,58 @@
+{{- $release := .Page.Site.Params.bifroest_release -}}
+{{- if not $release -}}
+<p>No verified release data supplied. Download links are intentionally absent
+from this development preview.</p>
+{{- else -}}
+{{- $oses := slice "linux" "darwin" "windows" -}}
+{{- $architectures := slice "386" "amd64" "armv6" "armv7" "arm64" "riscv64" -}}
+{{- $editions := slice "generic" "extended" -}}
+{{- $slots := dict -}}
+{{- /* Both halves reserve the largest package count in this OS column,
+       even when an architecture or edition only has an unavailable icon. */ -}}
+{{- range $os := $oses -}}
+  {{- $maximum := 1 -}}
+  {{- $packages := where $release.packages "os" $os -}}
+  {{- range $arch := $architectures -}}
+    {{- $variants := where $packages "architecture" $arch -}}
+    {{- range $editions -}}
+      {{- $count := len (where $variants "edition" .) -}}
+      {{- if gt $count $maximum }}{{ $maximum = $count }}{{ end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $slots = merge $slots (dict $os $maximum) -}}
+{{- end -}}
+<div class="td-table-scroll" tabindex="0" role="region" aria-label="Quick downloads">
+<table data-kind="download_matrix" data-downloads="true"><thead><tr><th>Architecture</th><th>Linux</th><th>macOS</th><th>Windows</th></tr></thead><tbody>
+{{- range $arch := $architectures -}}
+<tr><th><code>{{ $arch }}</code></th>
+{{- range $os := $oses -}}
+<td><span class="distribution-editions" style="--bifroest-package-slots: {{ index $slots $os }}">
+{{- range $i, $edition := $editions -}}
+  {{- if $i }}{{ partial "bifroest/download-icon.html" "separator.svg" }}{{ end -}}
+<span class="distribution-edition" data-edition="{{ $edition }}">
+  {{- $packages := where (where (where $release.packages "os" $os) "architecture" $arch) "edition" $edition -}}
+  {{- range $format := slice "deb" "rpm" "archlinux" "apk" "pkg" "msi" "tgz" "zip" -}}
+    {{- range where $packages "file_format" $format -}}
+<a href="{{ .url }}" title="Download Bifröst {{ title $edition }} {{ upper $format }} for {{ $os }} {{ $arch }}" aria-label="Download Bifröst {{ title $edition }} {{ upper $format }} for {{ $os }} {{ $arch }}">{{ partial "bifroest/download-icon.html" (printf "%s.svg" $format) }}</a>
+    {{- end -}}
+  {{- end -}}
+  {{- if not $packages -}}
+<span role="img" data-supported="none" title="Bifröst {{ title $edition }} is unavailable on {{ $os }} {{ $arch }}" aria-label="Bifröst {{ title $edition }} is unavailable on {{ $os }} {{ $arch }}">{{ partial "bifroest/download-icon.html" "unavailable.svg" }}</span>
+  {{- end -}}
+</span>
+{{- end -}}
+</span></td>
+{{- end -}}
+</tr>
+{{- end -}}
+{{- with $release.sources -}}
+<tr data-kind="source-bundle"><th>Source</th><td colspan="3">
+  {{- range . -}}
+    {{- $icon := cond (eq .kind "complete") "source.svg" "source-webui.svg" -}}
+<a href="{{ .url }}" title="Download {{ .label }} source bundle" aria-label="Download {{ .label }} source bundle">{{ partial "bifroest/download-icon.html" $icon }}</a>
+  {{- end -}}
+</td></tr>
+{{- end -}}
+</tbody></table>
+</div>
+{{- end -}}

@@ -1,8 +1,11 @@
 ---
-description: Test how your Bifröst configuration selects flows and maps users without logging in or starting a session.
+description: Test how your Bifröst configuration selects flows and maps users without
+  logging in or starting a session.
+title: Testing
+heading_title: Testing
+heading_id: testing
+linkTitle: Testing
 ---
-
-# Testing
 
 A configuration test answers questions such as: **“When Alice requests `ops`,
 does this configuration choose the expected flow and SSH target user?”**
@@ -11,7 +14,7 @@ You supply a configuration and describe a situation. Bifröst evaluates its rule
 for that situation. Your test then compares the result with your expectations.
 For a step-by-step introduction, see [Test a configuration](../../guides/testing.md).
 
-## How a test works
+## How a test works {#how-a-test-works}
 
 | Part | What you provide or receive |
 | --- | --- |
@@ -30,11 +33,11 @@ A **suite** groups tests that share configuration and environment facts. Save
 each suite in a file named `*_bftest.lua`, then run it with
 [`bifroest test`](../cli/test.md).
 
-## Example
+## Example {#example}
 
 Save the configuration you want to test as `configuration.yaml`:
 
-```yaml title="configuration.yaml"
+```yaml {title="configuration.yaml"}
 flows:
   - name: primary
     requirement: { includedRequestingName: '^ops$' }
@@ -48,7 +51,7 @@ flows:
 
 In the same directory, save the test suite as `access_bftest.lua`:
 
-```lua title="access_bftest.lua"
+```lua {title="access_bftest.lua"}
 suite {
   name = "access",
   environment = object {},
@@ -81,7 +84,7 @@ current directory and its subdirectories.
 The result is `1 PASSED, 0 FAILED, 0 SKIPPED` and exit status 0. For a positive
 selection example, continue with [the guide](../../guides/testing.md).
 
-## Lua reference
+## Lua reference {#lua-reference}
 
 Use these pages to look up a function or data type while writing a test:
 
@@ -102,7 +105,7 @@ Use these pages to look up a function or data type while writing a test:
 For command arguments and filters, use the [CLI reference](../cli/test.md).
 For output formats, use [Reports](reports.md).
 
-## Scope and limitations {: #scope }
+## Scope and limitations { #scope }
 
 The testing scope is
 `post-authentication/session-target`: configuration validation, SSH/HTTP flow
@@ -110,10 +113,11 @@ selection, identity mapping, and SSH/local target settings. The local
 environment's `loginAllowed` rule is also evaluated. These use the same rules as
 the running service, within the [supported template subset](isolation.md#templates).
 
-!!! warning "A selected target is not a successful login"
-    `actual.decision = "selected"` means these selection steps succeeded.
-    Authentication is assumed. Credentials, native account eligibility, target
-    connections, sessions and effective runtime permissions have not been tested.
+> [!WARNING] A selected target is not a successful login
+> `actual.decision = "selected"` means these selection steps succeeded.
+> Authentication is assumed. Credentials, native account eligibility, target
+> connections, sessions and effective runtime permissions have not been tested.
+>
 
 No service, HTTP listener, browser, IdP exchange, host-account lookup,
 provisioning or target process is started. HTTP endpoint checks such as TLS,

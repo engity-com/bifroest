@@ -1,8 +1,11 @@
 ---
-description: Inspect the verified public metadata of a copied Recording artifact as JSON.
+description: Inspect the verified public metadata of a copied Recording artifact as
+  JSON.
+title: inspect
+heading_title: bifroest recording inspect
+heading_id: bifroest-recording-inspect
+linkTitle: inspect
 ---
-
-# `bifroest recording inspect`
 
 Verifies a local Recording artifact and emits its public metadata as one JSON object.
 
@@ -10,28 +13,28 @@ Verifies a local Recording artifact and emits its public metadata as one JSON ob
 bifroest recording inspect --expectedProducerId PRODUCER_ID session.bcast
 ```
 
-## Syntax
+## Syntax {#syntax}
 
-<<cli_syntax("recording inspect", "[flags] <file>")>>
+{{% cli-syntax command="recording inspect" arguments="[flags] <file>" %}}
 
-## Arguments
+## Arguments {#arguments}
 
-### `file` {: #argument-file }
+### `file` { #argument-file }
 
 `file` is a required local `.bcast`, `.becast` or signed `.cast` artifact. Content determines the format, not the extension. The input must be regular, non-symlinked and unchanged in identity, size, mode and modification time throughout inspection. Standard input is unsupported.
 
-## Flags {: #recording-inspect-flags }
+## Flags { #recording-inspect-flags }
 
 Includes [general executable flags](../index.md#general-flags).
 
-<<flag("expectedProducerId", "string", id_prefix="recording-inspect-", heading=3)>>
+{{% flag name="expectedProducerId" typeJSON="{\"title\":\"string\"}" idPrefix="recording-inspect-" heading="3" %}}
 Independent 64-hex producer trust anchor. A mismatch fails inspection; a matching value sets `signature.trusted` to `true`. Without this flag, inspection verifies self-consistency and reports `signature.trusted: false`. An artifact-embedded ID is not independent trust.
 
-## Output
+## Output {#output}
 
 One `bifroest.session-recording-inspection/v1` JSON object; there is no `--format` flag. Invalid evidence produces no JSON result. Emitted `signature.valid` is always `true`, while `signature.trusted` records whether an independent matching producer ID was supplied.
 
-### Verification scope
+### Verification scope {#verification-scope}
 
 * **Clear `.bcast`:** full verification, including reconstructed Cast content, with verified `status` and `castDigest`.
 * **Encrypted `.becast`:** outer verification only. `claimedStatus` and `claimedCastDigest` are signed outer-seal claims, not verified inner-Cast results. `status`, `castDigest` and `cast` are omitted.
@@ -39,13 +42,13 @@ One `bifroest.session-recording-inspection/v1` JSON object; there is no `--forma
 
 Format values are `bcast/v1`, `becast-cbor/v1` and `cast/v3`. Native containers also report chunk count and claimed Cast size. Event payloads are not emitted, but public metadata still needs appropriate protection.
 
-### Output safety
+### Output safety {#output-safety}
 
 Regular-file stdout must not refer to the inspected input. A shell `>` redirection can truncate a file before the command starts; see [protected destinations](../verification.md#protected-destinations).
 
-## Examples
+## Examples {#examples}
 
-### Inspect an encrypted original and its full export
+### Inspect an encrypted original and its full export {#inspect-an-encrypted-original-and-its-full-export}
 
 1. Obtain a sealed `.becast` original and retain its producer ID independently using [the encrypted evidence workflow](../../../guides/evidence.md).
 2. Inspect the copied original without a decryption key:
@@ -68,8 +71,8 @@ Regular-file stdout must not refer to the inspected input. A shell `>` redirecti
 
     The exported Cast has full scope and a verified `castDigest`. Compare that digest with the original's claimed digest. See the [Recording format](../../../formats/recording.md#recording-identity-and-chain) and [native vectors](../../../formats/recording-vectors.md) for format details.
 
-## Availability
+## Availability {#availability}
 
-<<cli_availability()>>
+{{% cli-availability %}}
 
 This command inspects local files. For a configured repository or remote Recording ID, use [`recording show`](show.md). For full verification of encrypted content, use [`recording verify`](verify.md).

@@ -1,0 +1,11 @@
+<section id="{{ .Get "id" }}" class="td-landing-section bifroest-home-section" aria-labelledby="{{ .Get "id" }}-title">
+  <div class="td-site-container">
+    <header class="td-landing-section__head">
+      <p class="td-landing-section__eyebrow"><span>{{ .Get "eyebrow" }}</span><i aria-hidden="true"></i></p>
+      <h2 id="{{ .Get "id" }}-title">{{ .Get "title" }}</h2>
+    </header>
+    <div class="td-landing-card-grid" style="--td-columns: {{ .Get "columns" | default 3 }}">
+      {{ .Inner | safeHTML }}
+    </div>
+  </div>
+</section>

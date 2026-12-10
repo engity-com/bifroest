@@ -207,11 +207,11 @@ jobs:
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with: *mise-options
 
-      - name: Cache
+      - name: Cache Hugo modules
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
-          path: ~/.cache/pip
-          key: ${{ hashFiles('docs/requirements.txt') }}
+          path: .cache/docs/modules
+          key: hugo-modules-${{ hashFiles('docs/tooling/go.mod', 'docs/tooling/go.sum') }}
 
       - name: Install dependencies
         run: mise run install:docs
@@ -226,12 +226,16 @@ jobs:
           release_id="$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${RELEASE_TAG}" --jq .id)"
           gh api --paginate "repos/${GITHUB_REPOSITORY}/releases/${release_id}/assets?per_page=100" --jq '.[].name' > var/release/assets.txt
 
-      - name: Build
+      - name: Build and verify documentation
         env:
-          RELEASE_ASSETS_FILE: var/release/assets.txt
-          RELEASE_MANIFEST_FILE: var/release/bifroest-release-manifest.json
-          VERSION: ${{ needs.evaluate.outputs.version }}
-        run: mise run build:docs
+          RELEASE_TAG: ${{ needs.evaluate.outputs.release_tag }}
+        run: |
+          set -euo pipefail
+          mount="/${RELEASE_TAG}/"
+          mise run build:docs -- --base-url "https://bifroest.engity.org${mount}" \
+            --version "${RELEASE_TAG}" --manifest var/release/bifroest-release-manifest.json \
+            --assets var/release/assets.txt
+          BIFROEST_DOCS_PREFIX="${mount}" mise run test:docs:artifact
 
       - name: Deploy
         working-directory: var/doc

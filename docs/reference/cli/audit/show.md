@@ -1,8 +1,10 @@
 ---
 description: Show redacted configuration settings for one Bifröst audit log.
+title: show
+heading_title: bifroest audit show
+heading_id: bifroest-audit-show
+linkTitle: show
 ---
-
-# `bifroest audit show`
 
 Shows the settings of one named audit log without exporting its events.
 
@@ -10,35 +12,35 @@ Shows the settings of one named audit log without exporting its events.
 bifroest audit show default
 ```
 
-## Syntax
+## Syntax {#syntax}
 
-<<cli_syntax("audit show", "[flags] <name>")>>
+{{% cli-syntax command="audit show" arguments="[flags] <name>" %}}
 
-<<cli_syntax("audit show", "[flags] <name>", remote=True)>>
+{{% cli-syntax command="audit show" arguments="[flags] <name>" remote=true %}}
 
-## Arguments
+## Arguments {#arguments}
 
-### `name` {: #argument-name }
+### `name` { #argument-name }
 
 `name` is the required configured auditlog name, as returned by [`audit ls`](ls.md).
 
-## Flags {: #audit-show-flags }
+## Flags { #audit-show-flags }
 
 Includes [all general flags](../index.md#general-flags).
 
-<<flag("configuration", "File Path", "../../data-type.md#file-path", aliases=["c"], id_prefix="audit-show-", heading=3)>>
+{{% flag name="configuration" typeJSON="{\"title\":\"File Path\",\"ref\":\"../../data-type.md#file-path\"}" idPrefix="audit-show-" heading="3" aliases="c" %}}
 Local configuration file; defaults to the [platform path](../usage.md#configuration). Unavailable with `@target` or direct SSH.
 
-<<flag("format", "string", default="table", id_prefix="audit-show-", heading=3)>>
+{{% flag name="format" typeJSON="{\"title\":\"string\"}" idPrefix="audit-show-" heading="3" defaultJSON="\"table\"" %}}
 Result format: `table`, `json`, `yaml` or `cbor`.
 
-## Output
+## Output {#output}
 
 Redacted settings, including the auditlog name, journal and Recording configuration and delivery targets. Declared target names and types remain visible; arbitrary strings such as paths, endpoints, credentials and templates are redacted. Audit-log settings remain redacted even when the management flow grants `flows.credentials` for `flow show`. Remote inspection requires `auditlogs.read`.
 
-## Examples
+## Examples {#examples}
 
-### Check the selected Recording and delivery policy
+### Check the selected Recording and delivery policy {#check-the-selected-recording-and-delivery-policy}
 
 1. Enable and configure [session recording](../../auditlog/recording.md#examples) on a named audit log.
 2. Inspect that entry:
@@ -49,8 +51,8 @@ Redacted settings, including the auditlog name, journal and Recording configurat
 
     Use the original configuration reference for the meaning of individual properties; redacted values cannot be recovered from this view.
 
-## Availability
+## Availability {#availability}
 
-<<cli_availability(remote=True, direct_ssh=True)>>
+{{% cli-availability remote=true direct_ssh=true %}}
 
 Artifact-transfer permission is not required.

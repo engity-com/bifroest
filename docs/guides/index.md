@@ -1,8 +1,12 @@
 ---
-description: Practical guides for configuration testing, SSH gateways, OIDC and SAML login, browser access, remote administration and verifiable audit and Recording evidence.
+description: Practical guides for configuration testing, SSH gateways, OIDC and SAML
+  login, browser access, remote administration and verifiable audit and Recording
+  evidence.
+title: Guides
+heading_title: Guides
+heading_id: guides
+linkTitle: Guides
 ---
-
-# Guides
 
 Choose the task you want to accomplish:
 

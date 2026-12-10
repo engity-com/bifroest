@@ -1,14 +1,17 @@
 ---
-description: Connect Bifröst's integrated CLI or a standard SSH client to an authorized management flow.
+description: Connect Bifröst's integrated CLI or a standard SSH client to an authorized
+  management flow.
+title: Remote access
+heading_title: Remote access
+heading_id: remote-access
+linkTitle: Remote access
 ---
-
-# Remote access
 
 <span id="management-commands"></span>
 
 Remote access uses the same command names as the local CLI. For a complete server and client configuration, follow [Manage a Bifröst host remotely](../../guides/management.md). The [management environment](../environment/management.md) reference describes the server-side properties.
 
-## Select a target
+## Select a target {#select-a-target}
 
 The integrated client accepts `@[USER@]HOST[:PORT]` as the **first argument**:
 
@@ -21,7 +24,7 @@ bifroest @bifroest-admin metrics show bifroest_connections_active
 
 `@target` selects remote execution for the entire command. Unsupported commands and flags fail instead of falling back to local execution. A target in a later position is rejected. Management commands do not support `@file` argument expansion.
 
-## SSH client and trust
+## SSH client and trust {#ssh-client-and-trust}
 
 The client is integrated into the Bifröst binary; it needs no separate `ssh` executable. It reads SSH host aliases and the settings `HostName`, `User`, `Port`, `IdentityFile`, `IdentityAgent` and `UserKnownHostsFile`. A trusted host key must already be present in `known_hosts`; unknown keys are not automatically accepted.
 
@@ -29,11 +32,11 @@ The client is integrated into the Bifröst binary; it needs no separate `ssh` ex
 
 Unsupported proxy directives such as `ProxyJump` and `ProxyCommand` fail explicitly. Other complex OpenSSH configurations may need to be simplified for this client.
 
-### Isolated client configuration
+### Isolated client configuration {#isolated-client-configuration}
 
 The integrated parser supports a subset of OpenSSH configuration syntax. In particular, `Match final` is not interpreted; configurations containing it fail explicitly. To use the integrated client on a host whose normal SSH configuration needs unsupported rules, select a separate file with `--sshConfig PATH` (short option `-F`):
 
-```sshconfig title="Administrator workstation: bifroest-ssh.conf"
+```sshconfig {title="Administrator workstation: bifroest-ssh.conf"}
 IgnoreUnknown X-*
 
 Host bifroest-admin
@@ -43,14 +46,14 @@ Host bifroest-admin
     UserKnownHostsFile ~/.ssh/known_hosts
 ```
 
-```shell title="Administrator workstation"
+```shell {title="Administrator workstation"}
 bifroest @bifroest-admin --sshConfig ./bifroest-ssh.conf session ls
 bifroest @bifroest-admin -F ./bifroest-ssh.conf audit ls
 ```
 
 The selected file replaces the normal user and system SSH configuration. Its explicit `Include` directives are still processed. Login identities, host trust and the `X-*` artifact settings below are all taken from this same source. A missing or invalid selected file causes an error; it never falls back to another configuration, ignores an unsupported Match rule, or accepts an unknown host key. These options belong to the integrated client and are not available through direct management SSH.
 
-### Authentication agents
+### Authentication agents {#authentication-agents}
 
 On Unix-like systems, agent authentication uses `SSH_AUTH_SOCK`. On Windows, the client tries the OpenSSH agent named pipe for at most five seconds, then Pageant's native interface. Canceling the command also closes an OpenSSH-agent connection waiting for a response.
 
@@ -58,13 +61,13 @@ When both Windows agents are running, set `X-SSHAgent pageant` in the matching `
 
 The agent authenticates the SSH connection. Audit and Recording decryption use separate local private-key files. In a container, provide the agent socket or login identity, SSH configuration and trusted host keys as needed.
 
-### Authentication prompts
+### Authentication prompts {#authentication-prompts}
 
 Passphrases for encrypted SSH identities, passwords and keyboard-interactive answers are read from the invoking terminal. Prompts and visible answers are written to stderr; secret answers are hidden. Each answer is limited to 64 KiB; exceeding that limit causes an explicit error rather than truncation. Press `Ctrl+C` to cancel a prompt without pressing Enter. The original terminal settings are restored when the prompt finishes or is canceled.
 
 For non-interactive commands, provide an SSH agent or a usable identity file. The client does not read passwords from a pipe or from command output.
 
-### Artifact settings
+### Artifact settings {#artifact-settings}
 
 The integrated client recognizes these additional SSH settings:
 
@@ -77,7 +80,7 @@ The integrated client recognizes these additional SSH settings:
 
 Use `IgnoreUnknown X-*` when sharing this configuration with OpenSSH. Artifact commands can override producer trust with `--expectedProducerId` and decryption keys with `--decryptionIdentityFile`. A server-supplied or artifact-embedded producer ID is not an independent trust anchor; see [Trust and verification](verification.md).
 
-## Direct SSH
+## Direct SSH {#direct-ssh}
 
 A standard SSH client can execute a command in the authorized management flow:
 
@@ -90,7 +93,7 @@ The flow does not start a shell or provide PTY, SFTP or forwarding access. Comma
 
 Direct SSH cannot use decryption keys stored on a separate workstation. It can verify signed outer metadata and clear content on the server. Use the integrated client for local decryption of downloaded evidence.
 
-## Permissions and downloads
+## Permissions and downloads {#permissions-and-downloads}
 
 | Operation | Management right |
 | --- | --- |
@@ -113,14 +116,14 @@ Public key exports select configured server identities and write their output on
 
 Remote artifact commands download the selected audit journal or original Recording and verify it on the CLI machine. Private decryption keys stay there. An audit download is limited to **1 GiB** of journal files; Recording downloads are subject to the [Recording size limits](../../formats/recording.md). A live journal that changes during the download can cause an error and require a retry.
 
-## Examples
+## Examples {#examples}
 
-### Configure a workstation alias
+### Configure a workstation alias {#configure-a-workstation-alias}
 
 1. Configure an authorized [management flow](../../guides/management.md) and provision the server's host key through a trusted channel.
 2. Add the host to the workstation's SSH configuration:
 
-    ```sshconfig title="~/.ssh/config"
+    ```sshconfig {title="~/.ssh/config"}
     IgnoreUnknown X-*
 
     Host bifroest-admin

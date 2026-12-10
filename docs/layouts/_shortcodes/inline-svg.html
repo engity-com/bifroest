@@ -1,0 +1,7 @@
+<div class="bifroest-logo" role="img" aria-label="{{ .Get "label" }}">
+{{- with resources.Get (.Get "file") -}}
+  {{- .Content | replaceRE `<\?xml[^>]*>` "" | safeHTML -}}
+{{- else -}}
+  {{- errorf "inline SVG %q was not found" (.Get "file") -}}
+{{- end -}}
+</div>

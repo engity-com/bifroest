@@ -1,0 +1,2 @@
+{{- $params := merge .Params (dict "kind" "property") -}}
+{{- partial "bifroest/reference-entry.md" (dict "params" $params "page" .Page) | safeHTML -}}

@@ -1,8 +1,10 @@
 ---
 description: Set up OIDC login for SSH and the WebUI with Authorization Code and PKCE.
+title: OIDC login
+heading_title: OIDC login
+heading_id: oidc-login
+linkTitle: OIDC login
 ---
-
-# OIDC login
 
 Sign in through your identity provider, then open a session with a normal SSH client or the WebUI. This example uses Authorization Code with PKCE and runs the session in Docker.
 
@@ -10,13 +12,13 @@ Using Keycloak? Follow [SSH SSO with Keycloak and OIDC](keycloak-oidc-ssh.md) fo
 
 Using Microsoft Entra ID? Follow [SSH SSO with Microsoft Entra ID and OIDC](entra-id-oidc-ssh.md) for a local HTTPS example with app-role-based access.
 
-## Prerequisites
+## Prerequisites {#prerequisites}
 
 * A Linux [Bifröst host service](../../setup/linux.md#installation) with access to Docker.
 * A domain pointing to Bifröst, with TCP port 443 reachable.
 * An OIDC provider and the `sub` claim of the user you want to allow.
 
-## 1. Register the IdP client {: #idp-client }
+## 1. Register the IdP client { #idp-client }
 
 Use these settings, substituting your own domain:
 
@@ -30,11 +32,11 @@ Use these settings, substituting your own domain:
 
 Enable your provider's refresh-token scope/settings. The example uses `offline_access`.
 
-## 2. Configure Bifröst {: #configuration }
+## 2. Configure Bifröst { #configuration }
 
 Merge this into your host configuration. Replace the domain, ACME contact, issuer, credentials and allowed subject.
 
-```yaml title="/etc/engity/bifroest/configuration.yaml"
+```yaml {title="/etc/engity/bifroest/configuration.yaml"}
 tls:
   default:
     acme:
@@ -74,9 +76,9 @@ flows:
 
 (Re)start your Bifröst instance to active this configuration.
 
-## 3. Sign in {: #sign-in }
+## 3. Sign in { #sign-in }
 
-### Via SSH {: #sign-in-via-ssh }
+### Via SSH { #sign-in-via-ssh }
 
 ```sh
 ssh gateway.example.org 'id -u'
@@ -88,7 +90,7 @@ ssh gateway.example.org 'id -u'
 
 The command should print `1000`. Never approve a login link sent by someone else.
 
-### Via WebUI {: #sign-in-via-webui }
+### Via WebUI { #sign-in-via-webui }
 
 1. Open `https://gateway.example.org/#Shell` and choose **OIDC**.
 2. Sign in at your IdP in the automatically opened tab. If popups are blocked, use the displayed login link.
@@ -96,7 +98,7 @@ The command should print `1000`. Never approve a login link sent by someone else
 
 Keep the original tab open; reloading it loses the pending login.
 
-## Alternatives
+## Alternatives {#alternatives}
 
 | Need | Change |
 | --- | --- |
@@ -104,7 +106,7 @@ Keep the original tab open; reloading it loses the pending login.
 | SSH without Bifröst HTTPS | Enable Device Authorization at the IdP and use `type: oidcDeviceAuth`. Follow the IdP's verification instructions instead of the Bifröst approval step. |
 | Saved access | Configure [`rememberMe`](../../reference/authorization/oidc/authorization-code.md#property-rememberMe). Session and refresh checks still apply. |
 
-## Troubleshooting
+## Troubleshooting {#troubleshooting}
 
 | Problem | Check |
 | --- | --- |
@@ -112,7 +114,7 @@ Keep the original tab open; reloading it loses the pending login.
 | No refresh token | IdP client settings and required scopes |
 | IdP login succeeds, access denied | Allowed `sub` and the environment's `loginAllowed` rule |
 
-## Next steps
+## Next steps {#next-steps}
 
 * [Authorization Code reference](../../reference/authorization/oidc/authorization-code.md#refresh-token) covers refresh checks and access-loss behavior.
 * [Docker reference](../../reference/environment/docker.md) explains workload privileges and isolation.

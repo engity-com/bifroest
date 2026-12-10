@@ -1,0 +1,20 @@
+{{- /* Follow authored membership, not URL prefixes: Security belongs to
+       Getting started, and Guides to Home. Both menus use this one resolver. */ -}}
+{{- $nodes := hugo.Data.docs_nav.sections -}}
+{{- $active := partial "shell/docs-nav-active-path.html" (dict "page" . "nodes" $nodes) -}}
+{{- /* Unlisted compatibility pages still belong to their closest authored
+       ancestor; they must not fall back from Reference to Home. */ -}}
+{{- if not $active -}}
+  {{- range .Ancestors -}}
+    {{- $active = partial "shell/docs-nav-active-path.html" (dict "page" . "nodes" $nodes) -}}
+    {{- if $active }}{{ break }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- $section := index $nodes 0 -}}
+{{- with $active -}}
+  {{- $root := (index . 0).Path -}}
+  {{- range $nodes -}}
+    {{- if eq .page $root }}{{ $section = . }}{{ break }}{{ end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $section -}}

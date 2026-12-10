@@ -1,54 +1,57 @@
 ---
-description: Configure a separate monitoring listener for Prometheus metrics and Kubernetes probes.
+description: Configure a separate monitoring listener for Prometheus metrics and Kubernetes
+  probes.
+title: Monitoring
+heading_title: Monitoring
+heading_id: monitoring
 ---
-
-# Monitoring
 
 The optional root `monitoring` block provides a separate operational listener. It does not require [HTTP browser access](connection/http/index.md), a management flow or an interactive login. See [Monitor a Bifröst instance](../guides/monitoring.md) for Prometheus and Kubernetes examples.
 
 Metric collection is active when monitoring is enabled, at least one [management flow](environment/management.md) is configured, or a [`--watch`](cli/serve.md#run-flag-watch) mode other than `off` is selected. [`metrics show`](cli/metrics/show.md) queries the same measurements over management SSH, without opening a monitoring port or requiring a monitoring bearer token. Only `monitoring.enabled` starts the HTTP monitoring listener.
 
-## Properties
+## Properties {#properties}
 
-<<property("enabled", "bool", default=False)>>
+{{% property name="enabled" typeJSON="{\"title\":\"bool\"}" defaultJSON="false" %}}
 Starts the monitoring listener. When disabled or omitted, no monitoring listener starts and no monitoring token or certificate files are read.
 
-<<property("addresses", array_ref("Net Address", "data-type.md#net-address"), default=["localhost:9090"])>>
+{{% property name="addresses" typeJSON="{\"title\":\"Array\",\"args\":[{\"title\":\"Net Address\",\"ref\":\"data-type.md#net-address\"}]}" defaultJSON="[\"localhost:9090\"]" %}}
 Addresses to listen on. At least one is required when enabled. The default is loopback-only; Kubernetes HTTP probes need an explicitly configured address reachable through the Pod IP. Port `9090` is configurable and must not conflict with Prometheus or another local listener.
 
-!!! warning
-    Metrics include configured flow, authorization, environment, audit-log and remote-target names, and TLS certificate domains. Keep the listener on a private network, restrict its peers, and do not expose it through a public Ingress or LoadBalancer. A bearer token does not encrypt HTTP traffic; use TLS or another encrypted transport outside a trusted network.
+> [!WARNING]
+> Metrics include configured flow, authorization, environment, audit-log and remote-target names, and TLS certificate domains. Keep the listener on a private network, restrict its peers, and do not expose it through a public Ingress or LoadBalancer. A bearer token does not encrypt HTTP traffic; use TLS or another encrypted transport outside a trusted network.
+>
 
-<<property("allowedRemoteHosts", array_ref("IP Address or Network", "data-type.md#ip-address-or-network"), default=[])>>
+{{% property name="allowedRemoteHosts" typeJSON="{\"title\":\"Array\",\"args\":[{\"title\":\"IP Address or Network\",\"ref\":\"data-type.md#ip-address-or-network\"}]}" defaultJSON="[]" %}}
 Allowed peers. An omitted, `null` or empty value allows every peer that can reach the listener. With entries, a peer must match at least one. Empty entries are ignored.
 
 The filter applies to all endpoints and uses the direct connection's peer address, not `Forwarded` or `X-Forwarded-For`. Include the actual node/probe and scraper source ranges in Kubernetes. A proxy is itself the peer.
 
-<<property("bearerToken", "string", default="")>>
+{{% property name="bearerToken" typeJSON="{\"title\":\"string\"}" defaultJSON="\"\"" %}}
 Optional RFC 6750 bearer token protecting only `/metrics`. Cannot be combined with `bearerTokenFile`. `/ready` and `/status` remain token-free but are still subject to the peer filter.
 
-<<property("bearerTokenFile", "File Path", "data-type.md#file-path", default="")>>
+{{% property name="bearerTokenFile" typeJSON="{\"title\":\"File Path\",\"ref\":\"data-type.md#file-path\"}" defaultJSON="\"\"" %}}
 Reads the metrics bearer token from a local file at startup, suitable for a mounted Kubernetes Secret. The token may contain at most 4096 bytes, excluding a trailing line ending. Empty or invalid files prevent startup. Restart Bifröst after rotating the token.
 
-<<property("tls", "TLS or name", "transports/tls/index.md")>>
+{{% property name="tls" typeJSON="{\"title\":\"TLS or name\",\"ref\":\"transports/tls/index.md\"}" %}}
 An inline [TLS definition](transports/tls/index.md) or the name of an entry in the root `tls` map. Omitted or `null` disables TLS; `tls: ""` selects `tls.default` if defined. `tls: {}` selects inline TLS with the default certificate files, not `tls.default`.
 
-<<property("domains", array_ref("Host", "data-type.md#host"))>>
+{{% property name="domains" typeJSON="{\"title\":\"Array\",\"args\":[{\"title\":\"Host\",\"ref\":\"data-type.md#host\"}]}" %}}
 Explicit server identities, required when monitoring and TLS are enabled. A single identity also permits TLS probes without SNI; multiple identities require SNI. This does not make the listener public.
 
-<<property("readHeaderTimeout", "Duration", "data-type.md#duration", default="10s")>>
+{{% property name="readHeaderTimeout" typeJSON="{\"title\":\"Duration\",\"ref\":\"data-type.md#duration\"}" defaultJSON="\"10s\"" %}}
 Request-header and request-read timeout. Must be positive.
 
-<<property("idleTimeout", "Duration", "data-type.md#duration", default="1m")>>
+{{% property name="idleTimeout" typeJSON="{\"title\":\"Duration\",\"ref\":\"data-type.md#duration\"}" defaultJSON="\"1m\"" %}}
 Idle HTTP keep-alive timeout. Must be positive.
 
-<<property("gracefulShutdownTimeout", "Duration", "data-type.md#duration", default="30s")>>
+{{% property name="gracefulShutdownTimeout" typeJSON="{\"title\":\"Duration\",\"ref\":\"data-type.md#duration\"}" defaultJSON="\"30s\"" %}}
 Maximum time for monitoring requests to finish on shutdown. `0s` closes them immediately.
 
-<<property("maxHeaderBytes", "uint32", default=1048576)>>
+{{% property name="maxHeaderBytes" typeJSON="{\"title\":\"uint32\"}" defaultJSON="1048576" %}}
 Maximum request-header size, from `1` to `16777216` bytes.
 
-## Endpoints
+## Endpoints {#endpoints}
 
 All endpoints accept `GET` and `HEAD`. They do not perform test logins or target/backend health checks.
 
@@ -58,7 +61,7 @@ All endpoints accept `GET` and `HEAD`. They do not perform test logins or target
 | `/ready` | New-access readiness; usable for startup and readiness probes. | `200`: `ready`<br>`503`: `not ready` |
 | `/metrics` | Operational metrics; requires the configured bearer token, if any. | `200`: [Metrics](#metrics) in [OpenMetrics Format](https://openmetrics.io/) |
 
-## Metrics
+## Metrics {#metrics}
 
 Application metric names start with `bifroest_`. Counters and histogram observations start again with each process; gauges describe current or explicitly observed state. An event series appears after its first observation. Standard `go_*` and, where supported, `process_*` metrics are also provided.
 
@@ -107,7 +110,7 @@ Flow evaluation results are `accepted`, `denied` or `failed`; completion results
 
 Transports identify SSH (`ssh`) versus browser authentication (`http`); SSH tunnels remain `ssh`. Error categories are `system`, `config`, `network`, `user`, `permission`, `expired` or `unknown`; successful observations use `unknown`. Cleanup operations are `housekeeping`, `session_inspection`, `session_dispose`, `session_delete`, `orphan_cleanup` and `recording_retention`. A successful overall housekeeping pass does not erase a failed individual operation's series. Problem counts are observations, not a full inventory if a scan failed. Unknown/removed flow names are not exported.
 
-### Configuration reload
+### Configuration reload {#configuration-reload}
 
 These metrics observe the selected [live-reload mode](../setup/operations.md#reload-configuration-without-restarting), not general backend health. The Helm chart defaults to `preserve`; the standalone CLI requires opt-in. These metrics are available whenever metric collection is active, even when watching is disabled.
 
@@ -124,7 +127,7 @@ Polling rereads unchanged input too: each successful no-op increments `unchanged
 
 `/ready` and `bifroest_ready` describe accepted access readiness, not acceptance of the newest file. A rejected candidate leaves healthy old access ready; disabling all access listeners makes readiness false while the watcher continues. Neither a recent accepted timestamp nor `watch_enabled=1` proves cluster-wide convergence or external credential rotation. Verify each instance and a new login after a policy change.
 
-### Active ages
+### Active ages {#active-ages}
 
 The following are gauges, not completed-lifetime histograms. For each prefix, `_age_observations` counts known live creation times and `_age_sum_seconds` is their combined age; `_oldest_age_seconds`, `_youngest_age_seconds` and `_average_age_seconds` describe their current ages. With no known live creation times, count and sum are zero and extrema/average are absent. Age is not idle time.
 
@@ -136,7 +139,7 @@ The following are gauges, not completed-lifetime histograms. For each prefix, `_
 
 For a weighted average across instances, divide the sum of `_age_sum_seconds` by the sum of `_age_observations`, rather than averaging per-instance averages. A retained session without a live registered connection is not active. Scraping does not scan session storage.
 
-### Workload HTTP, TLS and channels
+### Workload HTTP, TLS and channels {#workload-http-tls-and-channels}
 
 These metrics exclude the monitoring listener, its scrapes and its health probes. Requests, physical sockets and long-lived channels are separate: HTTP/2 multiplexes requests on one socket; an SSH tunnel also owns a logical SSH connection. HTTP metrics use only fixed route names/groups, known methods and bounded status codes. Unrecognized paths use `route="unknown"`; unrecognized methods use `method="unknown"`. Raw paths, queries, Origins and peer addresses are never labels. Request `flow` is empty until a verified flow is actually known; physical HTTP sockets are never assigned a flow.
 
@@ -164,7 +167,7 @@ These metrics exclude the monitoring listener, its scrapes and its health probes
 
 Rising rejection or handshake-abort rates can indicate scans, slow clients or overload, but also ordinary health checks and client/network failures. Use rates and sustained error ratios together with audit logs; these metrics are not an IDS and must not trigger liveness restarts merely because an external backend fails.
 
-## Examples
+## Examples {#examples}
 
 Add this block to an existing Bifröst configuration to enable loopback-only monitoring on port `9090`:
 
@@ -173,8 +176,8 @@ monitoring:
   enabled: true
 ```
 
-## Compatibility
+## Compatibility {#compatibility}
 
-| <<dist("linux")>> | <<dist("darwin")>> | <<dist("windows")>> |
+| {{% dist os="linux" %}} | {{% dist os="darwin" %}} | {{% dist os="windows" %}} |
 | - | - | - |
-| <<compatibility_editions(True,True,"linux")>> | <<compatibility_editions(True,None,"darwin")>> | <<compatibility_editions(True,None,"windows")>> |
+| {{< compatibility-editions generic="true" extended="true" os="linux" >}} | {{< compatibility-editions generic="true" extended="none" os="darwin" >}} | {{< compatibility-editions generic="true" extended="none" os="windows" >}} |

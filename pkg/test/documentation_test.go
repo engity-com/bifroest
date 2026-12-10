@@ -70,6 +70,9 @@ func documentationPage(t *testing.T, page string) string {
 
 func documentationBlock(t *testing.T, page, marker string) string {
 	t.Helper()
+	if head, title, titled := strings.Cut(marker, " title="); titled {
+		marker = head + " {title=" + title + "}"
+	}
 	_, rest, found := strings.Cut(documentationPage(t, page), marker+"\n")
 	require.True(t, found, "missing documented block %s in %s", marker, page)
 	content, _, closed := strings.Cut(rest, "\n```")

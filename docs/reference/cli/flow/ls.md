@@ -1,8 +1,10 @@
 ---
 description: List configured Bifröst flows locally or through a management connection.
+title: ls
+heading_title: bifroest flow ls
+heading_id: bifroest-flow-ls
+linkTitle: ls
 ---
-
-# `bifroest flow ls`
 
 Lists configured flows in ascending name order.
 
@@ -10,33 +12,33 @@ Lists configured flows in ascending name order.
 bifroest flow ls
 ```
 
-## Syntax
+## Syntax {#syntax}
 
-<<cli_syntax("flow ls")>>
+{{% cli-syntax command="flow ls" %}}
 
-<<cli_syntax("flow ls", remote=True)>>
+{{% cli-syntax command="flow ls" remote=true %}}
 
-## Arguments
+## Arguments {#arguments}
 
 None.
 
-## Flags {: #flow-ls-flags }
+## Flags { #flow-ls-flags }
 
 Includes [all general flags](../index.md#general-flags).
 
-<<flag("configuration", "File Path", "../../data-type.md#file-path", aliases=["c"], id_prefix="flow-ls-", heading=3)>>
+{{% flag name="configuration" typeJSON="{\"title\":\"File Path\",\"ref\":\"../../data-type.md#file-path\"}" idPrefix="flow-ls-" heading="3" aliases="c" %}}
 Local configuration file; defaults to the [platform path](../usage.md#configuration). Unavailable with `@target` or direct SSH.
 
-<<flag("format", "string", default="table", id_prefix="flow-ls-", heading=3)>>
+{{% flag name="format" typeJSON="{\"title\":\"string\"}" idPrefix="flow-ls-" heading="3" defaultJSON="\"table\"" %}}
 Result format: `table`, `json`, `yaml` or `cbor`.
 
-## Output
+## Output {#output}
 
 One row per flow, with its name, selected auditlog, authorization type and environment type. This is a configuration listing, not a count of active sessions.
 
-## Examples
+## Examples {#examples}
 
-### Inspect the configured flows remotely
+### Inspect the configured flows remotely {#inspect-the-configured-flows-remotely}
 
 1. Use the server configuration and SSH alias from [the management guide](../../../guides/management.md).
 2. List the `administration` and `local` flows:
@@ -47,8 +49,8 @@ One row per flow, with its name, selected auditlog, authorization type and envir
 
 3. Select a returned name with [`flow show`](show.md).
 
-## Availability
+## Availability {#availability}
 
-<<cli_availability(remote=True, direct_ssh=True)>>
+{{% cli-availability remote=true direct_ssh=true %}}
 
 Local use reads a configuration file; remote use reads the service's loaded configuration and requires `access.flows.read`. See [Invocation and data sources](../usage.md).

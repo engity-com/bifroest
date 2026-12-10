@@ -1,0 +1,10 @@
+<article class="td-landing-card" aria-labelledby="{{ .Get "id" }}">
+  <div class="td-landing-card__media"><i class="{{ .Get "icon" }}" aria-hidden="true"></i></div>
+  <h3 id="{{ .Get "id" }}">{{ .Get "title" }}</h3>
+  <div class="td-landing-card__description">{{ .Page.RenderString (dict "display" "block") .Inner }}</div>
+  {{- with .Get "page" -}}
+    {{- with $.Page.Site.GetPage . -}}
+  <a class="td-landing-card-link" href="{{ .RelPermalink }}">{{ $.Get "label" }} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+    {{- end -}}
+  {{- end -}}
+</article>

@@ -1,19 +1,22 @@
 ---
-description: Configure server TLS with certificate files, ACME or temporary testing certificates.
+description: Configure server TLS with certificate files, ACME or temporary testing
+  certificates.
+title: TLS
+heading_title: TLS
+heading_id: tls
+linkTitle: TLS
 ---
-
-# TLS
 
 Configures TLS for incoming connections using certificate files, ACME or a temporary testing certificate.
 
 A TLS definition can be shared between the [HTTP](../../connection/http/index.md#property-tls) and [monitoring](../../monitoring.md#property-tls) listeners.
 
-## Properties
+## Properties {#properties}
 
-<<property("minVersion", "string", default="1.3")>>
+{{% property name="minVersion" typeJSON="{\"title\":\"string\"}" defaultJSON="\"1.3\"" %}}
 Minimum TLS version, either `"1.2"` or `"1.3"`.
 
-<<property("certificates", array_ref("Certificate", "#certificate"))>>
+{{% property name="certificates" typeJSON="{\"title\":\"Array\",\"args\":[{\"title\":\"Certificate\",\"ref\":\"#certificate\"}]}" %}}
 Explicit PEM certificate/key pairs. Each entry requires both file paths. Explicit material takes priority; invalid material fails startup instead of falling back to ACME.
 
 If no certificates are supplied and neither [`dummy`](#property-dummy) nor [`acme`](#property-acme) is enabled, the following configuration is used, depending on the platform:
@@ -42,31 +45,32 @@ certificates:
     privateKeyFile: C:\ProgramData\Engity\Bifroest\tls\tls.key
 ```
 
-<<property("dummy", "bool", default=False)>>
+{{% property name="dummy" typeJSON="{\"title\":\"bool\"}" defaultJSON="false" %}}
 Generate an ephemeral self-signed certificate for the consumer's configured names. Expires after 24 hours; a restart creates a new key and certificate. Cannot be combined with certificate files or ACME.
 
-!!! warning
-    Dummy TLS is for testing only. Clients do not trust it; use trusted certificates or ACME for production.
+> [!WARNING]
+> Dummy TLS is for testing only. Clients do not trust it; use trusted certificates or ACME for production.
+>
 
-<<property("reloadInterval", "Duration", "../../data-type.md#duration", default="5s")>>
+{{% property name="reloadInterval" typeJSON="{\"title\":\"Duration\",\"ref\":\"../../data-type.md#duration\"}" defaultJSON="\"5s\"" %}}
 File reload interval. `0s` selects the default; negative values are invalid. A complete valid generation replaces live material atomically. Invalid updates retain previous valid material; expired certificates cannot accept new handshakes. Established connections remain open.
 
-<<property("acme", "ACME", "#acme", optional=True)>>
+{{% property name="acme" typeJSON="{\"title\":\"ACME\",\"ref\":\"#acme\"}" optional=true %}}
 Obtain and renew certificates for configured names not covered by explicit certificates. Omit `acme` or set it to `null` to disable ACME; a mapping enables it and requires `acceptTerms: true`.
 
-## Certificate
+## Certificate {#certificate}
 
 Each entry in `certificates` has these properties.
 
-<<property("certificateFile", "File Path", "../../data-type.md#file-path", required=True, id_prefix="certificate-", heading=3)>>
+{{% property name="certificateFile" typeJSON="{\"title\":\"File Path\",\"ref\":\"../../data-type.md#file-path\"}" idPrefix="certificate-" heading="3" required=true %}}
 Local PEM certificate-chain file covering the consumer's names, including IP SANs when connecting by IP.
 
-<<property("privateKeyFile", "File Path", "../../data-type.md#file-path", required=True, id_prefix="certificate-", heading=3)>>
+{{% property name="privateKeyFile" typeJSON="{\"title\":\"File Path\",\"ref\":\"../../data-type.md#file-path\"}" idPrefix="certificate-" heading="3" required=true %}}
 Local PEM private-key file, separate from SSH, audit and other signing identities, public assets and mutable repositories.
 
 On Unix, use service-owned keys with owner-only permissions. Root-managed, read-only files for the service's primary group are also accepted, for example a Kubernetes Secret with `defaultMode: 0440` and `fsGroup: 10001`; do not grant other users access. Mount Secrets as read-only directories without `subPath` so generation changes remain visible.
 
-## ACME
+## ACME {#acme}
 
 ACME uses **TLS-ALPN-01 only**. Every requested DNS name must resolve to an address whose public TCP **443** reaches Bifröst. [The protocol fixes this public port](https://www.rfc-editor.org/rfc/rfc8737#section-3); a load balancer may forward it to a different local port, such as 8443.
 
@@ -76,16 +80,16 @@ After startup, [housekeeping](../../housekeeping.md#property-every) checks for d
 
 These properties belong to `acme` in either an inline or a named TLS definition.
 
-<<property("acceptTerms", "bool", default=False, id_prefix="acme-", heading=3)>>
+{{% property name="acceptTerms" typeJSON="{\"title\":\"bool\"}" idPrefix="acme-" heading="3" defaultJSON="false" %}}
 Accept the certificate authority's terms of service. Must be `true` when ACME is enabled. For the default directory, see [Let's Encrypt's terms](https://letsencrypt.org/repository/).
 
-<<property("email", "string", default="", id_prefix="acme-", heading=3)>>
+{{% property name="email" typeJSON="{\"title\":\"string\"}" idPrefix="acme-" heading="3" defaultJSON="\"\"" %}}
 Optional contact email address, without a display name.
 
-<<property("directoryUrl", "URL", "../../data-type.md#url", default="https://acme-v02.api.letsencrypt.org/directory", id_prefix="acme-", heading=3)>>
+{{% property name="directoryUrl" typeJSON="{\"title\":\"URL\",\"ref\":\"../../data-type.md#url\"}" idPrefix="acme-" heading="3" defaultJSON="\"https://acme-v02.api.letsencrypt.org/directory\"" %}}
 Certificate authority's HTTPS directory URL, without credentials, query or fragment. A staging service can be used for testing; its certificates are not browser-trusted.
 
-<<property("storage", "File Path", "../../data-type.md#file-path", default="<os specific>", id_prefix="acme-", heading=3)>>
+{{% property name="storage" typeJSON="{\"title\":\"File Path\",\"ref\":\"../../data-type.md#file-path\"}" idPrefix="acme-" heading="3" defaultJSON="\"<os specific>\"" %}}
 Persistent private directory for ACME account and certificate keys. Preserve it across restarts and keep it separate from public assets and other service storage.
 
 The default value is different, depending on the platform Bifröst runs on:
@@ -98,11 +102,11 @@ The default value is different, depending on the platform Bifröst runs on:
 
 Preserve an existing account's explicit storage path when reorganizing definitions. Independent TLS sources must not write the same store or claim the same active ACME name. Direct automation is intended for one instance; use externally renewed certificate files for multiple replicas.
 
-## Examples
+## Examples {#examples}
 
 Add these settings to a configuration with existing flows.
 
-### Inline TLS
+### Inline TLS {#inline-tls}
 
 ```yaml
 http:
@@ -114,7 +118,7 @@ http:
       email: operator@example.org
 ```
 
-### Referenced TLS
+### Referenced TLS {#referenced-tls}
 
 The same definition can be named and referenced. Naming it `default` also lets HTTP select it when `http.tls` is omitted or `""`:
 
@@ -130,7 +134,7 @@ http:
   tls: public
 ```
 
-### Temporary testing certificate
+### Temporary testing certificate {#temporary-testing-certificate}
 
 Dummy TLS works in both inline and named definitions:
 
@@ -144,7 +148,7 @@ http:
   tls: testing
 ```
 
-### Shared certificate files
+### Shared certificate files {#shared-certificate-files}
 
 HTTP and private monitoring use different domains with shared certificate files covering both:
 
@@ -165,7 +169,7 @@ monitoring:
   tls: shared
 ```
 
-### ACME without HTTP browser access
+### ACME without HTTP browser access {#acme-without-http-browser-access}
 
 Obtain a certificate for private monitoring without starting HTTP application endpoints. Forward public TCP 443 to local port 8443; keep monitoring private.
 
@@ -187,8 +191,8 @@ monitoring:
   tls: monitoring
 ```
 
-## Compatibility
+## Compatibility {#compatibility}
 
-| <<dist("linux")>> | <<dist("darwin")>> | <<dist("windows")>> |
+| {{% dist os="linux" %}} | {{% dist os="darwin" %}} | {{% dist os="windows" %}} |
 | - | - | - |
-| <<compatibility_editions(True,True,"linux")>> | <<compatibility_editions(True,None,"darwin")>> | <<compatibility_editions(True,None,"windows")>> |
+| {{< compatibility-editions generic="true" extended="true" os="linux" >}} | {{< compatibility-editions generic="true" extended="none" os="darwin" >}} | {{< compatibility-editions generic="true" extended="none" os="windows" >}} |

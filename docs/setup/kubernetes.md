@@ -1,37 +1,40 @@
 ---
-description: Install Bifröst with Helm in Kubernetes and connect to an existing SSH target.
+description: Install Bifröst with Helm in Kubernetes and connect to an existing SSH
+  target.
 toc_depth: 3
+title: Kubernetes/Helm
+heading_title: Installing Bifröst in Kubernetes with Helm
+heading_id: installing-in-kubernetes-with-helm
+linkTitle: Kubernetes/Helm
 ---
-
-# Installing Bifröst in Kubernetes with Helm {: #installing-in-kubernetes-with-helm}
 
 Run Bifröst as a gateway in an existing cluster. This example accepts your SSH key and opens a separately authenticated shell on an existing SSH server. It does not create Kubernetes session Pods or grant Kubernetes API permissions.
 
-## Download the chart
+## Download the chart {#download-the-chart}
 
 The chart version matches the application version, including alpha/beta suffixes. Use the full version **without the leading `v`**:
 
 ```sh
-helm pull oci://ghcr.io/engity-com/bifroest --version <<release_name().removeprefix("v") if release_name() != "latest" else "<version>">>
+helm pull oci://ghcr.io/engity-com/bifroest --version {{< release-name stripV=true placeholder="<version>" >}}
 ```
 
-<<helm_chart_download()>>
+{{< helm-chart-download >}}
 
-## Prerequisites
+## Prerequisites {#prerequisites}
 
 | Component | Requirement |
 | --- | --- |
 | Kubernetes | 1.32 or newer, with Linux or compatible Windows workers |
-| Helm | <<minimum_version("4.3.2", "Helm 4.3.2. Helm 3 is not supported for this chart.")>> |
+| Helm | {{< minimum-version version="4.3.2" tested="Helm 4.3.2. Helm 3 is not supported for this chart." id="minimum-version-note-3" >}} |
 | Storage | A persistent-volume provisioner supporting the worker OS and a suitable default StorageClass, or an explicitly selected `persistence.storageClass` |
 | Networking | A network plugin that enforces NetworkPolicy on the selected worker OS, and outbound access to your SSH target |
 | Workstation | An OpenSSH client, plus `kubectl` and Helm configured for the intended cluster |
 
-### Worker nodes and container images
+### Worker nodes and container images {#worker-nodes-and-container-images}
 
 Kubernetes clusters can include **Linux and Windows worker nodes**, and Bifröst publishes images for both. Choose the image for the **worker node**, not the workstation:
 
-<<compatibility_matrix(packaging="image")>>
+{{< compatibility-matrix packaging="image" >}}
 
 Cells show Generic/Extended **image availability**. Your Kubernetes distribution must also support the node's operating system and architecture. Set `os: linux` (the default) or `os: windows` to select the Pod OS, matching worker selector, filesystem paths and security defaults. Each Helm release targets one OS; macOS is not a native container-image platform.
 
@@ -39,7 +42,7 @@ Windows defaults select `amd64` workers with `node.kubernetes.io/windows-build: 
 
 The chart selects the Generic image by default. See [Docker/OCI images](docker.md) for edition-specific pull commands, immutable image references and platform-image SBOMs; these inventories describe the images, not the chart package.
 
-## Installation {: #installation}
+## Installation { #installation}
 
 The steps below use Linux workers. For Windows, prepare the same credentials and namespace, then use [the Windows values and host-key command](#windows-workers) instead of the Linux examples.
 
@@ -68,7 +71,7 @@ The steps below use Linux workers. For Windows, prepare the same credentials and
 
 3. <span id="2-configure-the-access-flow"></span>**Configure the access flow.** Save this as `values.yaml`, replacing the target address and account. The target must be reachable from Bifröst's Pod:
 
-    ```yaml title="values.yaml"
+    ```yaml {title="values.yaml"}
     persistence:
       size: 10Gi
 
@@ -108,7 +111,7 @@ The steps below use Linux workers. For Windows, prepare the same credentials and
 
     `Gateway` names this flow's optional browser access link. HTTP remains disabled until you explicitly enable it.
 
-4. <span id="3-install-and-test"></span>**Install the chart.** Replace `<version>` with the full [release version](<<release_url()>>), **without** its leading `v`, including any alpha/beta suffix. Chart and application versions match; leaving `image.tag` empty selects that application version:
+4. <span id="3-install-and-test"></span>**Install the chart.** Replace `<version>` with the full [release version]({{< release-url >}}), **without** its leading `v`, including any alpha/beta suffix. Chart and application versions match; leaving `image.tag` empty selects that application version:
 
     ```sh
     helm upgrade --install bifroest oci://ghcr.io/engity-com/bifroest --version <version> --namespace bifroest -f values.yaml --wait --timeout 5m
@@ -136,13 +139,13 @@ The steps below use Linux workers. For Windows, prepare the same credentials and
 
     To provide direct SSH access beyond this test, choose `service.ssh.type: LoadBalancer` or `NodePort` to suit your cluster, and restrict `networkPolicy.sshPeers` to the intended sources. An HTTP Ingress does not expose native SSH.
 
-## Windows worker nodes {: #windows-workers}
+## Windows worker nodes { #windows-workers}
 
 1. **Check the Windows prerequisites.** Use compatible workers, a Windows-capable CSI provisioner and NetworkPolicy enforcement on those workers. The data volume must allow `ContainerUser` to write; mounted credentials must be readable by that identity. Add your node pool's taint tolerations through `tolerations` if required.
 
 2. **Prepare the credentials and namespace** as in steps 1–2 above. Save the following as `windows-values.yaml`, replacing the target address and account. The same gateway flow runs in a Windows Pod; the separate SSH target can still be Linux:
 
-    ```yaml title="windows-values.yaml"
+    ```yaml {title="windows-values.yaml"}
     os: windows
     persistence:
       size: 10Gi
@@ -196,7 +199,7 @@ The steps below use Linux workers. For Windows, prepare the same credentials and
 
 5. **Verify the running deployment.** Expect `target-user` from the target, inspect the Pod logs, and test that unrelated Pods cannot reach private HTTP or monitoring ports. Rendering tests cover both OS variants; acceptance testing on your actual Windows runtime, CSI driver and CNI remains necessary.
 
-## Configuration sources
+## Configuration sources {#configuration-sources}
 
 For a complete local configuration file instead of an object, add `--set-file configuration=configuration.yaml` to the Helm command. A YAML string in `configuration` is also supported. Both replace the complete application configuration rather than merging its fields with defaults.
 
@@ -231,7 +234,7 @@ Enable monitoring TLS only together with `monitoring.scheme: HTTPS` and the nece
 
 The chart defaults to [live reload](operations.md#reload-configuration-without-restarting) with `watch: preserve`. Unsupported changes require a deliberate [Pod rollout](operations.md#helm-releases-and-persistent-state). If you select `watch: off`, external configuration changes also require an explicit rollout.
 
-## HTTP ingress {: #http-ingress }
+## HTTP ingress { #http-ingress }
 
 With the Helm installation above, use an existing Traefik controller to serve Bifröst at `https://gateway.example.org/`. Point that hostname at the controller and provide a valid TLS Secret named `bifroest-public-tls` in Bifröst's namespace. The chart does not install an ingress controller or a certificate manager.
 
@@ -239,7 +242,7 @@ Configure the controller to satisfy the [forwarded-header contract](../reference
 
 Save these additional values as `ingress-values.yaml`:
 
-```yaml title="ingress-values.yaml"
+```yaml {title="ingress-values.yaml"}
 configuration:
   http:
     enabled: true
@@ -279,13 +282,13 @@ Check the public certificate and a permitted login: with the gateway flow above,
 
 For a subpath, also set `ingress.path` and `configuration.http.upstream.defaultPrefix` to the same path, for example `/bifroest`. Configure prefix stripping and `X-Forwarded-Prefix` in your controller's middleware and reference it through `ingress.annotations`; the Ingress resource alone does not configure these behaviors. Update OIDC [callback URLs](../reference/authorization/oidc/authorization-code.md#property-pathPrefix) to include the public path. Before adding replicas, plan [routing across SSH and HTTPS](../reference/connection/http/index.md#load-balancers-and-instance-routing).
 
-## Direct ACME {: #direct-acme }
+## Direct ACME { #direct-acme }
 
 Use this alternative to HTTP Ingress when Bifröst terminates TLS itself. Point your DNS name at a TCP LoadBalancer that forwards public port 443 to the Pod's port 8443, including before readiness. Keep one replica and persistent ACME storage.
 
 Add these values to your existing access-flow configuration:
 
-```yaml title="acme-values.yaml"
+```yaml {title="acme-values.yaml"}
 replicaCount: 1
 configuration:
   tls:
@@ -319,7 +322,7 @@ The default startup-probe budget allows about five minutes; increase it delibera
 
 For multiple Pods, mount externally renewed certificate Secrets as read-only directories without `subPath` and select file-based [TLS](../reference/transports/tls/index.md). On Linux, use `defaultMode: 0440` with UID/GID `10001`; no extra capabilities are needed. On Windows, use Windows paths and ACLs that allow `ContainerUser` to read the certificates; POSIX modes do not secure these files.
 
-## Deployment settings
+## Deployment settings {#deployment-settings}
 
 Use `helm show values oci://ghcr.io/engity-com/bifroest --version <version>` for all settings. Common choices are:
 
@@ -343,7 +346,7 @@ Use `helm show values oci://ghcr.io/engity-com/bifroest --version <version>` for
 
 Linux Pods run as UID/GID `10001`, with `RuntimeDefault` seccomp, no added capabilities and no privilege escalation. Windows Pods use `runAsNonRoot: true` and `ContainerUser`, without Linux-only security fields; HostProcess Pods are not supported. Mounted credentials must be readable by the selected identity, and the data volume must support its writes. Review any flow that needs additional privileges rather than granting them to every deployment.
 
-## Next steps
+## Next steps {#next-steps}
 
 * [HTTP ingress](#http-ingress) enables browser access and SSH over HTTPS through an existing controller.
 * [Prometheus with Helm](../guides/monitoring.md#scrape-the-helm-deployment) adds Pod discovery without exposing monitoring publicly.

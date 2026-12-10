@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, follow">
+  <title>{{ partial "bifroest/meta-title.html" . }}</title>
+  <meta name="description" content="{{ partial "page-description.html" . }}">
+  {{ partial "seo-alternates.html" . }}
+  {{ partial "opengraph.html" . }}
+  {{ partial "twitter_cards.html" . }}
+  {{ partial "bifroest/custom-meta.html" . }}
+</head>
+<body>
+  <main>
+    <h1{{ with .Params.heading_id }} id="{{ . }}"{{ end }}>{{ .Params.heading_title | default .Title }}</h1>
+    {{ .Content }}
+  </main>
+  {{- $redirects := resources.Get "js/legacy-redirects.js" | minify | fingerprint -}}
+  <script src="{{ $redirects.RelPermalink }}" integrity="{{ $redirects.Data.Integrity }}" crossorigin="anonymous"></script>
+</body>
+</html>

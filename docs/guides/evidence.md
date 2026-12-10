@@ -1,20 +1,23 @@
 ---
-description: Configure encrypted audit and Recording evidence, pin producer trust and verify or replay it on an administrator's workstation.
+description: Configure encrypted audit and Recording evidence, pin producer trust
+  and verify or replay it on an administrator's workstation.
+title: Encrypted evidence
+heading_title: Verify encrypted evidence on a workstation
+heading_id: verify-encrypted-evidence-on-a-workstation
+linkTitle: Encrypted evidence
 ---
-
-# Verify encrypted evidence on a workstation
 
 This example creates encrypted audit events and Recordings on a Linux Bifröst host, then verifies and exports them on an administrator's workstation. The server receives the recipient's **public** key. The private decryption key and plaintext exports stay on the workstation.
 
 The management login uses a separate SSH identity and trusted host key as in [the remote-management guide](management.md). Use a **new, empty** `evidence` journal and Recording directory for this example. Existing histories cannot switch encryption recipient in place.
 
-## Examples
+## Examples {#examples}
 
-### Configure the recipient and server
+### Configure the recipient and server {#configure-the-recipient-and-server}
 
 1. On the trusted verification workstation, prepare private directories `/srv/audit-keys` and `/srv/audit-evidence`, owned by the intended verification operator. Have the workstation administrator provision them if necessary. Create a dedicated recipient key pair as that operator:
 
-    ```shell title="Verification workstation"
+    ```shell {title="Verification workstation"}
     bifroest key generate \
       --identityFile /srv/audit-keys/recipient-key \
       --publicFile /srv/audit-keys/recipient-key.pub
@@ -24,7 +27,7 @@ The management login uses a separate SSH identity and trusted host key as in [th
 
 3. Configure the evidence and administration flows:
 
-    ```yaml title="Bifröst host: /etc/engity/bifroest/configuration.yaml"
+    ```yaml {title="Bifröst host: /etc/engity/bifroest/configuration.yaml"}
     auditlogs:
       evidence:
         identityFile: /etc/engity/bifroest/evidence-signing-key
@@ -78,18 +81,18 @@ The management login uses a separate SSH identity and trusted host key as in [th
 
 5. As the Bifröst service user, obtain the evidence producer ID from its **signing identity**:
 
-    ```shell title="Bifröst host"
+    ```shell {title="Bifröst host"}
     bifroest audit producer-id evidence
     ```
 
     Transfer and retain this 64-hex value through an independently trusted channel. Keep the server's signing private key on the server; do not derive producer trust from downloaded evidence.
 
-### Configure the verification workstation
+### Configure the verification workstation {#configure-the-verification-workstation}
 
 1. Provision the trusted SSH host key and management login identity as in [the management guide](management.md#configure-remote-administration).
 2. Add the producer pin and local decryption paths. Replace `PRODUCER_ID` with the independently retained ID:
 
-    ```sshconfig title="Verification workstation: ~/.ssh/config"
+    ```sshconfig {title="Verification workstation: ~/.ssh/config"}
     IgnoreUnknown X-*
 
     Host bifroest-admin
@@ -106,17 +109,17 @@ The management login uses a separate SSH identity and trusted host key as in [th
 
 3. Generate an actual Recording through the workload flow:
 
-    ```shell title="Workload terminal"
+    ```shell {title="Workload terminal"}
     ssh alice@bifroest.example.org 'printf "encrypted-recording-check\n"'
     ```
 
     Replace `alice` with an allowed local account.
 
-### Verify and export audit events
+### Verify and export audit events {#verify-and-export-audit-events}
 
 1. On the workstation, verify the downloaded journal and decrypted event fields:
 
-    ```shell title="Verification workstation"
+    ```shell {title="Verification workstation"}
     bifroest @bifroest-admin audit verify evidence --require-full --format=json
     ```
 
@@ -124,7 +127,7 @@ The management login uses a separate SSH identity and trusted host key as in [th
 
 2. Query a limited sensitive view, or export the journal to a protected, existing output directory:
 
-    ```shell title="Verification workstation"
+    ```shell {title="Verification workstation"}
     bifroest @bifroest-admin audit events evidence --with-sensitive --flow=local --limit=20
     bifroest @bifroest-admin audit export evidence \
       --with-sensitive \
@@ -133,11 +136,11 @@ The management login uses a separate SSH identity and trusted host key as in [th
 
     The output JSONL is plaintext and unsigned. Preserve the original signed journal as evidence; an export is a derived view.
 
-### Verify, export and replay a Recording
+### Verify, export and replay a Recording {#verify-export-and-replay-a-recording}
 
 1. Find the sealed original:
 
-    ```shell title="Verification workstation"
+    ```shell {title="Verification workstation"}
     bifroest @bifroest-admin recording ls evidence --limit=20
     bifroest @bifroest-admin recording show evidence RECORDING_UUID
     ```
@@ -146,7 +149,7 @@ The management login uses a separate SSH identity and trusted host key as in [th
 
 2. Download and fully verify that Recording:
 
-    ```shell title="Verification workstation"
+    ```shell {title="Verification workstation"}
     bifroest @bifroest-admin recording verify evidence RECORDING_UUID --require-full
     ```
 
@@ -154,7 +157,7 @@ The management login uses a separate SSH identity and trusted host key as in [th
 
 3. Export its verified Cast, then inspect the export independently:
 
-    ```shell title="Verification workstation"
+    ```shell {title="Verification workstation"}
     bifroest @bifroest-admin recording export evidence RECORDING_UUID \
       --with-sensitive \
       --output /srv/audit-evidence/session.cast
@@ -165,13 +168,13 @@ The management login uses a separate SSH identity and trusted host key as in [th
 
 4. Or replay the selected original directly on the workstation:
 
-    ```shell title="Verification workstation"
+    ```shell {title="Verification workstation"}
     bifroest @bifroest-admin recording play evidence RECORDING_UUID --with-sensitive --speed=2
     ```
 
     `play` outputs terminal content; `export` writes a signed asciicast file. Both fully verify the encrypted content before playback or export.
 
-## Browser alternative
+## Browser alternative {#browser-alternative}
 
 Enable HTTPS as in [Browser access](browser-access.md), then publish the administration flow with `discoverAsSlug: Admin` and `requirement.http.includedSlug: '^Admin$'`. Keep its requesting-name requirement and the `access` object above.
 
@@ -181,11 +184,11 @@ Enable HTTPS as in [Browser access](browser-access.md), then publish the adminis
 
 The decryption key stays in this management tab and is discarded when it closes. Browser code is served by the server; use the CLI workflow above when the verification tool must be independently trusted.
 
-## Offline alternatives
+## Offline alternatives {#offline-alternatives}
 
 If the verification workstation is disconnected from the server, copy a complete audit journal or a sealed Recording and use local file selectors with the same independent producer ID and recipient key. Follow [the encrypted audit-copy example](../reference/auditlog/index.md#encrypted-audit-events) or the file syntax on [`recording verify`](../reference/cli/recording/verify.md).
 
-## Next steps
+## Next steps {#next-steps}
 
 * [Trust and verification](../reference/cli/verification.md) covers key-file permissions, evidence completeness, verification scopes and protected destinations.
 * [Remote targets reference](../reference/auditlog/remote-targets/index.md) explains off-host delivery of sealed originals.

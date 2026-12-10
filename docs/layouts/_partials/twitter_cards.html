@@ -1,0 +1,7 @@
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@{{ .Site.Params.social.twitter }}">
+<meta name="twitter:title" content="{{ partial "bifroest/meta-title.html" . }}">
+<meta name="twitter:description" content="{{ partial "page-description.html" . }}">
+{{- with .Site.Params.images }}
+<meta name="twitter:image" content="{{ index . 0 | absURL }}">
+{{- end }}

@@ -1,0 +1,34 @@
+{{- $page := .page -}}
+{{- $hero := .data -}}
+{{- $name := $page.Params.heading_title | default $page.Title -}}
+<section id="{{ .id }}" class="td-landing-hero td-landing-hero--with-media bifroest-home-hero" aria-labelledby="bifroest-home-title">
+  <div class="td-landing-hero__glow" aria-hidden="true"></div>
+  <div class="td-site-container">
+    <div class="td-landing-hero__copy">
+      <p class="td-landing-hero__eyebrow"><span class="td-landing-status-dot" aria-hidden="true"></span><span>{{ $hero.eyebrow }}</span></p>
+      <h1 id="bifroest-home-title" class="visually-hidden">{{ $name }}</h1>
+      <div class="td-landing-hero__title bifroest-home-wordmark">
+        {{- /* The original vector groups, cropped to their stacked lettering.
+             Keep their IDs and paths. Project CSS handles the inline colors;
+             styles for the standalone SVG views do not belong in this copy. */ -}}
+        {{- $art := (resources.Get "brand/logo-with-text.svg").Content -}}
+        {{- $art = $art | replaceRE `<svg[^>]*>` "" | replaceRE `</svg>\s*$` "" | replaceRE `(?s)<style\b[^>]*>.*?</style>` "" -}}
+        <svg viewBox="1050 480 1864 790" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+          <title id="bifroest-home-brand-title">{{ $name }}</title>
+          {{ $art | safeHTML }}
+        </svg>
+      </div>
+      <p id="ssh-access-your-identities-your-environments" class="td-landing-hero__lead">{{ $hero.lead }}</p>
+      <div class="td-landing-hero__actions">
+        {{- range $hero.actions -}}
+          {{- $url := partial "landing/url.html" (dict "page" $page "value" .url) -}}
+        <a class="td-landing-button td-landing-button--{{ .style | default "ghost" }}" href="{{ $url }}"><i class="{{ .icon }}" aria-hidden="true"></i><span>{{ .label }}</span></a>
+        {{- end -}}
+      </div>
+      <p class="td-landing-hero__detail"><a href="{{ partial "landing/url.html" (dict "page" $page "value" $hero.detail.url) }}">{{ $hero.detail.label }} <span aria-hidden="true">→</span></a></p>
+    </div>
+    <div class="bifroest-home-emblem">
+      <img src="{{ "assets/icon.svg" | relURL }}" width="320" height="320" alt="Bifröst castle and rainbow bridge" title="Bifröst castle and rainbow bridge">
+    </div>
+  </div>
+</section>

@@ -1,0 +1,35 @@
+{{- $p := dict -}}
+{{- if .IsNamedParams }}{{ $p = .Params }}{{ end -}}
+{{- $defaults := hugo.Data.cli_availability -}}
+<div class="td-table-scroll" tabindex="0" role="region" aria-label="CLI platform availability">
+<table data-kind="cli-availability">
+<thead><tr><th>Linux</th><th>macOS</th><th>Windows</th></tr></thead><tbody><tr>
+{{- range $os := slice "linux" "darwin" "windows" -}}
+  {{- $state := index $defaults $os -}}
+  {{- if isset $p $os }}{{ $state = index $p $os }}{{ end -}}
+  {{- $extended := "none" -}}
+  {{- if eq $os "linux" }}{{ $extended = printf "%v" $state }}{{ end -}}
+<td>{{ partial "bifroest/editions.html" (dict "page" $.Page "os" $os "generic" $state "extended" $extended) }}</td>
+{{- end -}}
+</tr></tbody></table>
+</div>
+
+### Invocation modes {#invocation-modes}
+
+<div class="td-table-scroll" tabindex="0" role="region" aria-label="CLI invocation modes">
+<table data-kind="cli-invocation"><thead><tr>
+{{- range $spec := slice
+  (dict "title" "Local CLI" "page" "/reference/cli/usage" "id" "execution-modes")
+  (dict "title" "@target" "page" "/reference/cli/management" "id" "select-a-target")
+  (dict "title" "Direct SSH" "page" "/reference/cli/management" "id" "direct-ssh")
+-}}
+  {{- with $.Page.Site.GetPage $spec.page }}<th><a href="{{ .RelPermalink }}#{{ $spec.id }}">{{ $spec.title }}</a></th>{{ end -}}
+{{- end -}}
+</tr></thead><tbody><tr>
+{{- range $spec := slice (dict "key" "local" "label" "Local CLI") (dict "key" "remote" "label" "@target") (dict "key" "direct_ssh" "label" "Direct SSH") -}}
+  {{- $state := index $defaults $spec.key -}}
+  {{- if isset $p $spec.key }}{{ $state = index $p $spec.key }}{{ end -}}
+  <td>{{ partial "bifroest/support.html" (dict "state" $state "label" $spec.label) }}</td>
+{{- end -}}
+</tr></tbody></table>
+</div>

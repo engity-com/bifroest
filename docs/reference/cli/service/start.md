@@ -1,49 +1,51 @@
 ---
 description: Start a Bifröst service without changing automatic startup.
+title: start
+heading_title: bifroest service start
+heading_id: bifroest-service-start
+linkTitle: start
 ---
-
-# `bifroest service start`
 
 Starts an installed Bifröst service **without changing its autostart policy**. This also starts a service installed with `--enabled=false`.
 
-## Syntax
+## Syntax {#syntax}
 
-<<cli_syntax("service start")>>
+{{% cli-syntax command="service start" %}}
 
-## Arguments
+## Arguments {#arguments}
 
 None.
 
-## Flags {: #service-start-flags }
+## Flags { #service-start-flags }
 
 Includes [all general flags](../index.md#general-flags).
 
-<<flag("serviceName", "string", default="<os specific>", id_prefix="service-start-", heading=3)>>
+{{% flag name="serviceName" typeJSON="{\"title\":\"string\"}" idPrefix="service-start-" heading="3" defaultJSON="\"<os specific>\"" %}}
 Service name:
 
 * Linux: `bifroest`
 * macOS: unavailable; fixed label `com.engity.bifroest`
 * Windows: `engity-bifroest`
 
-<<flag("serviceManager", "auto | systemd | openrc", default="auto", id_prefix="service-start-", heading=3)>>
+{{% flag name="serviceManager" typeJSON="{\"title\":\"auto | systemd | openrc\"}" idPrefix="service-start-" heading="3" defaultJSON="\"auto\"" %}}
 Linux only. `auto` reuses the saved manager or detects the active init system.
 
-<<flag("serviceScope", "system | user", default="system", id_prefix="service-start-", heading=3)>>
+{{% flag name="serviceScope" typeJSON="{\"title\":\"system | user\"}" idPrefix="service-start-" heading="3" defaultJSON="\"system\"" %}}
 Linux only. Selects the system or current user's service.
 
-## Output
+## Output {#output}
 
 Errors go to stderr and return a nonzero exit status.
 
-## Examples
+## Examples {#examples}
 
 ```shell
 bifroest service start
 ```
 
-## Availability
+## Availability {#availability}
 
-<<cli_availability()>>
+{{% cli-availability %}}
 
 * Linux: root for system scope; current user for user scope
 * macOS: root

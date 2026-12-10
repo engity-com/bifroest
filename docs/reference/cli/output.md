@@ -1,12 +1,15 @@
 ---
-description: Understand CLI result formats, sensitive output, streaming and failure handling.
+description: Understand CLI result formats, sensitive output, streaming and failure
+  handling.
+title: Output and errors
+heading_title: Output and errors
+heading_id: output-and-errors
+linkTitle: Output and errors
 ---
-
-# Output and errors
 
 Command results are written to **stdout**. Logs and error messages are written to **stderr**. Logging flags such as `--log.format` do not select the result format.
 
-## Result formats
+## Result formats {#result-formats}
 
 Unless a command page states otherwise, commands that accept `--format` support these values:
 
@@ -33,13 +36,13 @@ Some commands have a fixed output:
 
 These commands do not accept `--format`. `--output`, where supported, chooses a destination file rather than a serialization format.
 
-## Sensitive output
+## Sensitive output {#sensitive-output}
 
 Audit event queries and JSONL exports are redacted by default. `--with-sensitive` includes confidential fields; encrypted journals additionally need the matching decryption key. A Recording export or playback always contains the complete captured terminal content and requires `--with-sensitive`.
 
 Configuration detail commands redact arbitrary strings. The management right `flows.credentials` applies to `flow show`, not to all settings queries. See the relevant command page and [Trust and verification](verification.md).
 
-## Completion and errors
+## Completion and errors {#completion-and-errors}
 
 A failed command returns a nonzero exit status. Check that status before accepting output as complete.
 
@@ -53,9 +56,9 @@ Remote failures are reported on stderr where possible. A local output failure, c
 
 The integrated client also forwards server diagnostics to local stderr when a command succeeds, for example when session inspection skips a corrupt entry. It retains at most the first 16 KiB and marks truncated diagnostics. If the local diagnostic output fails, the command returns an error.
 
-## Examples
+## Examples {#examples}
 
-### Save a structured session listing
+### Save a structured session listing {#save-a-structured-session-listing}
 
 1. Configure the remote alias as described in [Remote access](management.md).
 2. Capture the result and accept it only when the command succeeds:

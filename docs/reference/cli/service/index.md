@@ -1,12 +1,14 @@
 ---
 description: Manage Bifröst through systemd, OpenRC, Windows SCM or macOS launchd.
+title: bifroest service
+heading_title: bifroest service
+heading_id: service
+linkTitle: service
 ---
-
-# `bifroest service` {: #service }
 
 Service commands install and control Bifröst through Linux **systemd/OpenRC**, the Windows Service Control Manager or macOS `launchd`.
 
-## Commands
+## Commands {#commands}
 
 | Command | Purpose |
 | --- | --- |
@@ -21,6 +23,6 @@ Autostart (`enable`/`disable`) and runtime state (`start`/`stop`) are independen
 
 For direct foreground startup, see [`serve`](../serve.md).
 
-## Examples
+## Examples {#examples}
 
 Follow [host installation](../../../setup/index.md) for configuration and privileges.

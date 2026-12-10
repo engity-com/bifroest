@@ -1,17 +1,17 @@
 ---
 title: SSH SSO with Keycloak and OIDC
-description: >-
-  Set up SSH single sign-on with Keycloak and Bifröst using OpenID Connect
+description: Set up SSH single sign-on with Keycloak and Bifröst using OpenID Connect
   (OIDC). Local Docker/Podman demo with group-based access control.
+heading_title: SSH SSO with Keycloak and OIDC
+heading_id: ssh-sso-with-keycloak-and-oidc
+linkTitle: Keycloak
 ---
-
-# SSH SSO with Keycloak and OIDC
 
 This local example shows how Keycloak and Bifröst work together for SSH login.
 Alice's group membership allows access; Bob is denied. A dummy environment
 prints a success message and exits.
 
-## What you need
+## What you need {#what-you-need}
 
 * [Docker](https://docs.docker.com/engine/install/) or
   [Docker Desktop](https://www.docker.com/products/docker-desktop/);
@@ -20,36 +20,36 @@ prints a success message and exits.
 * A [Bifröst executable](../../setup/index.md#downloads).
 * Free ports `8080`, `8081` and `2222`.
 
-## 1. Prepare the example {: #example-files }
+## 1. Prepare the example { #example-files }
 
 Run one of these blocks in your first terminal.
 
-### Bash
+### Bash {#bash}
 
 ```bash
 mkdir -p bifroest-keycloak-demo/import
 cd bifroest-keycloak-demo
 
-curl -fsSL -o configuration.yaml "<<asset_url("", True)>>contrib/examples/keycloak/configuration.yaml"
-curl -fsSL -o import/company-realm.json "<<asset_url("", True)>>contrib/examples/keycloak/import/company-realm.json"
+curl -fsSL -o configuration.yaml "{{< repository-url file="" raw=true >}}contrib/examples/keycloak/configuration.yaml"
+curl -fsSL -o import/company-realm.json "{{< repository-url file="" raw=true >}}contrib/examples/keycloak/import/company-realm.json"
 ```
 
-### PowerShell
+### PowerShell {#powershell}
 
 ```powershell
 mkdir bifroest-keycloak-demo\import
 cd bifroest-keycloak-demo
 
-Invoke-WebRequest -OutFile configuration.yaml "<<asset_url("", True)>>contrib/examples/keycloak/configuration.yaml"
-Invoke-WebRequest -OutFile import/company-realm.json "<<asset_url("", True)>>contrib/examples/keycloak/import/company-realm.json"
+Invoke-WebRequest -OutFile configuration.yaml "{{< repository-url file="" raw=true >}}contrib/examples/keycloak/configuration.yaml"
+Invoke-WebRequest -OutFile import/company-realm.json "{{< repository-url file="" raw=true >}}contrib/examples/keycloak/import/company-realm.json"
 ```
 
-## 2. Start Keycloak {: #start-keycloak }
+## 2. Start Keycloak { #start-keycloak }
 
 Continue in the same terminal. For Podman, replace `docker` with `podman`
 (`:ro,Z` instead of `:ro` on SELinux).
 
-### Bash
+### Bash {#bash_1}
 
 ```bash
 docker run -it --rm \
@@ -64,7 +64,7 @@ docker run -it --rm \
   --hostname=http://localhost:8080
 ```
 
-### PowerShell
+### PowerShell {#powershell_1}
 
 ```powershell
 docker run -it --rm `
@@ -81,7 +81,7 @@ docker run -it --rm `
 
 Wait until Keycloak reports that it has started. Leave this terminal open.
 
-## 3. Start Bifröst {: #configuration }
+## 3. Start Bifröst { #configuration }
 
 Open a second terminal in `bifroest-keycloak-demo`:
 
@@ -89,9 +89,9 @@ Open a second terminal in `bifroest-keycloak-demo`:
 bifroest serve --configuration configuration.yaml
 ```
 
-## 4. Log in with {: #login }
+## 4. Log in with { #login }
 
-### SSH {: #ssh-login }
+### SSH { #ssh-login }
 
 Open a third terminal:
 
@@ -110,7 +110,7 @@ Repeat with `bob` / `bob-demo-only` in a private browser window:
 Keycloak accepts the password, but Bifröst denies access because Bob is
 not in `/bifroest-ssh`.
 
-### Browser {: #browser-login }
+### Browser { #browser-login }
 
 1. Open [localhost:8081/#Keycloak](http://localhost:8081/#Keycloak).
 2. Choose **OIDC**.
@@ -119,13 +119,13 @@ not in `/bifroest-ssh`.
 Repeat with `bob` / `bob-demo-only` in a private browser window to test
 denied access.
 
-## 5. Stop
+## 5. Stop {#5-stop}
 
 Press **Ctrl+C** in the Bifröst and Keycloak terminals.
 Keycloak's container and database are removed automatically;
 the downloaded configuration files remain.
 
-## Troubleshooting
+## Troubleshooting {#troubleshooting}
 
 | Problem | Check |
 | --- | --- |
@@ -134,7 +134,7 @@ the downloaded configuration files remain.
 | Keycloak login succeeds, access denied | Bob is denied intentionally. For Alice, check membership in `/bifroest-ssh` and the `groups` mapper in the ID token. |
 | Login times out or does not finish | Start a new login. If popups are blocked, use the displayed login link; keep WebUI login in the original browser profile. |
 
-## Next steps
+## Next steps {#next-steps}
 
 * Replace `dummy` with a [workload environment](../../reference/environment/index.md), keeping the group access rule.
 * Replace demo credentials and loopback HTTP before deployment. Configure [trusted HTTPS for Bifröst](../../reference/transports/tls/index.md) and HTTPS at Keycloak.

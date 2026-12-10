@@ -1,23 +1,26 @@
 ---
 toc_depth: 4
 title: SAML 2.0 authorization
-description: Configure native SAML browser SSO for SSH and web access, with verified group attributes and finite authentication lifetimes.
+description: Configure native SAML browser SSO for SSH and web access, with verified
+  group attributes and finite authentication lifetimes.
+heading_title: SAML 2.0 authorization
+heading_id: saml-20-authorization
+linkTitle: SAML
 ---
-
-# SAML 2.0 authorization
 
 Authenticates users through an external identity provider (IdP) using SAML 2.0. Bifröst acts as the service provider (SP); its [environment](../environment/index.md) determines access and where the session runs.
 
-## Requirements
+## Requirements {#requirements}
 
 * Enable the [HTTP connection](../connection/http/index.md) and its [login flow](../connection/http/index.md#login-flow), including for SSH logins.
 * Configure the identity provider using [`idpFile`](#property-idpFile) or [`idp`](#property-idp).
 * Register the exact SP [`entityId`](#property-entityId) and public ACS URL at the IdP; see [`domain`](#property-domain) and [`pathPrefix`](#property-pathPrefix).
 
-!!! note "Browser sign-in for SSH"
-    Set `http.webUi.enabled: false` to use the browser only for SSH confirmation. The HTTP connection and its login flow must remain enabled.
+> [!NOTE] Browser sign-in for SSH
+> Set `http.webUi.enabled: false` to use the browser only for SSH confirmation. The HTTP connection and its login flow must remain enabled.
+>
 
-## Login
+## Login {#login}
 
 * **SSH:** Open your own login link, sign in at the IdP and select your SSH client's two-character code from three choices, or decline. A wrong choice or decline aborts the login.
 * **WebUI:** Choose **SAML**. Login opens in a separate tab, without code selection; use the fallback link if popups are blocked. The tab closes automatically when possible.
@@ -28,7 +31,7 @@ Never approve someone else's SSH login link. Code selection is an active confirm
 
 Receiving a valid SAML response at the ACS does not grant access by itself. Browser success means the original login passed browser confirmation and Bifröst's access, session and required audit checks.
 
-### Supported profile
+### Supported profile {#supported-profile}
 
 * SP-initiated login with a Redirect AuthnRequest and POST Response.
 * Exactly one signed, unencrypted assertion with bearer subject confirmation. An additional response signature is verified when present.
@@ -38,12 +41,12 @@ Responses must match a pending Bifröst request through `InResponseTo`. Requests
 
 IdP-initiated login, artifact binding, assertion encryption and Single Logout are not supported.
 
-## Properties
+## Properties {#properties}
 
-<<property("type", "Authorization Type", default="saml", required=True)>>
+{{% property name="type" typeJSON="{\"title\":\"Authorization Type\"}" required=true defaultJSON="\"saml\"" %}}
 Set to `saml`.
 
-<<property("entityId", "string", default="<derived>")>>
+{{% property name="entityId" typeJSON="{\"title\":\"string\"}" defaultJSON="\"<derived>\"" %}}
 **Bifröst's identifier as the service provider (SP).** Normally, omit this setting. The default is:
 
 ```text
@@ -56,12 +59,12 @@ Register the resulting value at the IdP. It is an identifier, **not an endpoint*
 
 Use an explicit absolute identifier, such as `urn:example:bifroest:google`, to override the default or keep it stable across public address changes. Only flows using the same global authorization may share an SP entity ID. Their metadata lists all of that authorization's ACS URLs; each login remains bound to its own flow and ACS.
 
-<<property("idp", "IdP or XML", "#idp")>>
+{{% property name="idp" typeJSON="{\"title\":\"IdP or XML\",\"ref\":\"#idp\"}" %}}
 The **external identity provider**, as either inline XML metadata or a direct [IdP object](#idp). A string always means XML, never a path, URL or reference.
 
 Configure exactly one of `idp` and [`idpFile`](#property-idpFile); configuring both is an error.
 
-<<property("idpFile", "File Path", "../data-type.md#file-path")>>
+{{% property name="idpFile" typeJSON="{\"title\":\"File Path\",\"ref\":\"../data-type.md#file-path\"}" %}}
 Local XML metadata file supplied by the IdP administrator. Relative paths resolve from the configuration file's directory. This setting accepts only a file path, not inline XML or a remote URL.
 
 The IdP identifier, Redirect SSO endpoint and trusted signing certificates are read from the XML. No additional IdP `entityId` is needed. XML metadata must contain exactly one unambiguous IdP, even when wrapped in a metadata aggregate.
@@ -72,13 +75,13 @@ Every response is verified using only trusted certificates whose validity has st
 
 Trust is loaded as a runtime snapshot, not fetched on login. For certificate rotation, configure overlapping trusted certificates and reload. For files, use a new versioned filename: replacing the contents of an unchanged filename does not itself activate a reload.
 
-<<property("subject", "Subject", "#subject")>>
+{{% property name="subject" typeJSON="{\"title\":\"Subject\",\"ref\":\"#subject\"}" %}}
 Selects the verified [subject](#subject). Defaults to the assertion's NameID.
 
-<<property("attributes", "Attributes", "#attributes")>>
+{{% property name="attributes" typeJSON="{\"title\":\"Attributes\",\"ref\":\"#attributes\"}" %}}
 Maps verified [attributes](#attributes) to the groups used by access policies.
 
-<<property("domain", "Host", "../data-type.md#host", default="<first http.domains entry>")>>
+{{% property name="domain" typeJSON="{\"title\":\"Host\",\"ref\":\"../data-type.md#host\"}" defaultJSON="\"<first http.domains entry>\"" %}}
 Selects one of the configured [`http.domains`](../connection/http/index.md#property-domains). Omit the scheme, port and path.
 
 For flow `google`, the public endpoints are:
@@ -92,74 +95,74 @@ The public port comes from [`http.upstream.defaultPort`](../connection/http/inde
 
 Explicit loopback HTTP development mode uses `http` instead of `https` for public URLs and the derived entity ID.
 
-<<property("pathPrefix", "string", default="<default>")>>
+{{% property name="pathPrefix" typeJSON="{\"title\":\"string\"}" defaultJSON="\"<default>\"" %}}
 Omission or the literal `"<default>"` inherits [`http.upstream.defaultPrefix`](../connection/http/index.md#upstream-property-defaultPrefix). An explicit `""` selects root; another value selects that public mount path. Non-empty prefixes require reverse-proxy mode.
 
 The public origin and prefix are fixed by configuration for both SSH and WebUI logins. Incoming requests must match them; discovery slugs do not select an ACS.
 
-<<property("loginTimeout", "Duration", "../data-type.md#duration", default="2m")>>
+{{% property name="loginTimeout" typeJSON="{\"title\":\"Duration\",\"ref\":\"../data-type.md#duration\"}" defaultJSON="\"2m\"" %}}
 Maximum time for the login, including verification, browser approval and final access and required audit checks. Must be greater than zero and at most `10m`. SSH also applies its remaining [`handshakeTimeout`](../connection/ssh.md#property-handshakeTimeout).
 
-<<property("maxAuthenticationAge", "Duration", "../data-type.md#duration", required=True)>>
+{{% property name="maxAuthenticationAge" typeJSON="{\"title\":\"Duration\",\"ref\":\"../data-type.md#duration\"}" required=true %}}
 Maximum authentication age measured from the verified `AuthnInstant`, not from the latest local activity. Required, with no default; must be greater than zero and at most `720h`.
 
 An IdP `SessionNotOnOrAfter` and Bifröst's other connection and session limits may expire access sooner. See [Access and logout](#access-and-logout).
 
-<<property("signingCertificateFile", "File Path", "../data-type.md#file-path")>>
+{{% property name="signingCertificateFile" typeJSON="{\"title\":\"File Path\",\"ref\":\"../data-type.md#file-path\"}" %}}
 PEM certificate for signing SP authentication requests. Requires [`signingKeyFile`](#property-signingKeyFile). Relative paths resolve from the configuration file's directory.
 
 The public certificate is included in SP metadata; no encryption capability is advertised.
 
-<<property("signingKeyFile", "File Path", "../data-type.md#file-path")>>
+{{% property name="signingKeyFile" typeJSON="{\"title\":\"File Path\",\"ref\":\"../data-type.md#file-path\"}" %}}
 Private key matching [`signingCertificateFile`](#property-signingCertificateFile). Configure both files or neither. Use a protected, dedicated RSA or ECDSA key, separate from SSH, TLS and audit keys. Relative paths resolve from the configuration file's directory.
 
 Requests are signed with SHA-256 when the pair is provided. An IdP requiring signed requests fails startup without it. The private key is never included in SP metadata.
 
-## IdP
+## IdP {#idp}
 
 The object form of [`idp`](#property-idp) configures the external identity provider **without XML**. The properties below apply only to that object; when using XML, they are read from the metadata instead.
 
-### Properties {: #idp-properties}
+### Properties { #idp-properties}
 
-<<property("entityId", "string", id_prefix="idp-", heading=4, required=True)>>
+{{% property name="entityId" typeJSON="{\"title\":\"string\"}" idPrefix="idp-" heading="4" required=true %}}
 **The identity provider's identifier**, supplied by its administrator. It must match the verified assertion's issuer. This is not Bifröst's SP identifier.
 
-<<property("ssoUrl", "string", id_prefix="idp-", heading=4, required=True)>>
+{{% property name="ssoUrl" typeJSON="{\"title\":\"string\"}" idPrefix="idp-" heading="4" required=true %}}
 The IdP's HTTPS Redirect SSO endpoint. Plain HTTP is allowed only for loopback endpoints in explicit loopback development mode.
 
-<<property("signingCertificates", array_ref("string"), id_prefix="idp-", heading=4, required=True)>>
+{{% property name="signingCertificates" typeJSON="{\"title\":\"Array\",\"args\":[{\"title\":\"string\"}]}" idPrefix="idp-" heading="4" required=true %}}
 Trusted IdP signing certificates: a list of one to eight PEM certificate strings, with exactly one certificate per item. These are certificate contents, not filenames, URLs or private keys. Include overlapping certificates for rotation.
 
-<<property("wantAuthnRequestsSigned", "bool", default=False, id_prefix="idp-", heading=4)>>
+{{% property name="wantAuthnRequestsSigned" typeJSON="{\"title\":\"bool\"}" idPrefix="idp-" heading="4" defaultJSON="false" %}}
 Whether this IdP requires signed authentication requests. If `true`, configure Bifröst's [`signingCertificateFile`](#property-signingCertificateFile) and [`signingKeyFile`](#property-signingKeyFile); otherwise startup fails.
 
-## Subject
+## Subject {#subject}
 
 By default, the NameID value supplies the principal. Its format and qualifiers participate in the SAML subject identity. An email NameID can be renamed or reassigned; do not treat it as an immutable user identifier.
 
-### Properties {: #subject-properties}
+### Properties { #subject-properties}
 
-<<property("attribute", "string", default="", id_prefix="subject-", heading=4)>>
+{{% property name="attribute" typeJSON="{\"title\":\"string\"}" idPrefix="subject-" heading="4" defaultJSON="\"\"" %}}
 Exact Name of an alternative subject attribute. An empty value selects NameID. When configured, the attribute must contain exactly one non-empty value.
 
 `FriendlyName` is not an attribute identifier.
 
-<<property("nameFormat", "string", default="", id_prefix="subject-", heading=4)>>
+{{% property name="nameFormat" typeJSON="{\"title\":\"string\"}" idPrefix="subject-" heading="4" defaultJSON="\"\"" %}}
 Required NameFormat of the selected subject attribute. An empty value accepts any format. Requires a non-empty [`attribute`](#subject-property-attribute).
 
-## Attributes
+## Attributes {#attributes}
 
 Attribute Names are exact identifiers, not `FriendlyName` labels. Values remain separate strings; duplicate attribute Names and structured or null values are rejected.
 
-### Properties {: #attributes-properties}
+### Properties { #attributes-properties}
 
-<<property("groups", "string", default="", id_prefix="attributes-", heading=4)>>
+{{% property name="groups" typeJSON="{\"title\":\"string\"}" idPrefix="attributes-" heading="4" defaultJSON="\"\"" %}}
 Name of the multivalued attribute exposed as [`.authorization.groups`](../context/authorization.md#saml-property-groups). If unset, the list is empty. A missing attribute also produces an empty list unless a [`groupsNameFormat`](#attributes-property-groupsNameFormat) is required.
 
-<<property("groupsNameFormat", "string", default="", id_prefix="attributes-", heading=4)>>
+{{% property name="groupsNameFormat" typeJSON="{\"title\":\"string\"}" idPrefix="attributes-" heading="4" defaultJSON="\"\"" %}}
 Required NameFormat of the groups attribute. An empty value accepts any format. Requires a non-empty [`groups`](#attributes-property-groups); a missing attribute or mismatched format rejects login.
 
-## Access and logout
+## Access and logout {#access-and-logout}
 
 * Every fresh SAML login creates a new local session; it does not take over an older session with the same principal or subject.
 * Activity never extends [`maxAuthenticationAge`](#property-maxAuthenticationAge). At expiry, open SSH and browser connections belonging to that authentication are terminated. A new browser login is required; the IdP may reuse its own SSO session.
@@ -168,13 +171,13 @@ Required NameFormat of the groups attribute. An empty value accepts any format. 
 
 If ongoing IdP verification is required, consider [OIDC](oidc/index.md) with a provider and refresh policy tested for the required [off-boarding deadlines](../../usecases.md#offboard).
 
-## Context
+## Context {#context}
 
 Provides an [Authorization SAML](../context/authorization.md#saml) context, including verified attributes, groups, NameID and authentication times. Raw XML and OAuth/OIDC tokens are not exposed.
 
-## Examples
+## Examples {#examples}
 
-### Browser SSO
+### Browser SSO {#browser-sso}
 
 The usual file-based setup needs only three settings:
 
@@ -186,7 +189,7 @@ maxAuthenticationAge: 8h
 
 The example selects an eight-hour maximum authentication age explicitly; this is not a default.
 
-### Inline IdP metadata
+### Inline IdP metadata {#inline-idp-metadata}
 
 Paste the metadata XML from your IdP instead of using a file. This illustrative XML needs your actual IdP values and complete base64-encoded DER signing certificate:
 
@@ -208,7 +211,7 @@ idp: |
 maxAuthenticationAge: 8h
 ```
 
-### Direct IdP settings
+### Direct IdP settings {#direct-idp-settings}
 
 Use this form if you do not have XML metadata. Replace the illustrative certificate with the complete PEM certificate supplied by your IdP:
 
@@ -225,7 +228,7 @@ idp:
 maxAuthenticationAge: 8h
 ```
 
-### Group-based access
+### Group-based access {#group-based-access}
 
 With HTTP and its login flow already enabled, allow only users whose verified `Groups` attribute contains the exact value `bifroest-ssh`:
 
@@ -247,8 +250,8 @@ This compares complete group values, not substrings. An IdP login alone does not
 
 For a complete SSH and WebUI setup with a specific IdP, see the [Google Workspace guide](../../guides/saml/google-saml-ssh.md).
 
-## Compatibility
+## Compatibility {#compatibility}
 
-| <<dist("linux")>> | <<dist("darwin")>> | <<dist("windows")>> |
+| {{% dist os="linux" %}} | {{% dist os="darwin" %}} | {{% dist os="windows" %}} |
 | - | - | - |
-| <<compatibility_editions(True,True,"linux")>> | <<compatibility_editions(True,None,"darwin")>> | <<compatibility_editions(True,None,"windows")>> |
+| {{< compatibility-editions generic="true" extended="true" os="linux" >}} | {{< compatibility-editions generic="true" extended="none" os="darwin" >}} | {{< compatibility-editions generic="true" extended="none" os="windows" >}} |

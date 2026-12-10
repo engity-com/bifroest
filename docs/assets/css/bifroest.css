@@ -1,0 +1,281 @@
+/* Bifröst's site styles, loaded after the native OINK theme. */
+.bifroest-version-label {
+  display: none;
+}
+
+@media (min-width: 1280px) {
+  .td-site-header .td-nav-version-menu .td-nav-util:has(.bifroest-version-label) {
+    gap: 0.5rem;
+    border: 1px solid var(--bs-border-color);
+    color: var(--bs-body-color);
+  }
+
+  .td-site-header .td-nav-version-menu .td-nav-util:has(.bifroest-version-label) > .td-shell-icon {
+    display: none;
+  }
+
+  .td-nav-version-menu .bifroest-version-label {
+    display: block;
+    max-inline-size: 19ch;
+    overflow: hidden;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-overflow: ellipsis;
+  }
+
+  .td-nav-version-menu .td-nav-util:has(.bifroest-version-label)::after {
+    inline-size: 0.4em;
+    block-size: 0.4em;
+    margin-block-start: -0.2em;
+    border-block-end: 1px solid currentColor;
+    border-inline-end: 1px solid currentColor;
+    transform: rotate(45deg);
+    content: "";
+  }
+}
+
+.td-content .bifroest-reference-signature {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  row-gap: 0.125rem;
+  margin-block: 1.75rem 0.75rem;
+}
+
+.td-content .bifroest-reference-signature:has(> h3) {
+  margin-block-start: 2.25rem;
+}
+
+.td-content h2 + .bifroest-reference-signature:has(> h3) {
+  margin-block-start: 1.25rem;
+}
+
+.bifroest-reference-signature > :is(.bifroest-reference-title, p) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  margin: 0;
+}
+
+.bifroest-reference-title {
+  scroll-margin-block-start: 5rem;
+}
+
+/* IDs still serve the TOC, search and direct links; the inline # is redundant. */
+.bifroest-reference-title > .td-heading-self-link {
+  display: none;
+}
+
+/* One line of the existing SVG lettering, as high as its adjacent icon. */
+.td-site-header .td-nav-wordmark {
+  height: 22px;
+  aspect-ratio: 3030 / 464;
+}
+
+.td-shell-sidebar__brand img.td-shell-brand-logo--wordmark,
+.td-shell-subnav__brand img.td-shell-brand-logo--wordmark {
+  height: 20px;
+  aspect-ratio: 3030 / 464;
+}
+
+.minimum-version-note {
+  min-inline-size: 1.2rem;
+  min-block-size: 1.2rem;
+  padding: 0.125rem;
+  vertical-align: middle;
+}
+
+.minimum-version-popover {
+  max-inline-size: min(30rem, calc(100vw - 2rem));
+  padding: 0.75rem;
+  color: var(--bs-body-color);
+  background: var(--bs-body-bg);
+}
+
+.bifroest-icon svg {
+  fill: currentColor;
+  vertical-align: -0.15em;
+}
+
+.bifroest-icon[data-supported="true"] {
+  color: var(--bs-success-text-emphasis);
+}
+
+.bifroest-icon[data-supported="false"] {
+  color: var(--bs-danger-text-emphasis);
+}
+
+.bifroest-icon[data-supported="none"] {
+  color: var(--bs-secondary-color);
+}
+
+.bifroest-editions {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.bifroest-editions > :is(a, .bifroest-icon) {
+  display: inline-flex;
+}
+
+.bifroest-logo svg {
+  max-inline-size: 100%;
+  block-size: auto;
+}
+
+.bifroest-home-hero > .td-site-container {
+  grid-template-columns: minmax(0, 1.35fr) minmax(220px, 0.65fr);
+}
+
+.bifroest-home-wordmark {
+  max-inline-size: 32rem;
+  line-height: 0;
+}
+
+.bifroest-home-wordmark svg {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  overflow: hidden;
+}
+
+.bifroest-home-wordmark .switchable {
+  fill: #253340;
+}
+
+[data-bs-theme="dark"] .bifroest-home-wordmark .switchable {
+  fill: #ffffff;
+}
+
+.bifroest-home-emblem {
+  inline-size: min(100%, 20rem);
+  justify-self: end;
+}
+
+.bifroest-home-emblem img {
+  display: block;
+  inline-size: 100%;
+  block-size: 20rem;
+  object-fit: contain;
+}
+
+.bifroest-home-tools,
+.bifroest-home-more {
+  padding-block: 1.5rem;
+}
+
+.bifroest-home-tools .td-page-actions {
+  inline-size: fit-content;
+}
+
+/* The preceding content has room for the menu; the landing clips below. */
+.bifroest-home-tools .td-page-actions__menu {
+  inset-block-start: auto;
+  inset-block-end: calc(100% + 0.35rem);
+}
+
+.bifroest-home-more p {
+  margin: 0;
+}
+
+/* Frame the scroll viewport, not the table that can be wider than it. */
+.td-content .td-table-scroll {
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--td-control-radius, 8px);
+  scrollbar-width: auto;
+  scrollbar-color: var(--bs-tertiary-color) var(--bs-secondary-bg);
+}
+
+/* Use intrinsic word widths for compact matrices. Reserve extra reading
+   width for prose tables, in particular those with many columns. */
+.td-content .td-table-scroll > table :is(th, td) {
+  overflow-wrap: break-word;
+}
+
+.td-content .td-table-scroll > table:not([data-kind], .td-table--matrix) :is(th, td) {
+  min-inline-size: 7.5rem;
+}
+
+.td-content .td-table-scroll > table:not([data-kind], .td-table--matrix):has(> thead > tr:first-child > :nth-child(4))
+  :is(th, td) {
+  min-inline-size: 9rem;
+}
+
+/* Tabs already supply the outside border. */
+.td-content .td-tabs__panel-body > .td-table-scroll:only-child,
+.td-content .td-tabs__panel-body > .td-table-frame:only-child > .td-table-scroll,
+.td-content .td-tab-block > .td-table-scroll,
+.td-content .td-tab-block > .td-table-frame > .td-table-scroll {
+  border: 0;
+  border-radius: 0;
+}
+
+.td-content table:not(.td-initial) tbody tr:last-child > * {
+  border-block-end-width: 0;
+}
+
+/* Keep row labels left-aligned; align icon groups with their column headings. */
+.td-content table[data-kind="download_matrix"] :is(th, td):not(:first-child),
+.td-content table[data-kind="package_downloads"] :is(th, td):nth-last-child(-n + 2),
+.td-content table[data-kind="image_downloads"] :is(th, td):last-child {
+  text-align: center;
+  vertical-align: middle;
+}
+
+.distribution-editions {
+  --bifroest-package-gap: 0.125rem;
+
+  display: inline-flex;
+  align-items: center;
+  gap: var(--bifroest-package-gap);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+td[data-kind="sboms"] .distribution-editions {
+  --bifroest-package-slots: 2;
+}
+
+.distribution-edition {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--bifroest-package-gap);
+  inline-size: calc(
+    var(--bifroest-package-slots, 1) * 16px + (var(--bifroest-package-slots, 1) - 1) * var(--bifroest-package-gap)
+  );
+}
+
+.distribution-edition > :is(a, [role="img"]) {
+  display: inline-flex;
+}
+
+@media (min-width: 992px) {
+  #features .td-landing-card:last-child {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 991.98px) {
+  .bifroest-home-hero > .td-site-container {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bifroest-home-emblem {
+    display: none;
+  }
+}
+
+.bifroest-logo .switchable {
+  fill: #253340;
+}
+
+[data-bs-theme="dark"] .bifroest-logo .switchable {
+  fill: #ffffff;
+}
+
+.distribution-icon {
+  vertical-align: -0.15em;
+}

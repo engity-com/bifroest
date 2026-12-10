@@ -1,44 +1,44 @@
 ---
 title: SSH SSO with Google Workspace and SAML
-description: >-
-  Set up SSH single sign-on with Google Workspace and Bifröst using SAML.
+description: Set up SSH single sign-on with Google Workspace and Bifröst using SAML.
   Local HTTPS example with group-based access control.
+heading_title: SSH SSO with Google Workspace and SAML
+heading_id: ssh-sso-with-google-workspace-and-saml
+linkTitle: Google Workspace
 ---
-
-# SSH SSO with Google Workspace and SAML
 
 This **local example** shows how Google Workspace and Bifröst work together for SSH login. Members of `bifroest-ssh` are allowed; non-members are denied. A dummy environment prints a success message and exits.
 
-## What you need
+## What you need {#what-you-need}
 
 * A [Bifröst executable](../../setup/index.md#downloads).
 * Google Workspace super-administrator access.
 * A group named `bifroest-ssh`, with one member and one non-member test account.
 * Free ports `8443` and `2222`.
 
-## 1. Prepare the example {: #example-files }
+## 1. Prepare the example { #example-files }
 
 Run one of these blocks in your first terminal.
 
-### Bash
+### Bash {#bash}
 
 ```bash
 mkdir bifroest-google-saml
 cd bifroest-google-saml
 
-curl -fsSL -o configuration.yaml "<<asset_url("", True)>>contrib/examples/google-workspace-saml/configuration.yaml"
+curl -fsSL -o configuration.yaml "{{< repository-url file="" raw=true >}}contrib/examples/google-workspace-saml/configuration.yaml"
 ```
 
-### PowerShell
+### PowerShell {#powershell}
 
 ```powershell
 mkdir bifroest-google-saml
 cd bifroest-google-saml
 
-Invoke-WebRequest -OutFile configuration.yaml "<<asset_url("", True)>>contrib/examples/google-workspace-saml/configuration.yaml"
+Invoke-WebRequest -OutFile configuration.yaml "{{< repository-url file="" raw=true >}}contrib/examples/google-workspace-saml/configuration.yaml"
 ```
 
-## 2. Configure Google Workspace {: #configure-google }
+## 2. Configure Google Workspace { #configure-google }
 
 Follow Google's [custom SAML app setup](https://knowledge.workspace.google.com/admin/apps/set-up-your-own-custom-saml-app):
 
@@ -59,7 +59,7 @@ Follow Google's [custom SAML app setup](https://knowledge.workspace.google.com/a
    to `Groups`. The group value must match `bifroest-ssh` in the example's access rule.
 6. Turn the app on for **both** test accounts, including the non-member.
 
-## 3. Start Bifröst {: #configuration }
+## 3. Start Bifröst { #configuration }
 
 Continue in your first terminal:
 
@@ -67,12 +67,13 @@ Continue in your first terminal:
 bifroest serve --configuration configuration.yaml
 ```
 
-!!! warning "Local testing only"
-    The example uses `http.tls.dummy: true`. Never use dummy TLS in production; use [trusted TLS or ACME](../../reference/transports/tls/index.md) instead.
+> [!WARNING] Local testing only
+> The example uses `http.tls.dummy: true`. Never use dummy TLS in production; use [trusted TLS or ACME](../../reference/transports/tls/index.md) instead.
+>
 
-## 4. Log in with {: #login }
+## 4. Log in with { #login }
 
-### SSH {: #ssh-login }
+### SSH { #ssh-login }
 
 Open a second terminal:
 
@@ -91,7 +92,7 @@ Repeat with the non-member in a private browser window; accept the local
 certificate warning there too. Google accepts the login, but Bifröst denies
 access because the account is not in `bifroest-ssh`.
 
-### Browser {: #browser-login }
+### Browser { #browser-login }
 
 1. Open [127.0.0.1:8443/#Google](https://127.0.0.1:8443/#Google). If your browser shows a certificate warning, accept it only for this local test.
 2. Choose **SAML**.
@@ -99,12 +100,12 @@ access because the account is not in `bifroest-ssh`.
 
 Repeat with the non-member in a private browser window to test denied access.
 
-## 5. Stop
+## 5. Stop {#5-stop}
 
 Press **Ctrl+C** in the Bifröst terminal.
 The downloaded files, SSH host key and local session state remain.
 
-## Troubleshooting
+## Troubleshooting {#troubleshooting}
 
 | Problem | Check |
 | --- | --- |
@@ -113,7 +114,7 @@ The downloaded files, SSH host key and local session state remain.
 | Google login succeeds, access denied | Check the `Groups` mapping and exact `bifroest-ssh` membership. Denial is expected for the non-member. |
 | Login times out or does not finish | Start a new login. If popups are blocked, use the displayed login link; keep WebUI login in the original browser profile. |
 
-## Next steps
+## Next steps {#next-steps}
 
 * Replace `dummy` with a [workload environment](../../reference/environment/index.md), keeping the group access rule.
 * Use [trusted TLS or ACME](../../reference/transports/tls/index.md) instead of dummy TLS for deployment.

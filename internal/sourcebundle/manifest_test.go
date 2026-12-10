@@ -8,7 +8,7 @@ import (
 func TestExtractionProfilesPreserveAllProjectFiles(t *testing.T) {
 	projectFiles := []string{
 		"go.mod", "vendor/example/LICENSE", "web/src/main.ts", "docs/index.md",
-		"docs/.theme/marcos/main.py", "docs/guides/evidence.md", "docs/setup/kubernetes.md",
+		"docs/hugo.yaml", "docs/layouts/_shortcodes/property.html", "docs/guides/evidence.md", "docs/setup/kubernetes.md",
 		"docs/assets/favicon.svg", "docs/assets/downloads/tgz.svg", "docs/assets/example.png",
 		"docs/assets/audit-format-vectors/v1/manifest.json",
 		"docs/assets/audit-format-vectors/v1/baudit-v1.baudit",

@@ -1,15 +1,18 @@
 ---
-description: Interpret offline test packages, measured durations and the shared text, JSON and JUnit outcomes.
+description: Interpret offline test packages, measured durations and the shared text,
+  JSON and JUnit outcomes.
+title: Reports
+heading_title: Reports
+heading_id: reports
+linkTitle: Reports
 ---
-
-# Reports
 
 Text, JSON and JUnit use the same completed result without reevaluating policy
 or assertions. Process status is defined by [`bifroest test`](../cli/test.md#exit-codes).
 An expected denial can be a passing test. An assertion mismatch remains a
 failure, even when used deliberately to demonstrate reporting.
 
-## Packages and ordering {: #packages }
+## Packages and ordering { #packages }
 
 Each physical directory containing suite candidates is a package. Explicitly
 provided empty directories also appear. A single `tests/foo_bftest.lua` belongs
@@ -21,7 +24,7 @@ when possible. Symlinks retain physical identity and deduplication. Presentation
 follows positional-root order, then directory order; source execution remains
 sorted by canonical path.
 
-## Text {: #text }
+## Text { #text }
 
 The default shows failing/error cases and one summary per package:
 
@@ -55,7 +58,7 @@ current source. Names are unquoted. Assertion locations use filename and Lua
 line; in-memory input uses `<memory>:LINE`. JSON retains full source paths.
 Text is rendered after the run completes, not streamed as live test events.
 
-### Counts and empty packages
+### Counts and empty packages {#counts-and-empty-packages}
 
 The final result counts tests, not assertions or suite headers. `SKIPPED`
 counts every declared test in a platform-excluded suite, before name filtering.
@@ -71,7 +74,7 @@ Warnings/operational diagnostics go to stderr. Completed reports do not emit a
 redundant generic executable error log. Real invocation, report-write and
 independent cleanup failures remain visible.
 
-## Measured durations {: #durations }
+## Measured durations { #durations }
 
 The Go runner measures wall time once, outside Lua; text shows three decimal
 places. Tests include fresh VM/replay/evaluation/verification, suites include
@@ -81,7 +84,7 @@ excluded. No Lua clock is exposed and no execution duration is invented for
 platform-excluded tests. JSON `durationSeconds` and JUnit `time` use the same
 observations.
 
-## JSON {: #json }
+## JSON { #json }
 
 [`--json PATH`](../cli/test.md#test-flag-json) writes the shared report model:
 
@@ -99,7 +102,7 @@ observations.
 Platform exclusions are not passing result records. An empty selection adds a
 summary error even if all declarations were platform-excluded.
 
-## JUnit XML {: #junit-xml }
+## JUnit XML { #junit-xml }
 
 [`--junit PATH`](../cli/test.md#test-flag-junit) writes a `testsuites` root.
 Suites are grouped by physical source path and suite name. Cases keep their
@@ -122,9 +125,9 @@ declared names; counts represent tests, not assertions.
   as `\u…` / `\x…`, not silently replaced.
 
 For the separate Go reporting API, see the
-<<asset_link("pkg/test/README.md", "package documentation")>>.
+[package documentation]({{< repository-url file="pkg/test/README.md" raw=false >}}).
 
-## Report files {: #report-files }
+## Report files { #report-files }
 
 Existing **regular report files may be replaced**, and missing parents are
 created. Symlinks, nonregular destinations, suite filenames, captured inputs

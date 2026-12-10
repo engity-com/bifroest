@@ -1,0 +1,15 @@
+{{- /* A bounded adapter to OINK v1.8's native tab-child registration.
+     Rendering, tab IDs, keyboard handling and persistence stay in OINK.
+     Integration tests cover this pin-sensitive protocol. */ -}}
+{{- if or (not .Parent) (ne .Parent.Name "tabs") }}{{ errorf "source-bundle-tab must be inside native tabs" }}{{ end -}}
+{{- $kind := .Get "kind" -}}
+{{- $sources := .Page.Site.Params.bifroest_release.sources | default (slice) -}}
+{{- $matches := where $sources "kind" $kind -}}
+{{- if $matches -}}
+  {{- $bundle := index $matches 0 -}}
+  {{- $body := partial "bifroest/source-bundle.md" (dict "page" .Page "platform" (.Get "platform") "bundle" $bundle) -}}
+  {{- .Parent.Scratch.SetInMap "tabEntries" (printf "%06d" .Ordinal) (dict "label" $bundle.label "value" $kind "body" $body "position" (printf "%s" .Position)) -}}
+{{- else if and (not $sources) (eq $kind "complete") -}}
+  {{- $body := printf "No source bundle commands are available without a matching bundle in the release manifest. [Choose a release](%s)." (partial "bifroest/release.html" .Page).url -}}
+  {{- .Parent.Scratch.SetInMap "tabEntries" (printf "%06d" .Ordinal) (dict "label" "Release selection" "value" "complete" "body" $body "position" (printf "%s" .Position)) -}}
+{{- end -}}

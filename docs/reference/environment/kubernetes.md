@@ -1,15 +1,18 @@
 ---
-description: When using Kubernetes environments, each user session runs in a separate POD in a defined cluster.
+description: When using Kubernetes environments, each user session runs in a separate
+  POD in a defined cluster.
 toc_depth: 5
+title: Kubernetes
+heading_title: Kubernetes environment
+heading_id: kubernetes-environment
+linkTitle: Kubernetes
 ---
-
-# Kubernetes environment
 
 When using Kubernetes environments, each user session runs in a dedicated [Pod](https://kubernetes.io/docs/concepts/workloads/pods/) inside a defined [Kubernetes cluster](https://kubernetes.io/docs/concepts/architecture/). This is in contrast to the [local environment](local.md), where each user session runs on the same host as Bifröst.
 
 To install **Bifröst itself** in a cluster, use the [Helm installation guide](../../setup/kubernetes.md). The chart does not grant the API credentials or RBAC permissions needed for these session Pods; configure them separately.
 
-## With Bifröst
+## With Bifröst {#with-bifrost}
 
 As the resulting Pod runs inside of Kubernetes and the terminal session will be connected to this Pod, the user can access (depending on the cluster settings) access everything directly inside the cluster.
 
@@ -24,7 +27,7 @@ If there is also [kubectl](https://kubernetes.io/docs/reference/kubectl/) instal
 
 This simply means: You do not need tools like `kubectl` locally installed and configured, your favorite SSH-client is enough.
 
-## Without Bifröst
+## Without Bifröst {#without-bifrost}
 
 Usually there are the following scenarios used to access resources inside a kubernetes cluster:
 
@@ -36,15 +39,15 @@ Or to interact with resources inside the cluster itself (like connect to a datab
 1. Using kubectl (in any way as described before), using [port forwarding](https://kubernetes.io/docs/tasks/access-application-cluster/port-forward-access-application-cluster/).
 2. Or (also with kubectl) [execute inside an existing inside the desired cluster](https://kubernetes.io/docs/tasks/debug/debug-application/get-shell-running-container/) with all required tools installed.
 
-## Configuration {: #configuration}
+## Configuration { #configuration}
 
-<<property("type", "Environment Type", default="kubernetes", required=True)>>
+{{% property name="type" typeJSON="{\"title\":\"Environment Type\"}" required=true defaultJSON="\"kubernetes\"" %}}
 Has to be set to `kubernetes` to enable the Kubernetes environment.
 
-<<property("variables", "Environment Variables", "../data-type.md#environment-variables", template_context="../context/authorization.md")>>
+{{% property name="variables" typeJSON="{\"title\":\"Environment Variables\",\"ref\":\"../data-type.md#environment-variables\"}" templateContext="../context/authorization.md" templateTitle="Authorization" %}}
 Defines environment variables for commands and shells in the Pod. They override image values and values received from the SSH client, `authorized_keys` and authorization. Bifröst-generated runtime variables take precedence.
 
-<<property("config", "Kubeconfig", "../data-type.md#kubeconfig", template_context="../context/core.md")>>
+{{% property name="config" typeJSON="{\"title\":\"Kubeconfig\",\"ref\":\"../data-type.md#kubeconfig\"}" templateContext="../context/core.md" templateTitle="Core" %}}
 Holds a [kubeconfig](https://kubernetes.io/docs/concepts/configuration/organize-cluster-access-kubeconfig/) (in YAML format) which defines the access to the desired Kubernetes cluster.
 
 Ensure that the used configuration points to a user/service account with sufficient permissions to get/list/watch/create/modify/delete pods, secrets (depends on the configuration of Bifröst) and namespaces (depends on the configuration of Bifröst).
@@ -93,12 +96,12 @@ If this property is not defined, the following steps will be evaluated:
    config: "incluster"
    ```
 
-<<property("context", "string", template_context="../context/core.md")>>
+{{% property name="context" typeJSON="{\"title\":\"string\"}" templateContext="../context/core.md" templateTitle="Core" %}}
 Defines which context of the [config](#property-config) should be used.
 
 If not defined the default one of the [config](#property-config) will be used. If also there is nothing defined, this will result in an error.
 
-<<property("loginAllowed", "bool", template_context="../context/authorization.md", default=True)>>
+{{% property name="loginAllowed" typeJSON="{\"title\":\"bool\"}" templateContext="../context/authorization.md" templateTitle="Authorization" defaultJSON="true" %}}
 Has to be true (after being evaluated) that the user is allowed to use this environment.
 
 <h4 id="property-loginAllowed-examples">Examples</h4>
@@ -112,50 +115,50 @@ Has to be true (after being evaluated) that the user is allowed to use this envi
       }}
    ```
 
-<<property("name", "string", template_context="../context/authorization.md", default="bifroest-{{.session.id | toString | sha256sum | trunc 32}}")>>
+{{% property name="name" typeJSON="{\"title\":\"string\"}" templateContext="../context/authorization.md" templateTitle="Authorization" defaultJSON="\"bifroest-{{.session.id | toString | sha256sum | trunc 32}}\"" %}}
 [Kubernetes name](https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names) of the Pod which will be created.
 
 The default derives a DNS-compatible name from the session ID. Custom templates must produce a valid Kubernetes name.
 
-<<property("namespace", "string", template_context="../context/authorization.md")>>
+{{% property name="namespace" typeJSON="{\"title\":\"string\"}" templateContext="../context/authorization.md" templateTitle="Authorization" %}}
 [Kubernetes namespace](https://kubernetes.io/docs/concepts/overview/working-with-objects/namespaces/) where the Pod will be created inside.
 
 If this is empty, the configured namespace of the provided [config](#property-config) will be used. If this is empty too, `default` will be used.
 
 If the namespace does not exist, it will be created.
 
-<<property("os", "Os", "../data-type.md#os", template_context="../context/authorization.md", default="linux")>>
+{{% property name="os" typeJSON="{\"title\":\"Os\",\"ref\":\"../data-type.md#os\"}" templateContext="../context/authorization.md" templateTitle="Authorization" defaultJSON="\"linux\"" %}}
 Defines the operating system the resulting container should use. There are only support values supported where also a [distribution of Bifröst](../../setup/index.md#downloads) in combination with the matching value of the [arch](#property-arch) property exists.
 
-<<property("arch", "Arch", "../data-type.md#arch", template_context="../context/authorization.md", default="amd64")>>
+{{% property name="arch" typeJSON="{\"title\":\"Arch\",\"ref\":\"../data-type.md#arch\"}" templateContext="../context/authorization.md" templateTitle="Authorization" defaultJSON="\"amd64\"" %}}
 Defines the architecture the resulting container should use. There are only support values supported where also a [distribution of Bifröst](../../setup/index.md#downloads) in combination with the matching value of the [os](#property-os) property exists.
 
-<<property("serviceAccountName", "string", template_context="../context/authorization.md", default="")>>
+{{% property name="serviceAccountName" typeJSON="{\"title\":\"string\"}" templateContext="../context/authorization.md" templateTitle="Authorization" defaultJSON="\"\"" %}}
 Is the name of the [Kubernetes Service Account](https://kubernetes.io/docs/concepts/security/service-accounts/) which should be used by the Pod will be created.
 
 It is used to grant/restrict the direct access to the Kubernetes internal APIs, by creating [role-base access control (RBAC)](https://kubernetes.io/docs/reference/access-authn-authz/rbac/) matching the service account. For more details see [Grant ServiceAccount permissions](https://kubernetes.io/docs/reference/access-authn-authz/rbac/#service-account-permissions) of the Kubernetes documentation.
 
 If this is configured, a [kubectl](https://kubernetes.io/docs/reference/kubectl/) installed inside the Pod's image, can access the clusters resources (following the permissions granted via RBAC).
 
-<<property("automountServiceAccountToken", "bool", template_context="../context/authorization.md", default=True)>>
+{{% property name="automountServiceAccountToken" typeJSON="{\"title\":\"bool\"}" templateContext="../context/authorization.md" templateTitle="Authorization" defaultJSON="true" %}}
 Controls whether Kubernetes mounts the selected ServiceAccount's API token into the session Pod. Bifröst defaults this to `true` and explicitly sets the Pod field, overriding a ServiceAccount-level automount setting. Set this to `false` to disable the token mount. This controls credentials available to commands running in the session Pod; it does not change the credentials Bifröst uses to create and manage Pods.
 
-<<property("image", "string", template_context="../context/authorization.md", default="alpine")>>
+{{% property name="image" typeJSON="{\"title\":\"string\"}" templateContext="../context/authorization.md" templateTitle="Authorization" defaultJSON="\"alpine\"" %}}
 An OCI/Docker image which should be used for the container. Everything inside this image will be available to the user who is executed via SSH into this Pod's container.
 
 There can be any public available image be used or also private images. If you're using private images, you need to provide [imagePullSecretName](#property-imagePullSecretName) and/or [imagePullCredentials](#property-imagePullCredentials). Always ensure that the image can be accessed from the Kubernetes cluster itself; Bifröst itself will not interact with this image.
 
-<<property("imagePullPolicy", "Pull Policy", "../data-type.md#pull-policy", template_context="../context/authorization.md", default="ifAbsent")>>
+{{% property name="imagePullPolicy" typeJSON="{\"title\":\"Pull Policy\",\"ref\":\"../data-type.md#pull-policy\"}" templateContext="../context/authorization.md" templateTitle="Authorization" defaultJSON="\"ifAbsent\"" %}}
 Controls when the [image](#property-image) of the resulting Pod should be pulled.
 
-<<property("imagePullSecretName", "string", template_context="../context/authorization.md")>>
+{{% property name="imagePullSecretName" typeJSON="{\"title\":\"string\"}" templateContext="../context/authorization.md" templateTitle="Authorization" %}}
 If defined, this secret will be used to pull the defined [image](#property-image) from the image registry. This is usually necessary if private images are used. See [Kubernetes documentation how to pull images from private registries](https://kubernetes.io/docs/tasks/configure-pod-container/pull-image-private-registry/) for more information and to find out how to create such a secret.
 
 This secret has to exist, otherwise the creation of the Pod will fail.
 
 If [imagePullCredentials](#property-imagePullCredentials) is defined, this secret does not have to exist, it will be created, based on this property's content. If `imagePullSecretName` is empty in this case, the resulting name will be `pull-secret.<pod-name>`.
 
-<<property("imagePullCredentials", "string", template_context="../context/authorization.md")>>
+{{% property name="imagePullCredentials" typeJSON="{\"title\":\"string\"}" templateContext="../context/authorization.md" templateTitle="Authorization" %}}
 If defined, these credentials are used to pull the defined [image](#property-image) from the image registry. It will result in a [pull secret](https://kubernetes.io/docs/tasks/configure-pod-container/pull-image-private-registry/) which will be created with the name of [imagePullSecretName](#property-imagePullSecretName) and the content of this property.
 
 <h4 id="property-imagePullCredentials-examples">Examples</h4>
@@ -179,30 +182,31 @@ If defined, these credentials are used to pull the defined [image](#property-ima
    imagePullCredentials: "{{ env `MY_GREAT_SECRET` }}"
    ```
 
-<<property("readyTimeout", "Duration", "../data-type.md#duration", template_context="../context/authorization.md", default="5m")>>
+{{% property name="readyTimeout" typeJSON="{\"title\":\"Duration\",\"ref\":\"../data-type.md#duration\"}" templateContext="../context/authorization.md" templateTitle="Authorization" defaultJSON="\"5m\"" %}}
 Defines the maximum time the Pod is allowed to be successfully started within. If this time is passed and the Pod is not ready, it will be marked as failed and will be reported back to the user who tries to connect via SSH.
 
-<<property("removeTimeout", "Duration", "../data-type.md#duration", default="1m")>>
+{{% property name="removeTimeout" typeJSON="{\"title\":\"Duration\",\"ref\":\"../data-type.md#duration\"}" defaultJSON="\"1m\"" %}}
 Defines the maximum time the Pod is allowed to gracefully shutdown within. Longer will result in an error.
 
-<<property("capabilities", array_ref("string"), template_context="../context/authorization.md")>>
+{{% property name="capabilities" typeJSON="{\"title\":\"Array\",\"args\":[{\"title\":\"string\"}]}" templateContext="../context/authorization.md" templateTitle="Authorization" %}}
 List of Unix kernel capabilities to be added to the container. This enables a more fine-grained version in contrast to give all capabilities to the container with [`privileged`](#property-privileged) = `true`.
 
 Does only work on Unix based systems.
 
-<<property("privileged", "bool", template_context="../context/authorization.md", default=False)>>
+{{% property name="privileged" typeJSON="{\"title\":\"bool\"}" templateContext="../context/authorization.md" templateTitle="Authorization" defaultJSON="false" %}}
 If this is set to `true` this container will have all capabilities of the system.
 
-!!! danger
-     Only enable this feature if you really need this, and you know what you're doing.
+> [!DANGER]
+>  Only enable this feature if you really need this, and you know what you're doing.
+>
 
-<<property("dnsServers", array_ref("string"), template_context="../context/authorization.md")>>
+{{% property name="dnsServers" typeJSON="{\"title\":\"Array\",\"args\":[{\"title\":\"string\"}]}" templateContext="../context/authorization.md" templateTitle="Authorization" %}}
 Defines a list of external DNS server the container should use.
 
-<<property("dnsSearch", array_ref("string"), template_context="../context/authorization.md")>>
+{{% property name="dnsSearch" typeJSON="{\"title\":\"Array\",\"args\":[{\"title\":\"string\"}]}" templateContext="../context/authorization.md" templateTitle="Authorization" %}}
 Defines custom DNS search domains for the container.
 
-<<property("shellCommand", array_ref("string"), template_context="../context/authorization.md", default="<os specific>")>>
+{{% property name="shellCommand" typeJSON="{\"title\":\"Array\",\"args\":[{\"title\":\"string\"}]}" templateContext="../context/authorization.md" templateTitle="Authorization" defaultJSON="\"<os specific>\"" %}}
 The shell which should be used to execute the user into.
 
 If not defined, the following command will be used:
@@ -210,7 +214,7 @@ If not defined, the following command will be used:
 * Linux: `["/bin/sh"]`
 * Windows: `["C:\WINDOWS\system32\cmd.exe"]`
 
-<<property("execCommand", array_ref("string"), template_context="../context/authorization.md", default="<os specific>")>>
+{{% property name="execCommand" typeJSON="{\"title\":\"Array\",\"args\":[{\"title\":\"string\"}]}" templateContext="../context/authorization.md" templateTitle="Authorization" defaultJSON="\"<os specific>\"" %}}
 If execute is used, this is the command prefix which will used for the command.
 
 If not defined, the following command will be used:
@@ -218,25 +222,25 @@ If not defined, the following command will be used:
 * Linux: `["/bin/sh", "-c"]`
 * Windows: `["C:\WINDOWS\system32\cmd.exe", "/C"]`
 
-<<property("sftpCommand", array_ref("string"), template_context="../context/authorization.md", default=["bifroest", "sftp-server"])>>
+{{% property name="sftpCommand" typeJSON="{\"title\":\"Array\",\"args\":[{\"title\":\"string\"}]}" templateContext="../context/authorization.md" templateTitle="Authorization" defaultJSON="[\"bifroest\",\"sftp-server\"]" %}}
 Defines the sftp server command which should be used. Usually you should not be required to modify this, because by default Bifröst is handling this by itself.
 
-<<property("directory", "File Path", "../data-type.md#file-path", template_context="../context/authorization.md")>>
+{{% property name="directory" typeJSON="{\"title\":\"File Path\",\"ref\":\"../data-type.md#file-path\"}" templateContext="../context/authorization.md" templateTitle="Authorization" %}}
 Defines the working directory of the initial process inside the container for each execution.
 
 If not defined the value [`WORKDIR`](https://docs.docker.com/reference/dockerfile/#workdir) will be used. If this is absent it defaults to: `/`.
 
-<<property("user", "string", template_context="../context/authorization.md")>>
+{{% property name="user" typeJSON="{\"title\":\"string\"}" templateContext="../context/authorization.md" templateTitle="Authorization" %}}
 Defines the user which will run inside the container.
 
 If not defined the value [`USER`](https://docs.docker.com/reference/dockerfile/#user) will be used. If this is absent it defaults to: `root`.
 
-<<property("group", "string", template_context="../context/authorization.md")>>
+{{% property name="group" typeJSON="{\"title\":\"string\"}" templateContext="../context/authorization.md" templateTitle="Authorization" %}}
 Defines the group of the user which will run inside the container.
 
 If this is absent it defaults to the group of the [user](#property-user).
 
-<<property("banner", "string", template_context="../context/authorization.md", default="")>>
+{{% property name="banner" typeJSON="{\"title\":\"string\"}" templateContext="../context/authorization.md" templateTitle="Authorization" defaultJSON="\"\"" %}}
 Will be displayed to the user upon connection to its environment.
 
 <h4 id="property-banner-examples">Examples</h4>
@@ -250,17 +254,17 @@ Will be displayed to the user upon connection to its environment.
    banner: "Hello, {{.authorization.idToken.name}}!\n"
    ```
 
-<<property("portForwardingAllowed", "bool", template_context="../context/authorization.md", default=True)>>
+{{% property name="portForwardingAllowed" typeJSON="{\"title\":\"bool\"}" templateContext="../context/authorization.md" templateTitle="Authorization" defaultJSON="true" %}}
 If `true`, users are allowed to use SSH's port forwarding mechanism, subject to the applicable authorized-key policy. For `ssh -R`, the listener binds in the session Pod's network namespace, not on the Bifröst host. An empty bind host uses loopback inside the Pod; an explicit `*` requests a wildcard bind that may be reachable over the Pod network, subject to policy and network configuration. The forwarded destination is reached from the SSH client. Reverse forwarding does not automatically create a Kubernetes Service or external exposure.
 
 Each Pod accepts at most 64 simultaneous reverse-forwarded TCP connections across all its reverse listeners. Additional connections are closed. This limit is independent of the SSH channel limits.
 
 On Linux, reverse TCP ports 1-1023 require a target user with UID 0 (for example `user: root` or `user: "0"`). An empty `user` setting is also permitted when the container runs with UID 0. An unresolvable user cannot authorize these ports. Port `0` and ports 1024 and above are unchanged. Windows Pods do not have this restriction.
 
-<<property("cleanOrphan", "bool", template_context="../context/container.md", default=True)>>
+{{% property name="cleanOrphan" typeJSON="{\"title\":\"bool\"}" templateContext="../context/container.md" templateTitle="Container" defaultJSON="true" %}}
 Unscoped automatic orphan scans are currently disabled by the service: flow/session labels and terminal Pod state alone do not prove runtime ownership, particularly after configuration changes or a restart. `cleanOrphan` does not authorize removing another instance's or an unassigned session's Pod. Cleanup through a known session owner remains active. Verify and reconcile truly orphaned Pods manually.
 
-## Execution lifecycle and upgrades
+## Execution lifecycle and upgrades {#execution-lifecycle-and-upgrades}
 
 Pods created by the current version carry the annotations `org.engity.bifroest/execution-lifecycle=execution-id-v1` and `org.engity.bifroest/imp-protocol-revision=2`. These declare the execution-lifecycle and IMP protocol revisions assigned when the Pod was created; they do not verify the actual IMP binary, whether it is running or whether an execution is reachable. Bifröst uses a unique execution ID to route signals and exit statuses to the correct command and supervises the command's process tree inside the Pod.
 
@@ -270,43 +274,44 @@ On Linux, execution-scoped signaling requires Linux kernel 5.3 or later for `pid
 
 Pods without matching declared lifecycle and IMP protocol revisions cannot be reused. A missing IMP protocol revision is treated as revision 1. A normal login rejects reuse without deleting the Pod, even when automatic cleanup is allowed. For sessions with a known, retained runtime owner, housekeeping proactively disposes known incompatible sessions as a whole, even if still active and not expired, including their environments. Unassigned or unproven sessions are not cleaned through a newly configured provider. This includes Kubernetes sessions after a process restart without a supported ownership proof. Preserve them for operator review and follow the [upgrade contract](../../setup/upgrade.md#existing-sessions-no-import). Invalid metadata or failed inspections also require operator review. Session storage is deleted only after the required cleanup succeeds and its retention period has elapsed.
 
-!!! warning
-    Removing the Pod can destroy Pod-local ephemeral data. Back up anything you need before upgrading or allowing disposal; persistent volumes retain their own lifecycle rules. Metadata alone is not a guarantee that the Pod or its data will be preserved.
+> [!WARNING]
+> Removing the Pod can destroy Pod-local ephemeral data. Back up anything you need before upgrading or allowing disposal; persistent volumes retain their own lifecycle rules. Metadata alone is not a guarantee that the Pod or its data will be preserved.
+>
 
-## Preparation Processes {: #preparationProcesses }
+## Preparation Processes { #preparationProcesses }
 
 If events about preparation processes are emitted by this environment, they are picked up by connections (like [SSH](../connection/ssh.md#preparationMessages)) and handled.
 
 The kubernetes environment can emit the following processes:
 
-### `create-pod` {: #preparationProcess-create-pod }
+### `create-pod` { #preparationProcess-create-pod }
 
 As the creation of a pod creation can take up-to some minutes, this process will be emitted. As this process does not really expose progress of downloading a required image or similar, there is currently no progress reporting supported (only a fake 0% .. 30% .. 100%).
 
-#### Properties
+#### Properties {#properties}
 
-<<property("name", "string", id_prefix="preparationProcess-create-pod-", heading=5)>>
+{{% property name="name" typeJSON="{\"title\":\"string\"}" idPrefix="preparationProcess-create-pod-" heading="5" %}}
 Target name of the Pod. See [property name](#property-name) for more details.
 
-<<property("namespace", "string", id_prefix="preparationProcess-create-pod-", heading=5)>>
+{{% property name="namespace" typeJSON="{\"title\":\"string\"}" idPrefix="preparationProcess-create-pod-" heading="5" %}}
 Target namespace of the Pod. See [property namespace](#property-namespace) for more details.
 
-<<property("image", "string", id_prefix="preparationProcess-create-pod-", heading=5)>>
+{{% property name="image" typeJSON="{\"title\":\"string\"}" idPrefix="preparationProcess-create-pod-" heading="5" %}}
 Target image of the Pod. See [property image](#property-image) for more details.
 
-### `remove-pod` {: #preparationProcess-remove-pod }
+### `remove-pod` { #preparationProcess-remove-pod }
 
 If it is required to remove an existing pod before a new will be created, this process can be made visible to the user. There is currently no progress reporting supported.
 
-#### Properties
+#### Properties {#properties_1}
 
-<<property("name", "string", id_prefix="preparationProcess-remove-pod-", heading=5)>>
+{{% property name="name" typeJSON="{\"title\":\"string\"}" idPrefix="preparationProcess-remove-pod-" heading="5" %}}
 Name of the existing Pod. See [property name](#property-name) for more details.
 
-<<property("namespace", "string", id_prefix="preparationProcess-remove-pod-", heading=5)>>
+{{% property name="namespace" typeJSON="{\"title\":\"string\"}" idPrefix="preparationProcess-remove-pod-" heading="5" %}}
 Namespace of the existing Pod. See [property namespace](#property-namespace) for more details.
 
-## Examples {: #examples}
+## Examples { #examples}
 
 1. Basic
     ```yaml
@@ -377,8 +382,8 @@ Namespace of the existing Pod. See [property namespace](#property-namespace) for
    imagePullCredentials: "{{ env `MY_GREAT_SECRET` }}"
    ```
 
-## Compatibility
+## Compatibility {#compatibility}
 
-| <<dist("linux")>> | <<dist("darwin")>> | <<dist("windows")>> |
+| {{% dist os="linux" %}} | {{% dist os="darwin" %}} | {{% dist os="windows" %}} |
 | - | - | - |
-| <<compatibility_editions(True,True,"linux")>> | <<compatibility_editions(True,None,"darwin")>> | <<compatibility_editions(True,None,"windows")>> |
+| {{< compatibility-editions generic="true" extended="true" os="linux" >}} | {{< compatibility-editions generic="true" extended="none" os="darwin" >}} | {{< compatibility-editions generic="true" extended="none" os="windows" >}} |

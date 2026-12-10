@@ -1,12 +1,14 @@
 ---
 description: Validate and import public SSH trust material into local trust files.
+title: bifroest key import
+heading_title: bifroest key import
+heading_id: bifroest-key-import
+linkTitle: import
 ---
-
-# `bifroest key import`
 
 Validate public SSH trust material and merge it into the selected trust file. An expected fingerprint can verify that the material matches a key obtained through an independent trusted channel.
 
-## Commands
+## Commands {#commands}
 
 | Command | Purpose |
 | --- | --- |
@@ -17,6 +19,6 @@ The command pages document accepted inputs, destinations and fingerprint checks.
 
 Imports are local bootstrap commands. Select the destination with `--trustedCAsFile` or `--knownHostsFile` on the CLI machine.
 
-## Examples
+## Examples {#examples}
 
 Follow [Bifröst delegation](../../../authorization/bifroest.md) for a complete trust exchange, or the [SSH-environment example](../../../environment/ssh.md#openssh-certificate-authentication) to provision target trust.

@@ -1,0 +1,13 @@
+{{- /* One dropdown level from the authored tree. Structural, unpublished
+       dividers contribute their first linked descendants, never dead URLs. */ -}}
+{{- $children := slice -}}
+{{- range . -}}
+  {{- if .url -}}
+    {{- $children = $children | append . -}}
+  {{- else -}}
+    {{- range partial "bifroest/navigation-children.html" (.children | default slice) -}}
+      {{- $children = $children | append . -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $children -}}

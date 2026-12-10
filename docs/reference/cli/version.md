@@ -1,35 +1,37 @@
 ---
 description: Print Bifröst version and build information.
+title: version
+heading_title: bifroest version
+heading_id: version
+linkTitle: version
 ---
-
-# `bifroest version` {: #version }
 
 Prints the version of the current Bifröst executable. Long output additionally includes build, revision, edition, platform, vendor, and feature information.
 
-## Syntax
+## Syntax {#syntax}
 
-<<cli_syntax("version")>>
+{{% cli-syntax command="version" %}}
 
-<<cli_syntax("version", remote=True)>>
+{{% cli-syntax command="version" remote=true %}}
 
-## Arguments
+## Arguments {#arguments}
 
 None.
 
-## Flags {: #version-flags }
+## Flags { #version-flags }
 
 Includes [all general flags](index.md#general-flags).
 
-<<flag("long", "bool", default=True, id_prefix="version-", heading=3)>>
+{{% flag name="long" typeJSON="{\"title\":\"bool\"}" idPrefix="version-" heading="3" defaultJSON="true" %}}
 Controls whether detailed build information is printed. Detailed output is the default. Use `--long=false` for the short version format; `--long` (or `--long=true`) selects detailed output explicitly. This also applies to remote management commands.
 
-## Output
+## Output {#output}
 
 Version text on stdout. Long output includes the build, revision, edition, platform, vendor and enabled features. There is no `--format` flag.
 
-## Examples
+## Examples {#examples}
 
-### Compare workstation and server versions
+### Compare workstation and server versions {#compare-workstation-and-server-versions}
 
 1. Inspect the workstation binary:
 
@@ -43,8 +45,8 @@ Version text on stdout. Long output includes the build, revision, edition, platf
     bifroest @bifroest-admin version --long=false
     ```
 
-## Availability
+## Availability {#availability}
 
-<<cli_availability(remote=True, direct_ssh=True)>>
+{{% cli-availability remote=true direct_ssh=true %}}
 
 Remote queries report the server's version and require `access.version.read`.

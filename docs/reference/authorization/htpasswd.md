@@ -1,24 +1,27 @@
 ---
 toc_depth: 3
-description: How to authorize an user request via credentials stored in htpasswd format with Bifröst.
+description: How to authorize an user request via credentials stored in htpasswd format
+  with Bifröst.
+title: Htpasswd
+heading_title: Htpasswd authorization
+heading_id: htpasswd-authorization
+linkTitle: Htpasswd
 ---
-
-# Htpasswd authorization
 
 Authorizes a user request via credentials stored in [htpasswd format](#format).
 
-## Properties
+## Properties {#properties}
 
-<<property("type", "Authorization Type", default="htpasswd", required=True)>>
+{{% property name="type" typeJSON="{\"title\":\"Authorization Type\"}" required=true defaultJSON="\"htpasswd\"" %}}
 Has to be set to `htpasswd` to enable the htpasswd authorization.
 
-<<property("rememberMe", "RememberMe", "../data-type.md#rememberme", default="forbidden")>>
+{{% property name="rememberMe" typeJSON="{\"title\":\"RememberMe\",\"ref\":\"../data-type.md#rememberme\"}" defaultJSON="\"forbidden\"" %}}
 Controls saved browser and SSH access.
 
-<<property("remoteName", "string", template_context="../context/authorization-request.md", default="{{.remote.user}}")>>
+{{% property name="remoteName" typeJSON="{\"title\":\"string\"}" templateContext="../context/authorization-request.md" templateTitle="Authorization Request" defaultJSON="\"{{.remote.user}}\"" %}}
 Name used for case-sensitive lookup in the htpasswd file or inline entries. The original requesting name remains unchanged in flow requirements and audit records; see the [example](#login-name-with-an-ssh-suffix).
 
-<<property("file", "File Path", "../data-type.md#file-path", default="<os specific>")>>
+{{% property name="file" typeJSON="{\"title\":\"File Path\",\"ref\":\"../data-type.md#file-path\"}" defaultJSON="\"<os specific>\"" %}}
 A file where each line contains an entry in [htpasswd format](#format).
 
 The default value varies depending on the platform Bifröst runs on:
@@ -27,17 +30,17 @@ The default value varies depending on the platform Bifröst runs on:
 * Darwin: `/Library/Application Support/Engity/Bifroest/htpasswd`
 * Windows: `C:\ProgramData\Engity\Bifroest\htpasswd`
 
-#### Examples {: id=property-file-examples }
-```{.yaml title="/etc/engity/bifroest/htpasswd"}
+#### Examples {#property-file-examples}
+```yaml {title="/etc/engity/bifroest/htpasswd"}
 foo:$apr1$zapgfl56$eXIHR/wBYFypkUEXWdCZN/
 bar:$apr1$wqkvo7c2$dqi5g.hK67jLMY4SJzrjq.
 ```
 
-<<property("entries", "string")>>
+{{% property name="entries" typeJSON="{\"title\":\"string\"}" %}}
 
 This is similar to [`file`](#property-file), but does contain the [htpasswd entries](#format) directly inside the configuration.
 
-#### Examples {: id=property-entries-examples }
+#### Examples {#property-entries-examples}
 ```yaml
 authorization:
   type: htpasswd
@@ -47,11 +50,11 @@ authorization:
     bar:$apr1$wqkvo7c2$dqi5g.hK67jLMY4SJzrjq.
 ```
 
-## Format
+## Format {#format}
 
 htpasswd is a format created for [Apache HTTP Server](https://httpd.apache.org/) to enable an easy way to configure [Basic Authentication](https://en.wikipedia.org/wiki/Basic_access_authentication) for web servers. Nowadays, it is used in more web server projects than just the Apache HTTP Server and also in other project types like Bifröst. The reason: There is a huge toolset available to create those files.
 
-## Tools
+## Tools {#tools}
 
 1. [Apache HTTP Server command line tool](https://httpd.apache.org/docs/2.4/programs/htpasswd.html) which can be easily installed on many systems such as:
     * Ubuntu:
@@ -67,11 +70,11 @@ htpasswd is a format created for [Apache HTTP Server](https://httpd.apache.org/)
 * [Terraform/OpenTofu plugin](https://registry.terraform.io/providers/loafoe/htpasswd/latest/docs/resources/password)
 * ...
 
-## Context
+## Context {#context}
 
 This authorization will produce a context of type [Authorization Htpasswd](../context/authorization.md#htpasswd).
 
-## Examples
+## Examples {#examples}
 
 1. Using [dedicated file](#property-file) from default location:
    ```yaml
@@ -93,7 +96,7 @@ This authorization will produce a context of type [Authorization Htpasswd](../co
      bar:$apr1$wqkvo7c2$dqi5g.hK67jLMY4SJzrjq.
    ```
 
-### Login name with an SSH suffix
+### Login name with an SSH suffix {#login-name-with-an-ssh-suffix}
 
 Authenticate SSH login `foo@bar` against htpasswd entry `foo`, while keeping HTTP login names unchanged:
 
@@ -111,8 +114,8 @@ remoteName: >
 
 [Flow requirements](../flow.md#requirement) still match the original name: use `requirement.ssh.includedRequestingName: '@bar$'` for this suffix and, for example, `requirement.http.includedSlug: '^docker$'` for the browser link. Connect with `ssh -l 'foo@bar' bifroest.example.org`, or open `/#docker` and enter `foo`. Sharing credentials across flows does not merge their sessions.
 
-## Compatibility
+## Compatibility {#compatibility}
 
-| <<dist("linux")>> | <<dist("darwin")>> | <<dist("windows")>> |
+| {{% dist os="linux" %}} | {{% dist os="darwin" %}} | {{% dist os="windows" %}} |
 | - | - | - |
-| <<compatibility_editions(True,True,"linux")>> | <<compatibility_editions(True,None,"darwin")>> | <<compatibility_editions(True,None,"windows")>> |
+| {{< compatibility-editions generic="true" extended="true" os="linux" >}} | {{< compatibility-editions generic="true" extended="none" os="darwin" >}} | {{< compatibility-editions generic="true" extended="none" os="windows" >}} |

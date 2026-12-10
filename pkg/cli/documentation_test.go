@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"maps"
 	"os"
 	"path/filepath"
@@ -11,6 +12,7 @@ import (
 
 	clibase "github.com/echocat/cli4g"
 	"github.com/stretchr/testify/require"
+	"gopkg.in/yaml.v3"
 
 	"github.com/engity-com/bifroest/pkg/cli/common"
 )
@@ -21,7 +23,7 @@ type documentedCLICommand struct {
 	executable bool
 }
 
-var cliAvailabilityCall = regexp.MustCompile(`(?s)<<\s*cli_availability\((.*?)\)\s*>>`)
+var cliAvailabilityCall = regexp.MustCompile(`\{\{%\s*cli-availability\b([^%]*)%\}\}`)
 
 func TestVisibleCLICommandsHaveMatchingDocumentation(t *testing.T) {
 	app := NewApplication[clibase.NoOptions](nil, "", nil).MustCreate()
@@ -47,7 +49,13 @@ func TestVisibleCLICommandsHaveMatchingDocumentation(t *testing.T) {
 			raw, err := os.ReadFile(pages[0])
 			require.NoError(t, err)
 			source := string(raw)
-			require.Contains(t, source, "# `bifroest "+name+"`", "documentation title must identify its command")
+			parts := strings.SplitN(source, "---", 3)
+			require.Len(t, parts, 3, "missing front matter")
+			var heading struct {
+				Title string `yaml:"heading_title"`
+			}
+			require.NoError(t, yaml.Unmarshal([]byte(parts[1]), &heading))
+			require.Equal(t, "bifroest "+name, heading.Title, "documentation title must identify its command")
 			if !command.executable {
 				require.Empty(t, cliAvailabilityCall.FindAllStringSubmatch(source, -1), "grouping commands must not advertise invocation modes")
 				return
@@ -125,14 +133,10 @@ func collectVisibleCLICommands(t *testing.T, container clibase.Container, parent
 
 func documentedCLIAvailabilityDefaults(t *testing.T) map[string]bool {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join("..", "..", "docs", ".theme", "marcos", "main.py"))
+	raw, err := os.ReadFile(filepath.Join("..", "..", "docs", "data", "cli_availability.json"))
 	require.NoError(t, err)
-	signature := regexp.MustCompile(`(?s)def cli_availability\((.*?)\)\s*->\s*str:`).FindSubmatch(raw)
-	require.Len(t, signature, 2, "availability macro signature is missing")
 	defaults := map[string]bool{}
-	for _, field := range regexp.MustCompile(`([a-z_]+)\s*:\s*bool\s*=\s*(True|False)`).FindAllStringSubmatch(string(signature[1]), -1) {
-		defaults[field[1]] = field[2] == "True"
-	}
+	require.NoError(t, json.Unmarshal(raw, &defaults))
 	for _, field := range []string{"linux", "darwin", "windows", "local", "remote", "direct_ssh"} {
 		_, exists := defaults[field]
 		require.True(t, exists, "missing availability default for %s", field)
@@ -145,17 +149,13 @@ func documentedCLIAvailability(t *testing.T, source string, defaults map[string]
 	calls := cliAvailabilityCall.FindAllStringSubmatch(source, -1)
 	require.Len(t, calls, 1, "executable command needs one Invocation modes declaration")
 	actual := maps.Clone(defaults)
-	argument := regexp.MustCompile(`^([a-z_]+)\s*=\s*(True|False)$`)
-	for _, value := range strings.Split(calls[0][1], ",") {
-		value = strings.TrimSpace(value)
-		if value == "" {
-			continue
-		}
+	argument := regexp.MustCompile(`^([a-z_]+)=(true|false)$`)
+	for _, value := range strings.Fields(calls[0][1]) {
 		field := argument.FindStringSubmatch(value)
 		require.Len(t, field, 3, "availability must use literal named boolean arguments: %s", value)
 		_, exists := actual[field[1]]
 		require.True(t, exists, "unknown availability field %s", field[1])
-		actual[field[1]] = field[2] == "True"
+		actual[field[1]] = field[2] == "true"
 	}
 	return actual
 }

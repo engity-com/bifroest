@@ -1,8 +1,10 @@
 ---
 description: Byte-exact standalone Cast rendering and signatures for native recordings.
+title: Signed Cast export
+heading_title: Standalone Cast format
+heading_id: standalone-cast-format
+linkTitle: Signed Cast export
 ---
-
-# Standalone Cast format
 
 A native [recording](recording.md) stores CBOR events, not Asciicast lines. Offline export
 reconstructs one signed asciicast v3 `.cast` for playback and full verification. Consult
@@ -15,13 +17,13 @@ or the Cast exports in the [native recording vectors](recording-vectors.md).
 Shared container framing belongs to [container.md](container.md);
 [audit.md](audit.md) describes the other native family.
 
-## Canonical standalone Cast
+## Canonical standalone Cast {#canonical-standalone-cast}
 
 The native writer and offline exporter use the same asciicast v3 rendering rules. Every
 line ends in one LF byte (`0a`); there is no BOM, CRLF, extra whitespace, or automatic
 plaintext file.
 
-### Header and metadata
+### Header and metadata {#header-and-metadata}
 
 The first line is compact JSON with fields in this order: `version` (3), `term`
 (`cols`, `rows`, optional `type`), and `timestamp` (Unix seconds).
@@ -35,7 +37,7 @@ the necessary fractional digits). UUIDs and the producer ID use canonical lowerc
 text. Comment objects use the established Go JSON encoding of the fixed-field structs,
 including JSON escaping of HTML characters, U+2028, and U+2029.
 
-### Split and annotate output
+### Split and annotate output {#split-and-annotate-output}
 
 Output is divided into events of at most 65,536 raw bytes. A split does not divide a
 valid multibyte UTF-8 rune when a complete rune fits within the limit.
@@ -47,7 +49,7 @@ JSON Base64. The displayed event string replaces each maximal contiguous run of
 invalid UTF-8 bytes with one U+FFFD (the `strings.ToValidUTF8` rule). The sequence
 counts all events, not only output events.
 
-### Render event lines
+### Render event lines {#render-event-lines}
 
 The event line has the exact shape `[seconds.mmm,"code",json-string]`, without spaces.
 Codes `o`, `r`, `m`, and `x` denote output, resize (`colsxrows`), marker, and decimal
@@ -59,7 +61,7 @@ Strings escape quotes, backslashes, standard JSON controls, non-printing Unicode
 U+2028/U+2029. They use lowercase hex in `\u` escapes and UTF-16 surrogate pairs where
 necessary. They do not use comment JSON's HTML escaping.
 
-### Align each checkpoint
+### Align each checkpoint {#align-each-checkpoint}
 
 Every nonfinal native chunk ends with a logical padding event. Only the Cast renderer
 emits its line: `# becast-checkpoint-padding:v1 `, zero or more ASCII `0` bytes, then LF.
@@ -70,7 +72,7 @@ The native chunk stores no Cast or JSON line. See
 [recording checkpoints](recording.md#cast-checkpoint-and-signature) for the signed
 chaining state.
 
-### Finish and sign the Cast
+### Finish and sign the Cast {#finish-and-sign-the-cast}
 
 An optional `x` exit event precedes `# bifroest:result:v1 ` plus compact JSON fields
 `schema`, `status`, `endedAt`, and optional `reason`. The domain-separated SHA-256
@@ -92,7 +94,7 @@ bind this digest and signature.
 native export **always** produces the bytes defined here. Parser tolerance does not
 alter the signed native export.
 
-### Keep export explicit
+### Keep export explicit {#keep-export-explicit}
 
 Terminal bytes, stdout/stderr identity, resize dimensions, markers, and other Cast event
 content remain inside native CBOR chunks. `.becast` encrypts these chunks; `.bcast`

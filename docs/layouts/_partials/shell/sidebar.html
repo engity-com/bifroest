@@ -1,0 +1,34 @@
+{{- /* Only scope the supplied tree; OINK still owns all rows, expansion,
+       accessibility and interaction. Its pager keeps the complete tree. */ -}}
+{{- $section := partial "bifroest/navigation-section.html" . -}}
+{{- $root := .Site.GetPage $section.page -}}
+{{- $foldable := partial "validate.html" (dict
+    "value" (partial "ui-param.html" (dict "page" . "key" "sidebar_menu_foldable"))
+    "kind" "bool" "fallback" true "key" "params.ui.sidebar_menu_foldable") -}}
+{{- $overflow := partial "validate.html" (dict
+    "value" (partial "ui-param.html" (dict "page" . "key" "sidebar_item_overflow"))
+    "kind" "enum" "allowed" (slice "ellipsis" "wrap") "fallback" "ellipsis"
+    "key" "params.ui.sidebar_item_overflow") -}}
+{{- $nodes := $section.children -}}
+{{- /* Keep real section landings as ordinary links, not collapsible wrappers.
+       Synthetic Home/Getting started/Community headings are omitted. */ -}}
+{{- with $section.url -}}
+  {{- $nodes = (slice (dict "page" $section.page "url" .)) | append $nodes -}}
+{{- end -}}
+{{- $active := partial "shell/docs-nav-active-path.html" (dict "page" . "nodes" $nodes) -}}
+{{- $currentURL := printf "/%s" (strings.TrimPrefix .Site.Home.RelPermalink .RelPermalink) -}}
+<div id="td-sidebar-menu" class="td-shell-tree-wrap">
+  <nav class="td-shell-tree" id="td-section-nav" aria-label="{{ T "ui_sidebar_nav" }}"
+       data-td-sidebar-icon-policy="{{ partial "shell/sidebar-icon-policy.html" . }}"
+       data-td-sidebar-root-id="{{ $root.RelPermalink }}">
+    <ul class="td-shell-tree__list td-shell-tree__list--1">
+      {{- range $nodes -}}
+        {{- partial "shell/docs-sidebar-node.html" (dict "page" $ "node" .
+            "currentURL" $currentURL "activeURLs" slice "activePages" $active
+            "shouldDelayActive" false "ulNr" 1
+            "iconPolicy" (partial "shell/sidebar-icon-policy.html" $)
+            "foldable" $foldable "overflow" $overflow) -}}
+      {{- end -}}
+    </ul>
+  </nav>
+</div>

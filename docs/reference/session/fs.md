@@ -1,26 +1,28 @@
 ---
 description: How to store Bifröst sessions on the local filesystem.
+title: Filesystem
+heading_title: Filesystem session
+heading_id: filesystem-session
+linkTitle: Filesystem
 ---
-
-# Filesystem session
 
 This variant of [session](index.md) is stored on the same local filesystem on which Bifröst is running.
 
-## Properties
+## Properties {#properties}
 
-<<property("type", "Session Type", default="fs")>>
+{{% property name="type" typeJSON="{\"title\":\"Session Type\"}" defaultJSON="\"fs\"" %}}
 Can be set to `fs` to enable the filesystem session. If absent, `fs` is always chosen by default.
 
-<<property("idleTimeout", "Duration", "../data-type.md#duration", default="30m")>>
+{{% property name="idleTimeout" typeJSON="{\"title\":\"Duration\",\"ref\":\"../data-type.md#duration\"}" defaultJSON="\"30m\"" %}}
 How long a session may remain idle before access expires. Activity across its connections extends this time. Browser transport keepalive does not count as session activity. `0` disables this timeout. [Housekeeping](../housekeeping.md) disposes expired sessions.
 
-<<property("maxTimeout", "Duration", "../data-type.md#duration", default=0)>>
+{{% property name="maxTimeout" typeJSON="{\"title\":\"Duration\",\"ref\":\"../data-type.md#duration\"}" defaultJSON="0" %}}
 Maximum lifetime from session creation, regardless of activity. Access ends at expiry. `0` disables this timeout.
 
-<<property("maxConnections", "uint16", default=0)>>
+{{% property name="maxConnections" typeJSON="{\"title\":\"uint16\"}" defaultJSON="0" %}}
 Maximum concurrent connections per session, shared by SSH, browser terminals and management operations. Excess connections are rejected. `0` disables this limit.
 
-<<property("storage", "File Path", "../data-type.md#file-path", default='<os specific>')>>
+{{% property name="storage" typeJSON="{\"title\":\"File Path\",\"ref\":\"../data-type.md#file-path\"}" defaultJSON="\"<os specific>\"" %}}
 Where the session information is stored locally.
 
 Only one Bifröst process can use a filesystem session repository at a time. Startup fails if the repository is already in use or exclusive access cannot be established.
@@ -37,10 +39,10 @@ The default value is different, depending on the platform Bifröst runs on:
 * macOS: `/Library/Application Support/Engity/Bifroest/sessions`
 * Windows: `C:\ProgramData\Engity\Bifroest\sessions`
 
-<<property("fileMode", "File Mode", "../data-type.md#file-mode", default="0600")>>
+{{% property name="fileMode" typeJSON="{\"title\":\"File Mode\",\"ref\":\"../data-type.md#file-mode\"}" defaultJSON="\"0600\"" %}}
 Ordinary session metadata uses this mode. Directories also get the executable bit. Private ownership, revocation and runtime key/state files use restricted owner-only permissions independently of this setting.
 
-## Examples
+## Examples {#examples}
 
 Limit concurrent connections and bound both idle and total session lifetime:
 
@@ -51,8 +53,8 @@ maxTimeout: 8h
 maxConnections: 4
 ```
 
-## Compatibility
+## Compatibility {#compatibility}
 
-| <<dist("linux")>> | <<dist("darwin")>> | <<dist("windows")>> |
+| {{% dist os="linux" %}} | {{% dist os="darwin" %}} | {{% dist os="windows" %}} |
 | - | - | - |
-| <<compatibility_editions(True,True,"linux")>> | <<compatibility_editions(True,None,"darwin")>> | <<compatibility_editions(True,None,"windows")>> |
+| {{< compatibility-editions generic="true" extended="true" os="linux" >}} | {{< compatibility-editions generic="true" extended="none" os="darwin" >}} | {{< compatibility-editions generic="true" extended="none" os="windows" >}} |

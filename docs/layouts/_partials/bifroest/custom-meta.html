@@ -1,0 +1,6 @@
+{{- range .Params.meta -}}
+  {{- /* The owning partials emit SEO keys exactly once, including redirects. */ -}}
+  {{- if and .name (not (in (slice "robots" "description") .name)) (not (hasPrefix .name "twitter:")) -}}
+<meta name="{{ .name }}" content="{{ .content }}">
+  {{- end -}}
+{{- end -}}

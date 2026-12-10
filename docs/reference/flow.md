@@ -1,9 +1,10 @@
 ---
 toc_depth: 6
 description: Define how users authenticate and which environment their session uses.
+title: Flows
+heading_title: Flows
+heading_id: flows
 ---
-
-# Flows
 
 A flow combines an [authorization](authorization/index.md) with an
 [environment](environment/index.md). Different flows can serve different users,
@@ -20,32 +21,34 @@ A denied authorization can try the next flow; an authorization error stops the
 attempt. A published HTTP link selects exactly one flow and never falls through
 to another flow if access is denied.
 
-## Configuration
+## Configuration {#configuration}
 
-<<property("name", "Flow Name", "data-type.md#flow-name", required=True)>>
+{{% property name="name" typeJSON="{\"title\":\"Flow Name\",\"ref\":\"data-type.md#flow-name\"}" required=true %}}
 Unique flow name, used in logs and stored [sessions](session/index.md).
 
-!!! warning
-    Changing a flow's name breaks its existing sessions.
+> [!WARNING]
+> Changing a flow's name breaks its existing sessions.
+>
 
-<<property("title", "Plain text", default="")>>
+{{% property name="title" typeJSON="{\"title\":\"Plain text\"}" defaultJSON="\"\"" %}}
 Optional display title, defaulting to `name`. At most 255 UTF-8 bytes without control or formatting characters. A shell's terminal title can override it in that shell's tab.
 
-<<property("auditlog", "Audit log Name", "auditlog/index.md")>>
+{{% property name="auditlog" typeJSON="{\"title\":\"Audit log Name\",\"ref\":\"auditlog/index.md\"}" %}}
 Name of an entry in the root `auditlogs` map. Omitted or `""` selects `auditlogs.default` if defined; otherwise this flow has no audit logging or recording. Set `null` to disable audit logging and recording for this flow even when a default exists. An explicit unknown name is a configuration error. Selecting a defined logger activates it; no `enabled` flag is needed.
 
-<<property("ssh", "SSH transport", "#ssh-transport")>>
+{{% property name="ssh" typeJSON="{\"title\":\"SSH transport\",\"ref\":\"#ssh-transport\"}" %}}
 Controls incoming SSH access, independently of HTTP.
 
-<<property("http", "HTTP transport", "#http-transport")>>
+{{% property name="http" typeJSON="{\"title\":\"HTTP transport\",\"ref\":\"#http-transport\"}" %}}
 Controls browser access, the requesting-name prompt and terminal keepalive.
 
-!!! note
-    Enabling the [root HTTP endpoint](connection/http/index.md) makes every flow
-    HTTP-eligible by default. Set `http.enabled: false` on flows that should
-    remain SSH-only.
+> [!NOTE]
+> Enabling the [root HTTP endpoint](connection/http/index.md) makes every flow
+> HTTP-eligible by default. Set `http.enabled: false` on flows that should
+> remain SSH-only.
+>
 
-<<property("discoverAsSlug", "string", default="")>>
+{{% property name="discoverAsSlug" typeJSON="{\"title\":\"string\"}" defaultJSON="\"\"" %}}
 Publishes an HTTP access link for this flow on its allowed hosts. An empty value
 publishes nothing. Only HTTP-enabled flows publish links.
 
@@ -59,10 +62,10 @@ The published slug must match this flow's `requirement.http.includedSlug` and
 must not match `excludedSlug`. A contradiction is a configuration error at
 startup; publishing a link does not widen the allowed slug scope.
 
-<<property("requirement", "Requirement", "#requirement")>>
+{{% property name="requirement" typeJSON="{\"title\":\"Requirement\",\"ref\":\"#requirement\"}" %}}
 Rules a request must satisfy before authorization.
 
-<<property("authorization", "Authorization or name", "authorization/index.md")>>
+{{% property name="authorization" typeJSON="{\"title\":\"Authorization or name\",\"ref\":\"authorization/index.md\"}" %}}
 An inline authorization or the name of an entry in the root `authorizations` map. If omitted or `""`, `authorizations.default` must be defined.
 
 **Inline authorization and environment:**
@@ -93,22 +96,22 @@ flows:
     environment: host
 ```
 
-<<property("environment", "Environment or name", "environment/index.md")>>
+{{% property name="environment" typeJSON="{\"title\":\"Environment or name\",\"ref\":\"environment/index.md\"}" %}}
 An inline environment or the name of an entry in the root `environments` map, as shown above. If omitted or `""`, `environments.default` must be defined.
 
-### SSH transport
+### SSH transport {#ssh-transport}
 
-<<property("enabled", "bool", default=True, id_prefix="ssh-", heading=4)>>
+{{% property name="enabled" typeJSON="{\"title\":\"bool\"}" idPrefix="ssh-" heading="4" defaultJSON="true" %}}
 Accepts incoming SSH authentication for this flow. `false` does not disable HTTP
 or SSH used to connect to a downstream target.
 
-### HTTP transport
+### HTTP transport {#http-transport}
 
-<<property("enabled", "bool", default=True, id_prefix="http-", heading=4)>>
+{{% property name="enabled" typeJSON="{\"title\":\"bool\"}" idPrefix="http-" heading="4" defaultJSON="true" %}}
 Allows HTTP authentication and discovery for this flow. The root HTTP endpoint
 must also be enabled. `false` leaves SSH unchanged.
 
-<<property("requestUser", "bool", default=True, id_prefix="http-", heading=4)>>
+{{% property name="requestUser" typeJSON="{\"title\":\"bool\"}" idPrefix="http-" heading="4" defaultJSON="true" %}}
 With `true`, the browser and API require a nonblank requesting name. With `false`,
 the browser sends an empty name. This is useful for OIDC flows that identify users
 through the IdP. Named and nameless flows remain separate; methods needing a name
@@ -118,7 +121,7 @@ Name requirements still apply: `^sso$` does not match an empty name; `^$` does.
 The requesting name is not the verified
 [principal](context/authentication.md#property-principal) or the target account.
 
-<<property("keepAlive", ref("Enforceable", "data-type.md#enforceable", ref("Duration", "data-type.md#duration")), template_context="context/authorization.md", default="15s", id_prefix="http-", heading=4)>>
+{{% property name="keepAlive" typeJSON="{\"title\":\"Enforceable\",\"ref\":\"data-type.md#enforceable\",\"args\":[{\"title\":\"Duration\",\"ref\":\"data-type.md#duration\"}]}" idPrefix="http-" heading="4" templateContext="context/authorization.md" templateTitle="Authorization" defaultJSON="\"15s\"" %}}
 Browser terminal and management-channel keepalive interval, from `1s` to `5m`. Users can change it in
 **Connection settings**, unless the value is enforced.
 
@@ -126,73 +129,74 @@ The template is evaluated after authentication using the current session context
 An enforced value overrides saved browser preferences. Keepalive preserves only
 the network connection; it does not extend session or RememberMe timeouts.
 
-```yaml title="Editable interval"
+```yaml {title="Editable interval"}
 http:
   keepAlive: 10s
 ```
 
-```yaml title="Enforced interval based on the authenticated user"
+```yaml {title="Enforced interval based on the authenticated user"}
 http:
   keepAlive: '{{ if eq .authentication.principal "alice" }}10s{{ else }}!20s{{ end }}'
 ```
 
-## Requirement
+## Requirement {#requirement}
 
 Requirements are checked before authorization. General name rules apply to SSH
 and HTTP. Transport-specific rules apply **in addition**: all applicable rules
 must match.
 
-### Configuration {: #requirement-configuration }
+### Configuration { #requirement-configuration }
 
-<<property("includedRequestingName", "Regex", "data-type.md#regex", default="", id_prefix="requirement-", heading=4)>>
+{{% property name="includedRequestingName" typeJSON="{\"title\":\"Regex\",\"ref\":\"data-type.md#regex\"}" idPrefix="requirement-" heading="4" defaultJSON="\"\"" %}}
 Include rule for the requesting name, such as `alice` in `ssh alice@host`.
 Empty means unrestricted.
 
-<<property("excludedRequestingName", "Regex", "data-type.md#regex", default="", id_prefix="requirement-", heading=4)>>
+{{% property name="excludedRequestingName" typeJSON="{\"title\":\"Regex\",\"ref\":\"data-type.md#regex\"}" idPrefix="requirement-" heading="4" defaultJSON="\"\"" %}}
 Exclude rule for the requesting name. Empty excludes nothing.
 
-<<property("ssh", "SSH requirements", "#ssh-requirements", id_prefix="requirement-", heading=4)>>
+{{% property name="ssh" typeJSON="{\"title\":\"SSH requirements\",\"ref\":\"#ssh-requirements\"}" idPrefix="requirement-" heading="4" %}}
 Additional rules for incoming SSH connections.
 
-<<property("http", "HTTP requirements", "#http-requirements", id_prefix="requirement-", heading=4)>>
+{{% property name="http" typeJSON="{\"title\":\"HTTP requirements\",\"ref\":\"#http-requirements\"}" idPrefix="requirement-" heading="4" %}}
 Additional rules for browser access.
 
-!!! note
-    Regular expressions match substrings unless anchored. Use `^alice$` to
-    match the complete name, rather than also matching `alice-admin`.
+> [!NOTE]
+> Regular expressions match substrings unless anchored. Use `^alice$` to
+> match the complete name, rather than also matching `alice-admin`.
+>
 
-### SSH requirements
+### SSH requirements {#ssh-requirements}
 
 These properties belong to `requirement.ssh`.
 
-<<property("includedRequestingName", "Regex", "data-type.md#regex", default="", id_prefix="requirement-ssh-", heading=4)>>
+{{% property name="includedRequestingName" typeJSON="{\"title\":\"Regex\",\"ref\":\"data-type.md#regex\"}" idPrefix="requirement-ssh-" heading="4" defaultJSON="\"\"" %}}
 Additional include rule for the SSH requesting name. Empty means unrestricted.
 
-<<property("excludedRequestingName", "Regex", "data-type.md#regex", default="", id_prefix="requirement-ssh-", heading=4)>>
+{{% property name="excludedRequestingName" typeJSON="{\"title\":\"Regex\",\"ref\":\"data-type.md#regex\"}" idPrefix="requirement-ssh-" heading="4" defaultJSON="\"\"" %}}
 Additional exclude rule for the SSH requesting name. Empty excludes nothing.
 
-### HTTP requirements
+### HTTP requirements {#http-requirements}
 
 These properties belong to `requirement.http`.
 
-<<property("includedRequestingName", "Regex", "data-type.md#regex", default="", id_prefix="requirement-http-", heading=4)>>
+{{% property name="includedRequestingName" typeJSON="{\"title\":\"Regex\",\"ref\":\"data-type.md#regex\"}" idPrefix="requirement-http-" heading="4" defaultJSON="\"\"" %}}
 Additional include rule for the HTTP requesting name, which may be empty.
 
-<<property("excludedRequestingName", "Regex", "data-type.md#regex", default="", id_prefix="requirement-http-", heading=4)>>
+{{% property name="excludedRequestingName" typeJSON="{\"title\":\"Regex\",\"ref\":\"data-type.md#regex\"}" idPrefix="requirement-http-" heading="4" defaultJSON="\"\"" %}}
 Additional exclude rule for the HTTP requesting name.
 
-<<property("includedHost", "Regex", "data-type.md#regex", default="", id_prefix="requirement-http-", heading=4)>>
+{{% property name="includedHost" typeJSON="{\"title\":\"Regex\",\"ref\":\"data-type.md#regex\"}" idPrefix="requirement-http-" heading="4" defaultJSON="\"\"" %}}
 Include rule for the canonical host: lowercase, without port or trailing DNS
 dot. For example, `APP.EXAMPLE.:443` becomes `app.example`. IPv6 literals keep
 their brackets.
 
-<<property("excludedHost", "Regex", "data-type.md#regex", default="", id_prefix="requirement-http-", heading=4)>>
+{{% property name="excludedHost" typeJSON="{\"title\":\"Regex\",\"ref\":\"data-type.md#regex\"}" idPrefix="requirement-http-" heading="4" defaultJSON="\"\"" %}}
 Exclude rule for the canonical host.
 
-<<property("includedSlug", "Regex", "data-type.md#regex", default="", id_prefix="requirement-http-", heading=4)>>
+{{% property name="includedSlug" typeJSON="{\"title\":\"Regex\",\"ref\":\"data-type.md#regex\"}" idPrefix="requirement-http-" heading="4" defaultJSON="\"\"" %}}
 Include rule for the slug without a leading slash. The root `/` has slug `""`.
 
-<<property("excludedSlug", "Regex", "data-type.md#regex", default="", id_prefix="requirement-http-", heading=4)>>
+{{% property name="excludedSlug" typeJSON="{\"title\":\"Regex\",\"ref\":\"data-type.md#regex\"}" idPrefix="requirement-http-" heading="4" defaultJSON="\"\"" %}}
 Exclude rule for the slug.
 
 When **both** slug rules are empty or omitted, only the root `/` matches.
@@ -206,9 +210,9 @@ Discovery links do not bypass these requirements. Host and user checks remain
 authoritative during authentication; anonymous discovery does not inspect user
 accounts, keys or sessions, or contact an identity provider.
 
-## Examples
+## Examples {#examples}
 
-### Different SSH login names
+### Different SSH login names {#different-ssh-login-names}
 
 ```yaml
 flows:
@@ -231,7 +235,7 @@ flows:
       # ...
 ```
 
-### A browser-only OIDC link
+### A browser-only OIDC link {#a-browser-only-oidc-link}
 
 This flow publishes `https://app.example.org/servers/Example` without asking for
 a login name. Configure the [HTTPS endpoint](connection/http/index.md) separately.
@@ -263,7 +267,7 @@ flows:
       name: '{{ .authentication.principal }}'
 ```
 
-## Next topics
+## Next topics {#next-topics}
 
 * [Configuration](configuration.md)
 * [Environments](environment/index.md)

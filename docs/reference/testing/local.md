@@ -1,8 +1,12 @@
 ---
-description: Properties of a suite's environment facts, including accounts, groups and explicit absences.
+description: Properties of a suite's environment facts, including accounts, groups
+  and explicit absences.
+title: Environment facts
+heading_title: Environment facts
+heading_id: environment
+linkTitle: Environment facts
 ---
 
-# Environment facts {: #environment }
 <span id="accounts"></span>
 
 Describe users and groups that should exist **for the test**. They do not need
@@ -16,94 +20,94 @@ Contradictory observations and wrong-platform facts are rejected. The binary's
 platform determines the account format; a [platform selector](suites.md#platform)
 does not emulate another OS.
 
-## Properties
+## Properties {#properties}
 
-<<property("accounts", array_ref("Account", "#account"), optional=True, heading=3)>>
+{{% property name="accounts" typeJSON="{\"title\":\"Array\",\"args\":[{\"title\":\"Account\",\"ref\":\"#account\"}]}" heading="3" optional=true %}}
 Known existing accounts. Omission supplies no existing-account observations.
 Use `list {}` when none are needed. This does not declare every other name absent.
 
-<<property("absentNames", array_ref("string"), optional=True, heading=3)>>
+{{% property name="absentNames" typeJSON="{\"title\":\"Array\",\"args\":[{\"title\":\"string\"}]}" heading="3" optional=true %}}
 Names explicitly known not to exist. Absence by name does not invent an absence
 observation for an unrelated identifier.
 
-<<property("absentUIDs", array_ref("Unix ID", "data-types.md#unix-id"), optional=True, heading=3)>>
+{{% property name="absentUIDs" typeJSON="{\"title\":\"Array\",\"args\":[{\"title\":\"Unix ID\",\"ref\":\"data-types.md#unix-id\"}]}" heading="3" optional=true %}}
 **Unix only.** UIDs explicitly known not to exist.
 
-<<property("absentSIDs", array_ref("SID", "data-types.md#sid"), optional=True, heading=3)>>
+{{% property name="absentSIDs" typeJSON="{\"title\":\"Array\",\"args\":[{\"title\":\"SID\",\"ref\":\"data-types.md#sid\"}]}" heading="3" optional=true %}}
 **Windows only.** Account SIDs explicitly known not to exist.
 
-<<property("localGroups", array_ref("Windows local group", "#local-group"), optional=True, heading=3)>>
+{{% property name="localGroups" typeJSON="{\"title\":\"Array\",\"args\":[{\"title\":\"Windows local group\",\"ref\":\"#local-group\"}]}" heading="3" optional=true %}}
 **Windows only.** Known local groups and their direct SID members, for management
 group checks. Account group metadata alone is not that membership evidence.
 No nested/domain membership expansion is performed.
 
-<<property("absentGroupNames", array_ref("string"), optional=True, heading=3)>>
+{{% property name="absentGroupNames" typeJSON="{\"title\":\"Array\",\"args\":[{\"title\":\"string\"}]}" heading="3" optional=true %}}
 **Windows only.** Local group names explicitly known not to exist.
 
-## Account {: #account }
+## Account { #account }
 
 Each entry in `environment.accounts` describes one known account. Optional
 metadata must be supplied when a tested rule reads it; nothing here requests
 account creation.
 
-<<property("name", "string", required=True, id_prefix="account-", heading=3)>>
+{{% property name="name" typeJSON="{\"title\":\"string\"}" idPrefix="account-" heading="3" required=true %}}
 Account name. Windows requires a valid local SAM account name, not a domain or
 Microsoft Entra identity. Unix name comparison is case-sensitive; Windows
 account-name matching is case-insensitive.
 
-<<property("uid", "Unix ID", "data-types.md#unix-id", id_prefix="account-", heading=3)>>
+{{% property name="uid" typeJSON="{\"title\":\"Unix ID\",\"ref\":\"data-types.md#unix-id\"}" idPrefix="account-" heading="3" %}}
 **Required on Unix; not accepted on Windows.** The account UID.
 
-<<property("sid", "SID", "data-types.md#sid", id_prefix="account-", heading=3)>>
+{{% property name="sid" typeJSON="{\"title\":\"SID\",\"ref\":\"data-types.md#sid\"}" idPrefix="account-" heading="3" %}}
 **Required on Windows; not accepted on Unix.** The account SID.
 
-<<property("displayName", "string", optional=True, id_prefix="account-", heading=3)>>
+{{% property name="displayName" typeJSON="{\"title\":\"string\"}" idPrefix="account-" heading="3" optional=true %}}
 Display name for rules that read it. There is no guessed name or host lookup.
 
-<<property("homeDir", "string", optional=True, id_prefix="account-", heading=3)>>
+{{% property name="homeDir" typeJSON="{\"title\":\"string\"}" idPrefix="account-" heading="3" optional=true %}}
 Home/profile directory for rules that read it. Supplying a path does not read,
 create or load that directory/profile.
 
-<<property("shell", "string", optional=True, id_prefix="account-", heading=3)>>
+{{% property name="shell" typeJSON="{\"title\":\"string\"}" idPrefix="account-" heading="3" optional=true %}}
 Shell metadata for rules that read it. No host shell default is consulted.
 
-<<property("group", "Group", "#group", optional=True, id_prefix="account-", heading=3)>>
+{{% property name="group" typeJSON="{\"title\":\"Group\",\"ref\":\"#group\"}" idPrefix="account-" heading="3" optional=true %}}
 **Unix only.** Primary group. It is distinct from supplementary `groups`.
 
-<<property("groups", array_ref("Group", "#group"), optional=True, id_prefix="account-", heading=3)>>
+{{% property name="groups" typeJSON="{\"title\":\"Array\",\"args\":[{\"title\":\"Group\",\"ref\":\"#group\"}]}" idPrefix="account-" heading="3" optional=true %}}
 Supplementary groups on Unix; direct local alias metadata on Windows. An
 omitted list is unknown. An explicit `list {}` is a known empty observation.
 
-## Group {: #group }
+## Group { #group }
 
 An account's primary/supplementary group metadata, used in `accounts[].group`
 and `accounts[].groups[]`. Windows has no primary group in this model.
 
-<<property("name", "string", required=True, id_prefix="group-", heading=3)>>
+{{% property name="name" typeJSON="{\"title\":\"string\"}" idPrefix="group-" heading="3" required=true %}}
 Group name; on Windows, a valid local SAM group name.
 
-<<property("gid", "Unix ID", "data-types.md#unix-id", id_prefix="group-", heading=3)>>
+{{% property name="gid" typeJSON="{\"title\":\"Unix ID\",\"ref\":\"data-types.md#unix-id\"}" idPrefix="group-" heading="3" %}}
 **Required on Unix; not accepted on Windows.** The group GID.
 
-<<property("sid", "SID", "data-types.md#sid", id_prefix="group-", heading=3)>>
+{{% property name="sid" typeJSON="{\"title\":\"SID\",\"ref\":\"data-types.md#sid\"}" idPrefix="group-" heading="3" %}}
 **Required on Windows; not accepted on Unix.** The local group SID.
 
-## Windows local group {: #local-group }
+## Windows local group { #local-group }
 
 Each entry in `environment.localGroups` describes a group and its direct members.
 
-<<property("name", "string", required=True, id_prefix="local-group-", heading=3)>>
+{{% property name="name" typeJSON="{\"title\":\"string\"}" idPrefix="local-group-" heading="3" required=true %}}
 Local group name; comparisons are case-insensitive.
 
-<<property("sid", "SID", "data-types.md#sid", required=True, id_prefix="local-group-", heading=3)>>
+{{% property name="sid" typeJSON="{\"title\":\"SID\",\"ref\":\"data-types.md#sid\"}" idPrefix="local-group-" heading="3" required=true %}}
 The group SID, distinct from an account SID in the same fixture.
 
-<<property("members", array_ref("SID", "data-types.md#sid"), optional=True, id_prefix="local-group-", heading=3)>>
+{{% property name="members" typeJSON="{\"title\":\"Array\",\"args\":[{\"title\":\"SID\",\"ref\":\"data-types.md#sid\"}]}" idPrefix="local-group-" heading="3" optional=true %}}
 The complete direct member SID list. It is required when a membership check
 needs it. Omission is unknown; `list {}` means no direct members. Matching uses
 SIDs, not display names.
 
-## Examples
+## Examples {#examples}
 
 Use this object as `suite.environment` on Linux/macOS:
 
@@ -125,7 +129,7 @@ local localGroups = list {
 }
 ```
 
-## Local account mapping {: #authentication }
+## Local account mapping { #authentication }
 
 For a [local authentication assumption](input.md#authentication), omitted mode
 or `post-authentication` means the account name is already resolved. It does
@@ -138,7 +142,7 @@ optional `account` must agree with the mapping. The resolved account must be a
 supplied existing Account for `allow`; unknown/absent accounts are errors.
 A mapped-local `deny` still evaluates the mapping before denying.
 
-## Management membership {: #groups }
+## Management membership { #groups }
 
 In configuration templates, `.authorization.user.managed` refers to the
 **authenticated account** and the chosen flow's `managedGroup`, not the target
@@ -152,7 +156,7 @@ Without a local environment, this template field is present with no value
 See the [Local User context](../context/local-user.md#property-managed) for
 the production meaning; the test supplies its observations instead of reading them.
 
-## Local target settings {: #target-projection }
+## Local target settings { #target-projection }
 
 Returned target fields are documented under [Local target](result.md#local-target).
 The local `loginAllowed` rule is checked before target lookup or rendering;
@@ -163,4 +167,4 @@ not evaluated by this scope.
 For Windows local targets, every local environment in the loaded YAML must
 explicitly provide `shellCommand` and `execCommandPrefix`; empty lists are
 valid. This prevents host-dependent defaults from entering the test.
-See the <<asset_link("pkg/test/examples/ssh/README.md", "Unix/Windows examples")>>.
+See the [Unix/Windows examples]({{< repository-url file="pkg/test/examples/ssh/README.md" raw=false >}}).

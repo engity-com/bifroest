@@ -1,0 +1,64 @@
+{{- /* OINK v1.8 navbar-item: only adapt the entry's children from docs_nav.
+       Native panel markup, hover/focus, keyboard and overflow stay unchanged. */ -}}
+{{- $page := .page -}}
+{{- $entry := .entry -}}
+{{- $mode := .mode -}}
+{{- $index := .index -}}
+{{- range hugo.Data.docs_nav.sections -}}
+  {{- if ne .menu $entry.Identifier }}{{ continue }}{{ end -}}
+  {{- $children := slice -}}
+  {{- range $position, $node := partial "bifroest/navigation-children.html" .children -}}
+    {{- with $target := $page.Site.GetPage $node.page -}}
+      {{- $children = $children | append (dict
+          "Identifier" (printf "%s-child-%d" $entry.Identifier $position)
+          "Name" $target.LinkTitle "URL" $node.url "Page" $target
+          "Params" (dict "icon" ($target.Params.icon | default false))
+          "HasChildren" false "Children" slice) -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $entry = dict "Identifier" $entry.Identifier "Name" $entry.Name
+      "URL" $entry.URL "Page" $entry.Page "Params" $entry.Params
+      "HasChildren" (gt (len $children) 0) "Children" $children -}}
+  {{- break -}}
+{{- end -}}
+{{- $hasChildren := $entry.HasChildren -}}
+{{- $taxonomyPage := false -}}
+{{- with $entry.Page -}}
+  {{- if eq .Kind "taxonomy" }}{{ $taxonomyPage = . }}{{ end -}}
+{{- end -}}
+{{- if and (not $taxonomyPage) $entry.URL -}}
+  {{- $target := urls.Parse $entry.URL -}}
+  {{- if not $target.Host -}}
+    {{- $targetPage := $page.Site.GetPage $target.Path -}}
+    {{- if and (not $targetPage) $page.Site.LanguagePrefix
+        (or (eq $target.Path $page.Site.LanguagePrefix) (hasPrefix $target.Path (printf "%s/" $page.Site.LanguagePrefix))) -}}
+      {{- $targetPage = $page.Site.GetPage (strings.TrimPrefix $page.Site.LanguagePrefix $target.Path) -}}
+    {{- end -}}
+    {{- with $targetPage -}}
+      {{- if eq .Kind "taxonomy" }}{{ $taxonomyPage = . }}{{ end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- $hasPanel := or $hasChildren $taxonomyPage -}}
+{{- $key := $entry.Identifier | default $entry.Name | urlize -}}
+{{- $panelID := printf "td-navbar-%s-%s-%d" $mode $key $index -}}
+{{- if not $hasPanel -}}
+  {{- if eq $mode "desktop" -}}
+    {{ partial "navbar-entry-link.html" (dict "page" $page "entry" $entry "class" "nav-link") }}
+  {{- else -}}
+    {{ partial "navbar-entry-link.html" (dict "page" $page "entry" $entry "class" "td-site-nav__menu-link" "region" "mobile") }}
+  {{- end -}}
+{{- else if eq $mode "desktop" -}}
+<div class="td-nav-menu" data-td-navbar-menu>
+  {{ partial "navbar-entry-link.html" (dict "page" $page "entry" $entry "class" "nav-link td-nav-menu__parent-link" "controls" $panelID) }}
+  <div class="td-nav-menu__panel{{ if $taxonomyPage }} td-nav-menu__panel--taxonomy{{ end }}" id="{{ $panelID }}" data-td-navbar-panel hidden>
+    {{- if $taxonomyPage -}}
+      {{ partialCached "navbar-taxonomy-tags.html" (dict "page" $page "taxonomyPage" $taxonomyPage) $page.Site.Language.Lang $taxonomyPage.RelPermalink }}
+    {{- else -}}
+      {{ partial "navbar-group-items.html" (dict "page" $page "items" $entry.Children "mode" "desktop" "top" $entry "depth" 1) }}
+    {{- end }}
+  </div>
+</div>
+{{- else -}}
+  {{ partial "navbar-entry-link.html" (dict "page" $page "entry" $entry "class" "td-site-nav__menu-link" "region" "mobile") }}
+{{- end -}}

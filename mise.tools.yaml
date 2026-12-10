@@ -1,6 +1,7 @@
 # Single source of truth for build-tool versions.
 # MISE aliases live in mise.toml; go_licenses is built from isolated vendored sources.
 tool_version_go: "1.27.4"
+tool_version_hugo: "0.172.0"
 tool_version_golangci_lint: "v2.15.0"
 tool_version_gotestsum: "1.13.0"
 tool_version_go_licenses: "2.0.1"

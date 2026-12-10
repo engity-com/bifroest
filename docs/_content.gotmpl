@@ -1,0 +1,24 @@
+{{- /* OINK needs pages for unlinked headings and external navigation items.
+       Keep these as virtual pages, not authors' Markdown files. */ -}}
+{{- $hidden := dict "render" "never" "list" "never" -}}
+{{- $synthetic := dict "search_exclude" true "sidebar_divider" true -}}
+{{- .AddPage (dict "path" "navigation" "kind" "section" "title" "Documentation" "type" "docs" "build" $hidden "params" $synthetic) -}}
+{{- .AddPage (dict "path" "legal" "kind" "section" "title" "Legal" "type" "docs" "build" $hidden "params" (dict "search_exclude" true)) -}}
+{{- range $id, $title := dict "group-1" "Home" "group-2" "Getting started" "group-4" "Lua API" "group-5" "Basics" "group-6" "Community" -}}
+  {{- $.AddPage (dict "path" (printf "navigation/%s" $id) "kind" "page" "title" $title "type" "docs" "build" $hidden "params" $synthetic) -}}
+{{- end -}}
+{{- range $id, $item := dict "link-7" (slice "Issues" "issues") "link-8" (slice "Discussions" "discussions") -}}
+  {{- $params := dict "search_exclude" true "manual_link" (printf "https://github.com/engity-com/bifroest/%s" (index $item 1)) -}}
+  {{- $.AddPage (dict "path" (printf "navigation/%s" $id) "kind" "page" "title" (index $item 0) "type" "docs" "build" $hidden "params" $params) -}}
+{{- end -}}
+
+{{- $overview := `Transport settings describe how incoming traffic is secured. Bifröst currently provides TLS for its [HTTP](/reference/connection/http/#property-tls) and [monitoring](/reference/monitoring/#property-tls) listeners. A named TLS configuration can be shared between them.
+
+## Variants {#variants}
+
+1. [TLS](/reference/transports/tls/)
+` -}}
+{{- .AddPage (dict "path" "reference/transports" "kind" "section" "title" "Transports"
+  "description" "Configure TLS for Bifröst's incoming HTTP and monitoring listeners."
+  "params" (dict "heading_id" "transports")
+  "content" (dict "mediaType" "text/markdown" "value" $overview)) -}}

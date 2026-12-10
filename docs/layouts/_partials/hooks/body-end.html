@@ -1,0 +1,17 @@
+{{- $versions := resources.Get "js/versions.js" | minify | fingerprint -}}
+{{- $previewVersions := and hugo.IsServer .Site.Params.bifroest_preview_versions -}}
+{{- if and .IsHome $previewVersions -}}
+  {{- ($previewVersions | jsonify | resources.FromString "versions-v2.json").Publish -}}
+{{- end -}}
+<script src="{{ $versions.RelPermalink }}" integrity="{{ $versions.Data.Integrity }}" crossorigin="anonymous" data-bifroest-built-prefix="{{ .Site.Home.RelPermalink }}"{{ if $previewVersions }} data-bifroest-version-preview="https://bifroest.engity.org"{{ end }}{{ if eq .Site.Params.version "development" }}{{ with .Site.Params.bifroest_release }} data-bifroest-preview-release="{{ .version }}"{{ end }}{{ end }}></script>
+{{- $brand := resources.Get "js/brand.js" | minify | fingerprint -}}
+{{- $brandVersion := (resources.Get "brand/logo-with-text.svg").Content | crypto.SHA256 -}}
+<script src="{{ $brand.RelPermalink }}" integrity="{{ $brand.Data.Integrity }}" crossorigin="anonymous" data-bifroest-brand-version="{{ $brandVersion }}"></script>
+{{- if .Store.Get "bifroestImageReferences" -}}
+  {{- $images := resources.Get "js/image-references.js" | minify | fingerprint -}}
+<script src="{{ $images.RelPermalink }}" integrity="{{ $images.Data.Integrity }}" crossorigin="anonymous"></script>
+{{- end -}}
+{{- if .Params.upgrade -}}
+  {{- $upgrade := resources.Get "js/upgrade.js" | minify | fingerprint -}}
+<script src="{{ $upgrade.RelPermalink }}" integrity="{{ $upgrade.Data.Integrity }}" crossorigin="anonymous"></script>
+{{- end -}}

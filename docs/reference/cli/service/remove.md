@@ -1,52 +1,54 @@
 ---
 description: Remove a Bifröst Linux, Windows or macOS service.
+title: remove
+heading_title: bifroest service remove
+heading_id: bifroest-service-remove
+linkTitle: remove
 ---
-
-# `bifroest service remove`
 
 Removes an installed Bifröst service without deleting configuration, keys, recordings or logs.
 
-## Syntax
+## Syntax {#syntax}
 
-<<cli_syntax("service remove")>>
+{{% cli-syntax command="service remove" %}}
 
-## Arguments
+## Arguments {#arguments}
 
 None.
 
-## Flags {: #service-remove-flags }
+## Flags { #service-remove-flags }
 
 Includes [all general flags](../index.md#general-flags).
 
-<<flag("serviceName", "string", default="<os specific>", id_prefix="service-remove-", heading=3)>>
+{{% flag name="serviceName" typeJSON="{\"title\":\"string\"}" idPrefix="service-remove-" heading="3" defaultJSON="\"<os specific>\"" %}}
 Service name:
 
 * Linux: `bifroest`
 * macOS: unavailable; fixed label `com.engity.bifroest`
 * Windows: `engity-bifroest`
 
-<<flag("serviceManager", "auto | systemd | openrc", default="auto", id_prefix="service-remove-", heading=3)>>
+{{% flag name="serviceManager" typeJSON="{\"title\":\"auto | systemd | openrc\"}" idPrefix="service-remove-" heading="3" defaultJSON="\"auto\"" %}}
 Linux only. `auto` reuses the saved manager or detects the active init system.
 
-<<flag("serviceScope", "system | user", default="system", id_prefix="service-remove-", heading=3)>>
+{{% flag name="serviceScope" typeJSON="{\"title\":\"system | user\"}" idPrefix="service-remove-" heading="3" defaultJSON="\"system\"" %}}
 Linux only. Selects the system or current user's service.
 
-<<flag("stop", "bool", default=True, id_prefix="service-remove-", heading=3)>>
+{{% flag name="stop" typeJSON="{\"title\":\"bool\"}" idPrefix="service-remove-" heading="3" defaultJSON="true" %}}
 Windows only. Stops the service before removal; false skips that request. Linux and macOS always stop it first.
 
-## Output
+## Output {#output}
 
 Errors go to stderr and return a nonzero exit status.
 
-## Examples
+## Examples {#examples}
 
 ```shell
 bifroest service remove
 ```
 
-## Availability
+## Availability {#availability}
 
-<<cli_availability()>>
+{{% cli-availability %}}
 
 * Linux: root for system scope; current user for user scope
 * macOS: root

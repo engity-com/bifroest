@@ -1,0 +1,21 @@
+{{- partial "bifroest/custom-meta.html" . -}}
+{{- /* Apply the small site layer after native OINK CSS without another
+       render-blocking request. Keep it external in the live-reload preview. */ -}}
+{{- with resources.Get "css/bifroest.css" -}}
+  {{- if hugo.IsProduction -}}
+    {{- with . | minify }}<style id="bifroest-project-styles">{{ .Content | safeCSS }}</style>{{ end -}}
+  {{- else -}}
+    <link rel="stylesheet" href="{{ .RelPermalink }}">
+  {{- end -}}
+{{- end -}}
+{{- /* The landing has no reading shell, but retains the existing next-page
+       metadata from the same native authored sequence as the documentation. */ -}}
+{{- if .IsHome -}}
+  {{- $root := .Site.GetPage "/navigation" -}}
+  {{- $pages := partial "shell/nav-flatten.html" (dict "page" $root "root" $root) -}}
+  {{- range $index, $candidate := $pages -}}
+    {{- if and (eq $candidate $.Site.Home) (lt (add $index 1) (len $pages)) -}}
+<link rel="next" href="{{ (index $pages (add $index 1)).RelPermalink }}">
+    {{- end -}}
+  {{- end -}}
+{{- end -}}

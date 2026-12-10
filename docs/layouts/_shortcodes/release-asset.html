@@ -1,0 +1,8 @@
+{{- $name := .Get "file" -}}
+{{- with .Page.Site.Params.bifroest_release -}}
+  {{- with index .assets $name -}}{{ . | safeHTML }}{{- else -}}
+    {{- errorf "verified release has no asset %q at %s" $name $.Position -}}
+  {{- end -}}
+{{- else -}}
+  {{- printf "https://github.com/engity-com/bifroest/releases/latest/download/%s" $name | safeHTML -}}
+{{- end -}}

@@ -1,8 +1,10 @@
 ---
 description: Shared version 1 framing, canonical CBOR, compression, and recovery rules.
+title: Native container rules
+heading_title: Native container rules
+heading_id: native-container-rules
+linkTitle: Native container rules
 ---
-
-# Native container rules
 
 Native audit segments and session recordings use the same framing and CBOR
 codec. Their **maps, signatures, and hash chains are different**. Read this
@@ -10,7 +12,7 @@ page first, then follow the [audit](audit.md) or [recording](recording.md)
 byte contract. A signed [standalone Cast](cast.md) is an export, not a native
 container.
 
-## Recognize a container
+## Recognize a container {#recognize-a-container}
 
 | Family | Clear suffix | Encrypted suffix | Magic at offset 0 | Version |
 | --- | --- | --- | --- | --- |
@@ -43,7 +45,7 @@ hex characters; in CBOR it is 32 bytes. Recording IDs use canonical
 UUIDv4 text in file names. Neither a file suffix nor an embedded key or
 producer ID provides an external trust anchor.
 
-## Read a unit
+## Read a unit {#read-a-unit}
 
 After the magic, read consecutive framed units:
 
@@ -62,7 +64,7 @@ finally one seal. Reject other types and trailing bytes. Audit requires
 at least one record before its seal. Physical hashes use the complete
 **state-1 frame**, never a reconstructed state-0 frame.
 
-### Commit and crash boundaries
+### Commit and crash boundaries {#commit-and-crash-boundaries}
 
 The writer first writes a whole unit with state `0` and syncs its body and
 trailer. It then overwrites that byte with `1` and syncs again. It needs
@@ -87,7 +89,7 @@ The [audit](audit.md#checkpoints-and-recovery) and
 [recording](recording.md#storage-and-recovery-boundaries) pages describe
 their respective signed checkpoint and writer requirements.
 
-## Decode canonical CBOR
+## Decode canonical CBOR {#decode-canonical-cbor}
 
 Each payload is **one** Core Deterministic CBOR map with unsigned-integer
 field keys. Use definite lengths, minimal integer widths, ordered keys,
@@ -121,7 +123,7 @@ array elements, 128 map pairs, and 16 nesting levels.
 no magic, framing, Zstd, or age. Native containers contain no JSON or
 Cast lines. Zstd and age transform CBOR byte strings within them.
 
-## Store a private payload
+## Store a private payload {#store-a-private-payload}
 
 Audit records compress one private event map each. Recording chunks
 compress one complete event-group map each. The pipeline is:
@@ -150,11 +152,11 @@ and SFTP target keys whose private part is on the server. Operators must
 also keep dynamically rendered key paths disjoint. Only offline full
 verification and explicit sensitive export use the private identity.
 
-## Verify and recover
+## Verify and recover {#verify-and-recover}
 
 The decision depends on what remains **after the last signed checkpoint**:
 
-### Head missing while history exists
+### Head missing while history exists {#head-missing-while-history-exists}
 
 - **Audit:** Fail closed. Only a genuinely empty new journal may create a
   zero-hash head.
@@ -162,21 +164,21 @@ The decision depends on what remains **after the last signed checkpoint**:
   a committed final chunk, with no uncommitted tail. A continuation or
   uncommitted tail without a head fails closed.
 
-### Head does not match the committed chain
+### Head does not match the committed chain {#head-does-not-match-the-committed-chain}
 
 - **Audit:** Fail closed if head key 4 is absent from or ahead of the
   validated record chain.
 - **Recording:** Fail closed unless head keys 4..8 match the exact committed
   continuation prefix, not merely a hash elsewhere.
 
-### Valid committed units follow the head
+### Valid committed units follow the head {#valid-committed-units-follow-the-head}
 
 - **Audit:** Verify the chain and advance the signed head to the durable tip.
 - **Recording:** Verify every successor. A committed final chunk provides
   the signed status, Cast digest, signature, and end time for a missing
   seal. An unfinished continuation may be finalized as incomplete.
 
-### Uncommitted unit follows the checkpoint
+### Uncommitted unit follows the checkpoint {#uncommitted-unit-follows-the-checkpoint}
 
 - **Complete state-0 unit:** Audit checks framing, CRC, canonical CBOR,
   and the absence of following bytes before discarding it. An interrupted
@@ -186,14 +188,14 @@ The decision depends on what remains **after the last signed checkpoint**:
 - **Physically short state-0 unit:** Both formats truncate only when the
   bounded overlap check rules out a plausible committed unit.
 
-### Invalid or ambiguous state
+### Invalid or ambiguous state {#invalid-or-ambiguous-state}
 
 A state-0 tail **before** the checkpoint, an invalid committed unit, an
 overlapping committed candidate, or bytes after a state-0 unit fail closed.
 Never skip committed audit evidence or truncate recording data behind its
 signed head.
 
-### Complete sealed container
+### Complete sealed container {#complete-sealed-container}
 
 - **Audit:** Check seal, physical hash, predecessor chain, and canonical
   published file name.

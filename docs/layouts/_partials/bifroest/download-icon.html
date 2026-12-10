@@ -1,0 +1,13 @@
+{{- $name := . -}}
+{{- $result := "" -}}
+{{- with resources.Get (printf "downloads/%s" $name) -}}
+  {{- $result = .Content -}}
+  {{- range $tag := slice "style" "title" "desc" -}}
+    {{- $result = replaceRE (printf `(?s)<%s\b[^>]*>.*?</%s>` $tag $tag) "" $result -}}
+  {{- end -}}
+  {{- $result = replaceRE `\s(?:width|height|class|focusable|role|aria-[a-z-]+)="[^"]*"` "" $result -}}
+  {{- $result = replaceRE `<svg\b` (printf `<svg width="16" height="16" class="distribution-icon" data-icon="%s" aria-hidden="true" focusable="false"` $name) $result -}}
+{{- else -}}
+  {{- errorf "download icon %q was not found" $name -}}
+{{- end -}}
+{{- return ($result | replaceRE `>\s+<` "><" | safeHTML) -}}
