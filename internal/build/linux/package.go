@@ -115,9 +115,9 @@ func Configuration(r Request) (map[string]any, error) {
 	if r.Edition == "extended" {
 		switch r.Format {
 		case "deb":
-			dependencies = []string{"libc6 (>= 2.34)", "libpam0g (>= 1.4)"}
+			dependencies = []string{"libc6 (>= 2.34)", "libpam0g (>= 1.4)", "libpam-runtime", "libpam-modules"}
 		case "rpm":
-			dependencies = []string{"glibc >= 2.34", "pam >= 1.4"}
+			dependencies = []string{"glibc >= 2.34", "pam >= 1.4", "authselect"}
 			// RPM package names alone could be satisfied by the wrong
 			// multilib architecture (notably 32-bit packages on amd64).
 			if r.Architecture == "386" || r.Architecture == "armv7" {
@@ -126,10 +126,22 @@ func Configuration(r Request) (map[string]any, error) {
 				dependencies = append(dependencies, "libc.so.6(GLIBC_2.34)(64bit)", "libpam.so.0()(64bit)")
 			}
 		default:
-			dependencies = []string{"glibc>=2.34", "pam>=1.4"}
+			dependencies = []string{"glibc>=2.34", "pam>=1.4", "pambase"}
 		}
 	}
 	contents := append([]Content(nil), r.Contents...)
+	if r.Edition == "extended" {
+		profile, err := PAMProfileContent(r.Format, r.SourceRoot)
+		if err != nil {
+			return nil, err
+		}
+		for _, content := range contents {
+			if content.Target == profile.Target {
+				return nil, fmt.Errorf("PAM profile is already present in package contents")
+			}
+		}
+		contents = append(contents, profile)
+	}
 	slices.SortFunc(contents, func(a, b Content) int { return strings.Compare(a.Target, b.Target) })
 	for i := range contents {
 		contents[i].Info.MTime = r.Time.UTC()

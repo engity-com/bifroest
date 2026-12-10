@@ -98,11 +98,11 @@ func TestLocalRepositorySessionResumeRetainsMethodIdentityAndPamBoundaries(t *te
 			case "different UID":
 				require.NoError(t, os.WriteFile(repository.PasswdFilename, []byte("alice:x:2002:1001:Alice:/home/alice:/bin/sh\n"), 0600))
 			case "PAM configured":
+				if localPamAuthenticationAvailable {
+					t.Skip("native PAM account checks use injected transactions in the PAM adapter tests")
+				}
 				authorizer.conf.PamService = "native-account-policy-needed"
 				expected = ErrSessionResumeUnavailable
-				if localPamAuthenticationAvailable {
-					expected = ErrSessionResumeDenied
-				}
 			case "missing native state":
 				require.NoError(t, os.Remove(repository.ShadowFilename))
 				expected = ErrSessionResumeUnavailable

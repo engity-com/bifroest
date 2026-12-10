@@ -5,6 +5,7 @@ package authorization
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -13,9 +14,93 @@ import (
 	"github.com/msteinert/pam/v2"
 	"github.com/stretchr/testify/require"
 
+	"github.com/engity-com/bifroest/internal/pamprofile"
+	"github.com/engity-com/bifroest/pkg/configuration"
 	"github.com/engity-com/bifroest/pkg/sys"
 	"github.com/engity-com/bifroest/pkg/user"
 )
+
+func TestLinuxPamDiagnosticsDoNotOverrideNativeResults(t *testing.T) {
+	for _, mode := range []string{"password", "interactive", "account-only"} {
+		for _, failure := range []string{"", "start", "rhost", "auth", "account", "user", "env", "end"} {
+			if mode == "account-only" && failure == "auth" {
+				continue
+			}
+			t.Run(mode+"/"+failure, func(t *testing.T) {
+				output := &pamProfileTestLog{TB: t}
+				checks := 0
+				authorizer := &LocalAuthorizer{
+					conf:   &configuration.AuthorizationLocal{PamService: "missing"},
+					Logger: testlog.NewLogger(output, testlog.FailAtLevel(testlog.NeverFailLevel)),
+					pamProfileCheck: func(string) error {
+						checks++
+						return pamprofile.ErrUnavailable
+					},
+				}
+				transaction := &linuxPamTestTransaction{username: "alice", env: map[string]string{"FRESH": "native"}, failure: failure}
+				if failure == "auth" {
+					transaction.failure = ""
+					transaction.authenticate = func(pam.Flags) error { return pam.ErrAuth }
+				} else if failure == "account" {
+					transaction.failure = ""
+					transaction.account = func(pam.Flags) error { return pam.ErrPermDenied }
+				}
+				name, env, accepted, err := authorizer.authorizeWithLinuxPam(nil, linuxPamOptions{
+					Context: t.Context(), Service: "missing", Username: "alice",
+					Authenticate: mode != "account-only", Interactive: mode == "interactive",
+				}, nil, transaction.start)
+				if failure == "" {
+					require.NoError(t, err)
+					require.True(t, accepted, "PAM may accept its system fallback or a nonstandard policy")
+					require.Equal(t, "alice", name)
+					require.Equal(t, sys.EnvVars{"FRESH": "native"}, env)
+					require.Zero(t, checks, "successful PAM must not inspect the filesystem")
+					require.Zero(t, authorizer.pamProfileNextCheck.Load(), "successful PAM must not touch the diagnostic gate")
+					require.Empty(t, output.messages)
+				} else {
+					require.Len(t, output.messages, 1)
+					if failure == "auth" || failure == "account" {
+						require.NoError(t, err, "native denials retain their ordinary authentication result")
+						code, phase := pam.ErrAuth, "pam_authenticate"
+						if failure == "account" {
+							code, phase = pam.ErrPermDenied, "pam_acct_mgmt"
+						}
+						require.Contains(t, output.messages[0], fmt.Sprintf("pamCode=%d", code))
+						require.Contains(t, output.messages[0], phase)
+					} else {
+						require.ErrorContains(t, err, "fixture "+failure)
+					}
+					require.False(t, accepted)
+					require.Empty(t, name)
+					require.Nil(t, env)
+					require.Equal(t, 1, checks)
+					require.Contains(t, strings.ToUpper(output.messages[0]), "ERROR")
+					require.False(t, errors.Is(err, pamprofile.ErrUnavailable), "discovery is diagnostic, not authorization")
+				}
+				require.Equal(t, "start", transaction.steps[0], "no profile preflight may block native PAM")
+			})
+		}
+	}
+}
+
+func TestLinuxPamCanceledInputDoesNotTriggerProfileDiagnostics(t *testing.T) {
+	authorizer := &LocalAuthorizer{
+		conf: &configuration.AuthorizationLocal{PamService: "fixture"},
+		pamProfileCheck: func(string) error {
+			t.Fatal("cancellation is not a native PAM failure")
+			return nil
+		},
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	_, _, accepted, err := authorizer.authorizeWithLinuxPam(nil, linuxPamOptions{Context: ctx, Service: "fixture"}, nil, func(string, string, func(pam.Style, string) (string, error)) (linuxPamTransaction, error) {
+		t.Fatal("canceled input must not start native PAM")
+		return nil, nil
+	})
+	require.ErrorIs(t, err, context.Canceled)
+	require.False(t, accepted)
+	require.Zero(t, authorizer.pamProfileNextCheck.Load())
+}
 
 type linuxPamTestTransaction struct {
 	conversation          func(pam.Style, string) (string, error)
@@ -198,6 +283,12 @@ func TestLinuxPamResumeRequiresFreshIdentityAndAccountOnlyEnvironment(t *testing
 			t.Run(method+"/"+mode, func(t *testing.T) {
 				authorizer, request, repo := newLocalRepositoryResumeFixture(t, method)
 				authorizer.conf.PamService = "fixture"
+				authorizer.pamProfileCheck = func(string) error {
+					if mode == "valid" {
+						t.Fatal("successful account-only resumption must not inspect PAM profiles")
+					}
+					return nil
+				}
 				var transactions []*linuxPamTestTransaction
 				start := func(service, username string, handler func(pam.Style, string) (string, error)) (linuxPamTransaction, error) {
 					transaction := &linuxPamTestTransaction{username: "alice", env: map[string]string{"FRESH": "current"}}

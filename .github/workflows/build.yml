@@ -1168,6 +1168,8 @@ jobs:
         with: *mise-options
       - name: Check native package install, update and removal in disposable containers
         run: mise run test:packages:linux:lifecycle
+      - name: Check packaged PAM policies with isolated system PAM stacks
+        run: mise run test:packages:pam
       - name: Check COPR bootstrap and shared package staging without product builds
         run: mise run test:packages:copr
 

@@ -32,6 +32,7 @@ Provides:       bifroest-server
 Conflicts:      bifroest-extended
 Requires:       glibc >= 2.34
 Requires:       pam >= 1.4
+Requires:       authselect
 
 %description
 Bifroest SSH server, built natively from release sources with prepared WebUI.

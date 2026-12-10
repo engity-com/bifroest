@@ -10,13 +10,18 @@ import (
 	"testing"
 	"time"
 
+	"github.com/echocat/slf4g/sdk/testlog"
 	"github.com/stretchr/testify/require"
+
+	"github.com/engity-com/bifroest/internal/pamprofile"
+	"github.com/engity-com/bifroest/pkg/configuration"
 )
 
 type fakeDarwinPamRunner struct {
 	conversation func(int32, string) (string, error)
 	calls        []string
 	flags        int32
+	authenticate func() error
 	account      func() error
 	endErr       error
 	user         string
@@ -25,6 +30,9 @@ type fakeDarwinPamRunner struct {
 func (this *fakeDarwinPamRunner) Authenticate(flags int32) error {
 	this.calls = append(this.calls, "authenticate")
 	this.flags = flags
+	if this.authenticate != nil {
+		return this.authenticate()
+	}
 	return nil
 }
 func (this *fakeDarwinPamRunner) AcctMgmt(flags int32) error {
@@ -56,6 +64,70 @@ func (this *fakeDarwinPamRunner) start(_, _ string, conversation func(int32, str
 	return this, nil
 }
 
+func TestDarwinPamDiagnosticsDoNotOverrideNativeResults(t *testing.T) {
+	for _, mode := range []string{"password", "interactive", "account-only"} {
+		for _, failure := range []string{"", "auth", "account", "end"} {
+			if mode == "account-only" && failure == "auth" {
+				continue
+			}
+			t.Run(mode+"/"+failure, func(t *testing.T) {
+				output := &pamProfileTestLog{TB: t}
+				checks := 0
+				authorizer := &LocalAuthorizer{
+					conf:   &configuration.AuthorizationLocal{PamService: "missing"},
+					Logger: testlog.NewLogger(output, testlog.FailAtLevel(testlog.NeverFailLevel)),
+					pamProfileCheck: func(string) error {
+						checks++
+						return pamprofile.ErrUnavailable
+					},
+				}
+				transaction := &fakeDarwinPamRunner{user: "alice"}
+				switch failure {
+				case "auth":
+					transaction.authenticate = func() error { return &darwinPamError{code: darwinPamAuthErr} }
+				case "account":
+					transaction.account = func() error { return &darwinPamError{code: darwinPamPermDenied} }
+				case "end":
+					transaction.endErr = errors.New("fixture cleanup")
+				}
+				name, env, accepted, err := authorizer.authorizeWithDarwinPam(nil, darwinPamOptions{
+					Context: t.Context(), Service: "missing", Username: "alice",
+					Authenticate: mode != "account-only", Interactive: mode == "interactive",
+				}, func(int32, string) (string, error) { return "", nil }, transaction.start)
+				if failure == "" {
+					require.NoError(t, err)
+					require.True(t, accepted)
+					require.Equal(t, "alice", name)
+					require.Equal(t, "native", env["FRESH"])
+					require.Zero(t, checks)
+					require.Zero(t, authorizer.pamProfileNextCheck.Load())
+					require.Empty(t, output.messages)
+				} else {
+					require.Len(t, output.messages, 1)
+					switch failure {
+					case "auth":
+						require.NoError(t, err)
+						require.Contains(t, output.messages[0], "pamCode=9")
+						require.Contains(t, output.messages[0], "pam_authenticate")
+					case "account":
+						require.NoError(t, err)
+						require.Contains(t, output.messages[0], "pamCode=7")
+						require.Contains(t, output.messages[0], "pam_acct_mgmt")
+					case "end":
+						require.ErrorContains(t, err, "fixture cleanup")
+						require.Contains(t, output.messages[0], "pam_end")
+					}
+					require.False(t, accepted)
+					require.Empty(t, name)
+					require.Nil(t, env)
+					require.Equal(t, 1, checks)
+					require.False(t, errors.Is(err, pamprofile.ErrUnavailable))
+				}
+			})
+		}
+	}
+}
+
 func TestDarwinPamRunnerAccountOnlyDoesNotAuthenticate(t *testing.T) {
 	transaction := &fakeDarwinPamRunner{user: "alice"}
 	name, env, accepted, err := authorizeWithDarwinPam(darwinPamOptions{Context: t.Context(), Service: "owned", Username: "alice", RemoteHost: "192.0.2.9", DisallowNull: true}, nil, transaction.start)
@@ -75,6 +147,7 @@ func TestDarwinPamRunnerRejectsInvalidOrCanceledInputBeforeNativeStart(t *testin
 		{Context: t.Context(), Service: "owned", Username: ""},
 		{Context: ctx, Service: "owned", Username: "alice"},
 	} {
+		options.OnError = func(string, error) { t.Fatal("input rejection is not a native PAM failure") }
 		_, _, accepted, err := authorizeWithDarwinPam(options, nil, func(string, string, func(int32, string) (string, error)) (darwinPamTransactionLike, error) {
 			t.Fatal("invalid inputs reached native PAM")
 			return nil, nil

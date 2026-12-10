@@ -2,4 +2,8 @@
 
 package configuration
 
-func validateAuthorizationLocalPamService(string) error { return nil }
+import "github.com/engity-com/bifroest/internal/pamprofile"
+
+func validateAuthorizationLocalPamService(service string) error {
+	return pamprofile.ValidateService(service)
+}

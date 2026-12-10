@@ -468,7 +468,7 @@ func (this *LocalAuthorizer) checkPassword(req PasswordRequest, requestedUsernam
 			return "", errors.New("unrecognized message style")
 		}
 	}
-	return authorizeWithDarwinPam(darwinPamOptions{Context: req.Context(), Service: this.conf.PamService, Username: requestedUsername, RemoteHost: req.Connection().Remote().Host().String(), Authenticate: true}, handler, startDarwinPam)
+	return this.authorizeWithDarwinPam(req, darwinPamOptions{Context: req.Context(), Service: this.conf.PamService, Username: requestedUsername, RemoteHost: req.Connection().Remote().Host().String(), Authenticate: true}, handler, startDarwinPam)
 }
 
 func (this *LocalAuthorizer) checkInteractive(req InteractiveRequest, requestedUsername string, validatePassword func(string, Request) (bool, error)) (username string, env sys.EnvVars, success bool, rErr error) {
@@ -502,7 +502,7 @@ func (this *LocalAuthorizer) checkInteractive(req InteractiveRequest, requestedU
 		}
 		return response, nil
 	}
-	return authorizeWithDarwinPam(darwinPamOptions{Context: req.Context(), Service: this.conf.PamService, Username: requestedUsername, RemoteHost: req.Connection().Remote().Host().String(), Authenticate: true, Interactive: true}, handler, startDarwinPam)
+	return this.authorizeWithDarwinPam(req, darwinPamOptions{Context: req.Context(), Service: this.conf.PamService, Username: requestedUsername, RemoteHost: req.Connection().Remote().Host().String(), Authenticate: true, Interactive: true}, handler, startDarwinPam)
 }
 
 func isDarwinPamDenial(err error) bool {

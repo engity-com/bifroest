@@ -4,6 +4,12 @@ COPR builds **`bifroest` with Extended/PAM**, initially for `x86_64` and `aarch6
 It creates the SRPM, compiles the prepared WebUI source bundle and publishes
 signed RPMs. No prebuilt release executable, nFPM or local SRPM build is used.
 
+Fedora/Enterprise Linux targets install `/etc/pam.d/bifroest` as
+`%config(noreplace)`, delegating to the existing `password-auth`/`postlogin`
+stacks. The RPM requires `authselect`; Bifröst does not change its selected
+system profile or depend on OpenSSH's `sshd` PAM file. Linux Extended defaults
+to `pamService: bifroest`. No runtime `/etc/os-release` detection is involved.
+
 ## Release handoff
 
 The GitHub release workflow submits a **Custom source** build after its existing

@@ -1,0 +1,9 @@
+#%PAM-1.0
+# Use the administrator's authselect policy; do not replace it.
+auth       substack     password-auth
+auth       include      postlogin
+account    required     pam_nologin.so
+account    include      password-auth
+# Bifroest does not change passwords or open PAM sessions.
+password   required     pam_deny.so
+session    required     pam_deny.so

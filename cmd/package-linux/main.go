@@ -97,5 +97,12 @@ func run(args []string) error {
 	if err != nil {
 		return err
 	}
+	if *edition == "extended" {
+		profile, err := linuxpackage.PAMProfileContent("rpm", *root)
+		if err != nil {
+			return err
+		}
+		contents = append(contents, profile)
+	}
 	return linuxpackage.StageRPM(contents, *output, time.Unix(snapshot.SourceDateEpoch, 0).UTC())
 }

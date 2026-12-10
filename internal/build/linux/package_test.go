@@ -241,7 +241,7 @@ func TestNativePackageMetadataMatrix(t *testing.T) {
 							t.Fatal(err)
 						}
 						reader := tar.NewReader(decoder)
-						conffile := false
+						conffile, pamConffile := false, false
 						for {
 							header, err := reader.Next()
 							if err == io.EOF {
@@ -259,6 +259,7 @@ func TestNativePackageMetadataMatrix(t *testing.T) {
 								metadata = string(content)
 							case "conffiles":
 								conffile = strings.Contains(string(content), "/"+ConfigurationPath)
+								pamConffile = strings.Contains(string(content), "/"+PAMProfilePath)
 							}
 						}
 						if err := decoder.Close(); err != nil {
@@ -266,6 +267,9 @@ func TestNativePackageMetadataMatrix(t *testing.T) {
 						}
 						if !conffile {
 							t.Fatal("missing Debian conffile")
+						}
+						if pamConffile != (edition == "extended") {
+							t.Fatal("incorrect Debian PAM conffile ownership", edition)
 						}
 						expectedArch = "Architecture: " + architecture.deb
 					case "rpm":
@@ -284,6 +288,9 @@ func TestNativePackageMetadataMatrix(t *testing.T) {
 						if !strings.Contains(metadata, "/"+ConfigurationPath+" cn") {
 							t.Fatal("missing RPM config/noreplace flags", metadata)
 						}
+						if strings.Contains(metadata, "/"+PAMProfilePath+" cn") != (edition == "extended") {
+							t.Fatal("incorrect RPM PAM config/noreplace flags", metadata)
+						}
 					default:
 						extracted := filepath.Join(directory, "extracted")
 						if err := Extract(t.Context(), "7zz", request.Output, extracted); err != nil {
@@ -297,6 +304,8 @@ func TestNativePackageMetadataMatrix(t *testing.T) {
 						expectedArch = "arch = " + architecture.arch
 						if format == "apk" {
 							expectedArch = "arch = " + architecture.apk
+						} else if strings.Contains(metadata, "backup = "+PAMProfilePath) != (edition == "extended") {
+							t.Fatal("incorrect Arch PAM backup ownership", metadata)
 						}
 					}
 					if !strings.Contains(metadata, expectedArch) {
@@ -306,6 +315,24 @@ func TestNativePackageMetadataMatrix(t *testing.T) {
 						for _, dependency := range []string{"2.34", "pam", "1.4"} {
 							if !strings.Contains(metadata, dependency) {
 								t.Fatal("missing dependency", dependency, metadata)
+							}
+						}
+						if architecture.goarch == "amd64" {
+							extracted := filepath.Join(directory, "pam-extracted")
+							if err := Extract(t.Context(), "7zz", request.Output, extracted); err != nil {
+								t.Fatal(err)
+							}
+							profile, err := PAMProfileContent(format, sourceRoot)
+							if err != nil {
+								t.Fatal(err)
+							}
+							expected, err := os.ReadFile(profile.Source)
+							if err != nil {
+								t.Fatal(err)
+							}
+							actual, err := os.ReadFile(filepath.Join(extracted, PAMProfilePath))
+							if err != nil || !bytes.Equal(actual, expected) {
+								t.Fatal("package did not contain its exact reviewed PAM policy", err)
 							}
 						}
 					} else if strings.Contains(metadata, "libc6") || strings.Contains(metadata, "glibc") || strings.Contains(metadata, "libpam") {

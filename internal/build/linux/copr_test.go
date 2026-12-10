@@ -66,6 +66,11 @@ func TestCOPRSpecFixture(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		profile, err := PAMProfileContent("rpm", payload.Root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		contents = append(contents, profile)
 		bundle := t.TempDir()
 		if err := StageRPM(contents, filepath.Join(bundle, ".fixture-payload"), time.Unix(1234567890, 0)); err != nil {
 			t.Fatal(err)
@@ -134,23 +139,29 @@ second=$(find /fixture/RPMS -name 'bifroest-1.2.3-*.rpm')
 test "$(rpm -qp --qf '%{NAME}' "$first")" = bifroest
 rpm -qp --requires "$first" | grep -q 'pam >= 1.4'
 rpm -qp --configfiles "$first" | grep -qx /etc/engity/bifroest/configuration.yaml
+rpm -qp --configfiles "$first" | grep -qx /etc/pam.d/bifroest
+rpm -qp --requires "$first" | grep -qx authselect
 rpm -qp --scripts "$first" | grep -q -- '--enabled=false --start=false'
 test "$(find /fixture/SRPMS -name 'bifroest-1.2.3~beta1-*.src.rpm' | wc -l)" = 1
 test "$(find /fixture/SRPMS -name 'bifroest-1.2.3-*.src.rpm' | wc -l)" = 1
 rpm -i --nodeps "$first"
 test "$(stat -c '%a:%u:%g' /usr/bin/bifroest)" = 755:0:0
 test "$(stat -c '%a:%u:%g' /etc/engity/bifroest/configuration.yaml)" = 640:0:0
+test "$(stat -c '%a:%u:%g' /etc/pam.d/bifroest)" = 644:0:0
 grep -q -- '--enabled=false --start=false' /fixture-service-calls
 printf '# keep my configuration\n' > /etc/engity/bifroest/configuration.yaml
+printf '# keep my PAM policy\n' > /etc/pam.d/bifroest
 : > /fixture-service-calls
 rpm -U --nodeps "$second"
 grep -q '# keep my configuration' /etc/engity/bifroest/configuration.yaml
+grep -q '# keep my PAM policy' /etc/pam.d/bifroest
 if grep -E 'service (start|stop|enable|disable|remove|restart)( |$)' /fixture-service-calls; then exit 1; fi
 rpm -e --nodeps bifroest
 grep -q 'service remove' /fixture-service-calls
 test ! -e /usr/bin/bifroest
 test ! -e /usr/lib/systemd/system/bifroest.service
 grep -q '# keep my configuration' /etc/engity/bifroest/configuration.yaml.rpmsave
+grep -q '# keep my PAM policy' /etc/pam.d/bifroest.rpmsave
 `
 	if err := os.WriteFile(filepath.Join(root, "check.sh"), []byte(script), 0644); err != nil {
 		t.Fatal(err)
