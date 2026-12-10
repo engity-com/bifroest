@@ -54,6 +54,12 @@ Flow names must be unique, may not be `.` or `..`, and may not exceed 255 bytes.
 
 ## Authorizations
 
+### Linux Extended PAM default
+
+The Linux Extended PAM default changes from `sshd` to `bifroest`; macOS still defaults to `sshd`.
+To keep the previous policy, set [`pamService: sshd`](../reference/authorization/local.md#property-pamService).
+Existing explicit settings are unchanged.
+
 ### RememberMe
 
 RememberMe now defaults to `forbidden` for `local`, `simple`, `htpasswd` and `oidcDeviceAuth`. To allow registration and reuse for **new sessions**, set `rememberMe: allowedAndEnabledByDefault` on the relevant authorization. This does not import remembered access from v0.7.7 or override restart ownership checks. Ordinary configured SSH keys remain valid. See [RememberMe](../reference/data-type.md#rememberme).

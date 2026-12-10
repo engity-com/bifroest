@@ -19,6 +19,7 @@ func fixturePayload(t *testing.T) Payload {
 	for _, name := range []string{
 		"bifroest", "notices", "browser", "README.md", "SECURITY.md", "LICENSE",
 		"LICENSES/MIT.txt", "cmd/build/third-party-licenses/Go.txt", "contrib/configurations/on-host.yaml",
+		"contrib/packages/linux/pam-redhat",
 	} {
 		filename := filepath.Join(root, name)
 		if err := os.MkdirAll(filepath.Dir(filename), 0755); err != nil {
@@ -118,5 +119,32 @@ func TestRPMStagingRejectsTraversalDuplicatesAndSymlinks(t *testing.T) {
 	entry.Source = link
 	if err := StageRPM([]Content{entry}, filepath.Join(t.TempDir(), "payload"), time.Unix(0, 0)); err == nil {
 		t.Fatal("symlink accepted")
+	}
+}
+
+func TestRPMStagingPreservesPamPolicyBytesAndConfigFlags(t *testing.T) {
+	payload := fixturePayload(t)
+	profile, err := PAMProfileContent("rpm", payload.Root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	destination := filepath.Join(t.TempDir(), "payload")
+	if err := StageRPM([]Content{profile}, destination, time.Unix(1234567890, 0)); err != nil {
+		t.Fatal(err)
+	}
+	expected, err := os.ReadFile(profile.Source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual, err := os.ReadFile(filepath.Join(destination, PAMProfilePath))
+	if err != nil || !bytes.Equal(actual, expected) {
+		t.Fatal("staging changed the PAM policy", err)
+	}
+	list, err := os.ReadFile(filepath.Join(destination, ".rpm-files"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(list), `%attr(0644,root,root) %config(noreplace) "/etc/pam.d/bifroest"`) {
+		t.Fatal("PAM policy must be root-owned and protected on upgrade", string(list))
 	}
 }

@@ -47,15 +47,25 @@ See [below](#password).
 <<property("pamService", "string", default="<os and edition specific>")>>
 If set to a non-empty value, this [PAM](https://wiki.archlinux.org/title/PAM) service will be directly used during the authorization process instead of `/etc/passwd` and `/etc/shadow`.
 
-Fresh PAM logins must pass authentication and account checks. Account denial, a required password change or an account-phase prompt rejects login; Bifröst does not change passwords or open a PAM session. The direct peer is supplied as `PAM_RHOST`.
+Login must pass PAM authentication and account checks. Bifröst does not change passwords or open PAM sessions.
 
-On macOS this property must be non-empty. For supported platforms and editions, see [Compatibility](#compatibility).
+##### Linux Extended {: #property-pamService-linux-extended}
 
-##### Default settings
+On [Linux Extended](../../setup/linux.md#extended), the default is:
+`bifroest`
 
-| <<dist("linux","extended")>> | <<dist("darwin","generic")>> | <<else_ref()>> |
-| - | - | - |
-| `sshd` | `sshd` | _empty_ |
+Native Extended packages (DEB, Fedora/Enterprise Linux RPM, Arch) install a basic profile at `/etc/pam.d/bifroest`.
+
+For TGZ/manual installations, install the matching profile from [`contrib/packages/linux`](https://github.com/engity-com/bifroest/tree/main/contrib/packages/linux) with root ownership and mode `0644`, or select an existing service such as `pamService: sshd`.
+
+##### macOS {: #property-pamService-macos}
+
+On [macOS Generic](../../setup/macos.md#generic), the default is:
+`sshd`
+
+##### Everything else {: #property-pamService-else}
+
+Defaults to `""`. Non-empty values cause an error.
 
 ## Password
 

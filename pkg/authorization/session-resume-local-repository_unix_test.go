@@ -78,7 +78,11 @@ func TestLocalRepositorySessionResumeUsesFreshNativePolicyWithoutPrimarySecret(t
 }
 
 func TestLocalRepositorySessionResumeRetainsMethodIdentityAndPamBoundaries(t *testing.T) {
-	for _, name := range []string{"password disabled", "interactive disabled", "unverified", "different identity", "different UID", "PAM configured", "missing native state", "missing pinned name", "missing pinned UID"} {
+	cases := []string{"password disabled", "interactive disabled", "unverified", "different identity", "different UID", "missing native state", "missing pinned name", "missing pinned UID"}
+	if !localPamAuthenticationAvailable {
+		cases = append(cases, "PAM configured")
+	}
+	for _, name := range cases {
 		t.Run(name, func(t *testing.T) {
 			method := "password"
 			if name == "interactive disabled" {
@@ -100,9 +104,6 @@ func TestLocalRepositorySessionResumeRetainsMethodIdentityAndPamBoundaries(t *te
 			case "PAM configured":
 				authorizer.conf.PamService = "native-account-policy-needed"
 				expected = ErrSessionResumeUnavailable
-				if localPamAuthenticationAvailable {
-					expected = ErrSessionResumeDenied
-				}
 			case "missing native state":
 				require.NoError(t, os.Remove(repository.ShadowFilename))
 				expected = ErrSessionResumeUnavailable

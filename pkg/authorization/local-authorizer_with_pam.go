@@ -19,7 +19,7 @@ const localPamAuthenticationAvailable = true
 
 func (this *LocalAuthorizer) checkPassword(req PasswordRequest, requestedUsername string, validatePassword func(string, Request) (bool, error)) (username string, env sys.EnvVars, success bool, rErr error) {
 	if v := this.conf.PamService; v != "" {
-		return authorizeWithLinuxPam(linuxPamOptions{Context: req.Context(), Service: v, Username: requestedUsername, RemoteHost: req.Connection().Remote().Host().String(), Authenticate: true}, passwordRequestToPamHandlerFunc(req, validatePassword), startLinuxPam)
+		return this.authorizeWithLinuxPam(req, linuxPamOptions{Context: req.Context(), Service: v, Username: requestedUsername, RemoteHost: req.Connection().Remote().Host().String(), Authenticate: true}, passwordRequestToPamHandlerFunc(req, validatePassword), startLinuxPam)
 	}
 
 	return this.checkPasswordViaRepository(req, requestedUsername, validatePassword)
@@ -27,7 +27,7 @@ func (this *LocalAuthorizer) checkPassword(req PasswordRequest, requestedUsernam
 
 func (this *LocalAuthorizer) checkInteractive(req InteractiveRequest, requestedUsername string, validatePassword func(string, Request) (bool, error)) (username string, env sys.EnvVars, success bool, rErr error) {
 	if v := this.conf.PamService; v != "" {
-		return authorizeWithLinuxPam(linuxPamOptions{Context: req.Context(), Service: v, Username: requestedUsername, RemoteHost: req.Connection().Remote().Host().String(), Authenticate: true, Interactive: true}, interactiveRequestToPamHandlerFunc(req, validatePassword), startLinuxPam)
+		return this.authorizeWithLinuxPam(req, linuxPamOptions{Context: req.Context(), Service: v, Username: requestedUsername, RemoteHost: req.Connection().Remote().Host().String(), Authenticate: true, Interactive: true}, interactiveRequestToPamHandlerFunc(req, validatePassword), startLinuxPam)
 	}
 
 	return this.checkInteractiveViaRepository(req, requestedUsername, validatePassword)
@@ -108,12 +108,31 @@ type linuxPamOptions struct {
 	Context                                 context.Context
 	Service, Username, RemoteHost           string
 	Authenticate, Interactive, DisallowNull bool
+	// OnError observes native failures before ordinary denials become success=false.
+	OnError func(phase string, err error)
+}
+
+func (this *LocalAuthorizer) authorizeWithLinuxPam(req Request, options linuxPamOptions, handler func(pam.Style, string) (string, error), start linuxPamStart) (string, sys.EnvVars, bool, error) {
+	options.OnError = func(phase string, err error) {
+		code := -1
+		var native pam.Error
+		if errors.As(err, &native) {
+			code = int(native)
+		}
+		this.diagnosePamFailure(req, phase, code, err)
+	}
+	return authorizeWithLinuxPam(options, handler, start)
 }
 
 // Each handle is synchronous, thread-affine and always ended. Cancellation is
 // checked between native calls; a blocking PAM module is never abandoned in a
 // detached goroutine. Account management cannot request another primary secret.
 func authorizeWithLinuxPam(options linuxPamOptions, handler func(pam.Style, string) (string, error), start linuxPamStart) (username string, env sys.EnvVars, success bool, rErr error) {
+	report := func(phase string, err error) {
+		if err != nil && options.OnError != nil {
+			options.OnError(phase, err)
+		}
+	}
 	fail := func(err error) (string, sys.EnvVars, bool, error) {
 		return "", nil, false, err
 	}
@@ -156,15 +175,19 @@ func authorizeWithLinuxPam(options linuxPamOptions, handler func(pam.Style, stri
 	}
 	t, err := start(options.Service, options.Username, conversation)
 	if err != nil {
+		report("pam_start", err)
 		return fail(err)
 	}
 	defer func() {
-		rErr = errors.Join(rErr, t.End(), options.Context.Err(), callbackErr)
+		endErr := t.End()
+		report("pam_end", endErr)
+		rErr = errors.Join(rErr, endErr, options.Context.Err(), callbackErr)
 		if rErr != nil {
 			username, env, success = "", nil, false
 		}
 	}()
 	if err := t.SetItem(pam.Rhost, options.RemoteHost); err != nil {
+		report("pam_set_item", err)
 		return fail(err)
 	}
 
@@ -175,15 +198,16 @@ func authorizeWithLinuxPam(options linuxPamOptions, handler func(pam.Style, stri
 	if options.DisallowNull {
 		flags |= pam.DisallowNullAuthtok
 	}
-	check := func(operation func(pam.Flags) error) error {
+	check := func(phase string, operation func(pam.Flags) error) error {
 		if err := options.Context.Err(); err != nil {
 			return err
 		}
 		err := operation(flags)
+		report(phase, err)
 		return errors.Join(err, options.Context.Err(), callbackErr)
 	}
 	if options.Authenticate {
-		if err := check(t.Authenticate); err != nil {
+		if err := check("pam_authenticate", t.Authenticate); err != nil {
 			if isLinuxPamDenial(err) {
 				return "", nil, false, nil
 			}
@@ -191,7 +215,7 @@ func authorizeWithLinuxPam(options linuxPamOptions, handler func(pam.Style, stri
 		}
 	}
 	accountPhase = true
-	if err := check(t.AcctMgmt); err != nil {
+	if err := check("pam_acct_mgmt", t.AcctMgmt); err != nil {
 		if isLinuxPamDenial(err) {
 			return "", nil, false, nil
 		}
@@ -199,6 +223,7 @@ func authorizeWithLinuxPam(options linuxPamOptions, handler func(pam.Style, stri
 	}
 	username, err = t.GetItem(pam.User)
 	if err != nil {
+		report("pam_get_item", err)
 		return fail(err)
 	}
 	if username == "" {
@@ -206,6 +231,7 @@ func authorizeWithLinuxPam(options linuxPamOptions, handler func(pam.Style, stri
 	}
 	env, err = t.GetEnvList()
 	if err != nil {
+		report("pam_getenvlist", err)
 		return fail(err)
 	}
 	return username, env, true, nil
@@ -232,7 +258,7 @@ func (this *LocalAuthorizer) checkLinuxPamPasswordAccount(req SessionResumeReque
 	if err != nil {
 		return nil, nil, err
 	}
-	canonical, env, accepted, err := authorizeWithLinuxPam(linuxPamOptions{Context: req.Context(), Service: this.conf.PamService, Username: name, RemoteHost: req.Connection().Remote().Host().String(), DisallowNull: !policy.AllowEmpty}, nil, start)
+	canonical, env, accepted, err := this.authorizeWithLinuxPam(req, linuxPamOptions{Context: req.Context(), Service: this.conf.PamService, Username: name, RemoteHost: req.Connection().Remote().Host().String(), DisallowNull: !policy.AllowEmpty}, nil, start)
 	if err != nil {
 		return nil, nil, err
 	}

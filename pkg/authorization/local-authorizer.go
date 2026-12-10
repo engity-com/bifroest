@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"sync/atomic"
 	"time"
 
 	log "github.com/echocat/slf4g"
@@ -33,6 +34,9 @@ type LocalAuthorizer struct {
 	Logger log.Logger
 
 	userRepository user.CloseableRepository
+
+	pamProfileCheck     func(string) error
+	pamProfileNextCheck atomic.Int64
 }
 
 func NewLocal(ctx context.Context, flow configuration.FlowName, conf *configuration.AuthorizationLocal) (*LocalAuthorizer, error) {
@@ -63,6 +67,7 @@ func NewLocal(ctx context.Context, flow configuration.FlowName, conf *configurat
 		return failf("cannot load trusted user CAs: %w", err)
 	}
 	result.trustedUserCAs = trustedUserCAs
+	result.warnPamProfile()
 
 	return &result, nil
 }

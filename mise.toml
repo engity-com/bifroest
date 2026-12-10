@@ -67,6 +67,12 @@ description = "Check COPR's standalone source script, native platforms and RPM s
 tools = { go = "{{ vars.tool_version_go }}", python = "{{ vars.tool_version_python }}" }
 run = ["python -m unittest discover -s test -p 'test_copr_*.py'", "go test -p=1 -count=1 ./internal/build ./internal/build/binary ./internal/build/single ./internal/build/copr ./cmd/package-linux ./internal/build/gotool ./internal/build/licensefiles ./internal/build/linux"]
 
+[tasks."test:packages:pam"]
+description = "Check packaged PAM policies with isolated Linux-PAM fixture stacks; no host configuration or password changes."
+tools = { python = "{{ vars.tool_version_python }}" }
+env.BIFROEST_TEST_NATIVE_PAM = "1"
+run = "python -m unittest discover -s test -p 'test_pam_profiles.py'"
+
 [tasks."install:web:browser"]
 tools = { bun = "{{ vars.tool_version_bun }}" }
 dir = "web"

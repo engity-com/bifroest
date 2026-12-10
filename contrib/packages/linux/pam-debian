@@ -1,0 +1,8 @@
+#%PAM-1.0
+# Use the administrator's pam-auth-update policy; do not replace it.
+auth       include      common-auth
+account    required     pam_nologin.so
+account    include      common-account
+# Bifroest does not change passwords or open PAM sessions.
+password   required     pam_deny.so
+session    required     pam_deny.so

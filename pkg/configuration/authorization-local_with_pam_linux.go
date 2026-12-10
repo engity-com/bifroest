@@ -1,10 +1,8 @@
-//go:build !without_pam && (darwin || (linux && cgo))
+//go:build linux && cgo && !without_pam
 
 package configuration
 
-var (
-	defaultAuthorizationLocalPamService = "sshd"
-)
+var defaultAuthorizationLocalPamService = "bifroest"
 
 func (this AuthorizationLocal) FeatureFlags() []string {
 	return []string{"local[pam]"}

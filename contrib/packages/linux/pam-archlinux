@@ -1,0 +1,8 @@
+#%PAM-1.0
+# Use the administrator's pambase policy; do not replace it.
+auth       include      system-remote-login
+account    required     pam_nologin.so
+account    include      system-remote-login
+# Bifroest does not change passwords or open PAM sessions.
+password   required     pam_deny.so
+session    required     pam_deny.so

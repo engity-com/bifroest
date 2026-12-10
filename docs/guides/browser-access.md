@@ -6,7 +6,7 @@ description: Enable HTTPS on a Linux Bifröst host and open a browser shell as a
 
 Open a shell on a Bifröst host with a browser instead of an SSH client. HTTPS access is optional and can run alongside SSH.
 
-This Linux example requires the [extended release installed as a host service](../setup/linux.md#installation), running as root, and an existing local account `alice` whose password is accepted by `/etc/pam.d/sshd`.
+This Linux example requires the [extended release installed as a host service](../setup/linux.md#installation), running as root, and an existing local account `alice` whose password is accepted by the configured PAM service (Linux default: `/etc/pam.d/bifroest`). Native Extended packages install that profile; a manual/TGZ installation must provision it explicitly.
 
 Point `bifroest.example.org` at the host and make TCP port 443 publicly reachable. This example uses Bifröst's ACME support, so TLS must terminate directly at Bifröst. For TLS termination at an ingress, use the [reverse-proxy configuration](../reference/connection/http/index.md#upstream) instead.
 
