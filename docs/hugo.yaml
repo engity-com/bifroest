@@ -15,7 +15,16 @@ module:
     # or changing the repository's links to their source files.
     - source: ..
       target: content
-      files: ["! index.md", "! **/index.md", "! assets/**", "! layouts/**", "*.md", "**/*.md", "_content.gotmpl"]
+      files:
+        [
+          "! index.md",
+          "! **/index.md",
+          "! assets/**",
+          "! layouts/**",
+          "*.md",
+          "**/*.md",
+          "_content.gotmpl",
+        ]
     - source: ../index.md
       target: content/_index.md
     - source: ../community/index.md
@@ -338,8 +347,8 @@ params:
   # Hugo's dependency module is below docs/, but Edit/History link to the
   # physical source files in docs/ rather than to the mounted filenames.
   path_base_for_github_subdir:
-    from: '^.*/docs/'
-    to: ''
+    from: "^.*/docs/"
+    to: ""
   version_menu: Documentation versions
   versions:
     - name: Latest stable
