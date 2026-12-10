@@ -16,6 +16,8 @@ const (
 	ArchArmV7
 	ArchArm64
 	ArchRiscV64
+	ArchPpc64le
+	ArchS390x
 )
 
 type archDetails struct {
@@ -144,6 +146,8 @@ var (
 		ArchArmV7:   {name: "armv7", bare: "arm", oci: "arm/v7"},
 		ArchArm64:   {name: "arm64"},
 		ArchRiscV64: {name: "riscv64"},
+		ArchPpc64le: {name: "ppc64le"},
+		ArchS390x:   {name: "s390x"},
 	}
 	stringToArch = func(in map[Arch]archDetails) map[string]Arch {
 		result := make(map[string]Arch, len(in))

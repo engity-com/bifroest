@@ -391,7 +391,7 @@ func acquisitionEnvironment(cache string) []string {
 		key, value, _ := strings.Cut(line, "=")
 		upper := strings.ToUpper(key)
 		if upper == "GOOS" || upper == "GOARCH" || upper == "GOARM" || upper == "GOARM64" ||
-			upper == "GOAMD64" || upper == "GO386" || upper == "GORISCV64" ||
+			upper == "GOAMD64" || upper == "GO386" || upper == "GORISCV64" || upper == "GOPPC64" ||
 			upper == "GITHUB_TOKEN" || upper == "GH_TOKEN" || upper == "MISE_GITHUB_TOKEN" ||
 			strings.HasPrefix(upper, "BIFROEST_DARWIN_") || strings.HasPrefix(upper, "BIFROEST_AZURE_") {
 			continue

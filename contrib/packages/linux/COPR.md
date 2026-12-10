@@ -1,6 +1,7 @@
 # COPR: native Extended builds
 
-COPR builds **`bifroest` with Extended/PAM**, initially for `x86_64` and `aarch64`.
+COPR builds **`bifroest` with Extended/PAM** for 32/64-bit x86, `aarch64`, `riscv64`,
+`ppc64le` and `s390x`, including AlmaLinux's `x86_64_v2` RPM target.
 It creates the SRPM, compiles the prepared WebUI source bundle and publishes
 signed RPMs. No prebuilt release executable, nFPM or local SRPM build is used.
 
@@ -58,10 +59,9 @@ These are administrator actions, not actions performed by the release workflow.
 Run the CLI examples in Bash on a Fedora host with `copr-cli` configured, from
 the repository root at a reviewed commit.
 
-1. Under **Settings → Project Details**, initially enable only
-   `fedora-44-x86_64`, `fedora-44-aarch64`, `fedora-45-x86_64` and
-   `fedora-45-aarch64`, with distribution Go satisfying `go.mod`. Leave external
-   repositories empty and **Enable internet access during builds** disabled.
+1. Under **Settings → Project Details**, enable the reviewed [build targets](#build-targets)
+   with distribution Go satisfying `go.mod`. Leave external repositories empty
+   and **Enable internet access during builds** disabled.
    Source preparation has network access; the subsequent product build does not.
 2. Disable auto-rebuild on the old SCM entry `Bifroest`, if it still exists.
    Create a separate Custom-source entry named **`bifroest`**:
@@ -99,6 +99,34 @@ the repository root at a reviewed commit.
 See COPR's [Custom source method](https://docs.copr.fedorainfracloud.org/custom_source_method.html)
 and [Custom webhook](https://docs.copr.fedorainfracloud.org/user_documentation.html#custom-webhook)
 documentation for the underlying protocol.
+
+## Build targets
+
+| Chroot families | Architectures |
+| --- | --- |
+| `fedora-44`, `fedora-45` | `i386`, `x86_64`, `aarch64`, `riscv64`, `ppc64le`, `s390x` |
+| `rhel-9`, `centos-stream-9`, `epel-9`, `centos-stream+epel-next-9` | `x86_64`, `aarch64`, `ppc64le`, `s390x` |
+| `almalinux-9`, `alma+epel-9` | `x86_64`, `aarch64`, `ppc64le`, `s390x` |
+| `rhel-10`, `centos-stream-10`, `epel-10`, `rhel+epel-10` | `x86_64`, `aarch64`, `ppc64le`, `s390x` |
+| `almalinux-10`, `alma+epel-10` | `x86_64_v2` |
+| `rocky-10` | `riscv64` |
+
+Append the architecture to the family, e.g. `alma+epel-10-x86_64_v2`.
+EL9 uses the distribution's parallel `python3.12` package without changing its
+system Python. Other targets require `python3 >= 3.12`; all retain the Go minimum
+from `go.mod`. The Spec passes its RPM target explicitly: Fedora's `i386` chroot
+uses RPM `i686` / Go `386`, even on a 64-bit kernel. The v2 RPM target uses Go `amd64`.
+Native RISC-V Extended builds do not require a Debian release build image.
+`ppc64le` and `s390x` are native-only targets: they are never enumerated by the
+normal release artifact pipeline. Portable RPM/DEB and existing RISC-V Generic
+releases are unchanged. ELF validation enforces little endian on `ppc64le`
+and big endian on `s390x`, with the same system PAM/library checks.
+
+Each newly enabled chroot needs a successful native build and installation test;
+fixture tests do not certify every distribution. Kitten, Rawhide and ELN remain
+optional development targets. COPR's Fedora i386/riscv64 roots may use unreleased
+Koji packages or emulation. EL8 and other RPM/PAM families are not covered by
+this recipe.
 
 ## One-time GitHub setup
 

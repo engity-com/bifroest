@@ -11,7 +11,7 @@ $environment = @{
     GOSUMDB = 'off'
     GOFLAGS = '-mod=vendor -buildvcs=false'
 }
-foreach ($name in @('GOOS', 'GOARCH', 'GOARM', 'GOARM64', 'GOAMD64', 'GO386', 'GORISCV64')) {
+foreach ($name in @('GOOS', 'GOARCH', 'GOARM', 'GOARM64', 'GOAMD64', 'GO386', 'GORISCV64', 'GOPPC64')) {
     $environment[$name] = $null
 }
 foreach ($name in @('GOOS', 'GOARCH', 'GOARM')) {

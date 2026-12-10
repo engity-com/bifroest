@@ -37,7 +37,7 @@ func Environment(base []string, offline bool) []string {
 	for _, entry := range base {
 		key, value, _ := strings.Cut(entry, "=")
 		switch strings.ToUpper(key) {
-		case "GOOS", "GOARCH", "GOARM", "GOARM64", "GOAMD64", "GO386", "GORISCV64",
+		case "GOOS", "GOARCH", "GOARM", "GOARM64", "GOAMD64", "GO386", "GORISCV64", "GOPPC64",
 			"GOFLAGS", "GOENV", "GOWORK", "GOTOOLCHAIN", "CGO_ENABLED", "GOBIN":
 			continue
 		}

@@ -81,3 +81,96 @@ int main(void) { void *p = 0; return __isoc23_strtol("1", 0, 10) == 1 ? pam_star
 		t.Fatal("native packaging weakened Generic's static-only policy")
 	}
 }
+
+func TestNativeOnlyExtendedELFKeepsArchitectureAndPamChecks(t *testing.T) {
+	for _, platform := range []struct {
+		arch    string
+		machine elf.Machine
+		data    elf.Data
+	}{
+		{"riscv64", elf.EM_RISCV, elf.ELFDATA2LSB},
+		{"ppc64le", elf.EM_PPC64, elf.ELFDATA2LSB},
+		{"s390x", elf.EM_S390, elf.ELFDATA2MSB},
+	} {
+		t.Run(platform.arch, func(t *testing.T) {
+			for _, entry := range []struct {
+				name                        string
+				libraries                   []string
+				accepted, wrongCPU, wrongBE bool
+			}{
+				{"system PAM", []string{"libpam.so.0", "libc.so.6"}, true, false, false},
+				{"missing PAM", []string{"libc.so.6"}, false, false, false},
+				{"missing glibc", []string{"libpam.so.0"}, false, false, false},
+				{"undeclared library", []string{"libpam.so.0", "libc.so.6", "libunreviewed.so"}, false, false, false},
+				{"wrong machine", []string{"libpam.so.0", "libc.so.6"}, false, true, false},
+				{"wrong byte order", []string{"libpam.so.0", "libc.so.6"}, false, false, true},
+			} {
+				t.Run(entry.name, func(t *testing.T) {
+					machine, data := platform.machine, platform.data
+					if entry.wrongCPU {
+						machine = elf.EM_AARCH64
+					}
+					if entry.wrongBE {
+						if data == elf.ELFDATA2LSB {
+							data = elf.ELFDATA2MSB
+						} else {
+							data = elf.ELFDATA2LSB
+						}
+					}
+					filename := nativeExtendedELFFixture(t, machine, data, entry.libraries)
+					if err := ValidateNativeELF(filename, platform.arch, "extended"); (err == nil) != entry.accepted {
+						t.Fatalf("native acceptance=%v: %v", entry.accepted, err)
+					}
+					if err := ValidateELF(filename, platform.arch, "extended"); err == nil {
+						t.Fatal("portable matrix accepted a native-only Extended target")
+					}
+					if err := ValidateNativeELF(filename, platform.arch, "generic"); err == nil {
+						t.Fatal("Generic accepted native-only dynamic dependencies")
+					}
+				})
+			}
+		})
+	}
+}
+
+func nativeExtendedELFFixture(t *testing.T, machine elf.Machine, data elf.Data, libraries []string) string {
+	t.Helper()
+	// A structural ELF fixture: no product build or foreign execution.
+	var order binary.ByteOrder = binary.LittleEndian
+	if data == elf.ELFDATA2MSB {
+		order = binary.BigEndian
+	}
+	strtab := []byte{0}
+	var dynamic []elf.Dyn64
+	for _, library := range libraries {
+		dynamic = append(dynamic, elf.Dyn64{Tag: int64(elf.DT_NEEDED), Val: uint64(len(strtab))})
+		strtab = append(strtab, []byte(library)...)
+		strtab = append(strtab, 0)
+	}
+	dynamic = append(dynamic, elf.Dyn64{Tag: int64(elf.DT_NULL)})
+	dynamicOffset := (64 + uint64(len(strtab)) + 7) &^ 7
+	dynamicSize := uint64(len(dynamic)) * 16
+	var ident [16]byte
+	copy(ident[:], "\x7fELF")
+	ident[elf.EI_CLASS], ident[elf.EI_DATA], ident[elf.EI_VERSION] =
+		byte(elf.ELFCLASS64), byte(data), byte(elf.EV_CURRENT)
+	header := elf.Header64{Ident: ident, Type: uint16(elf.ET_DYN),
+		Machine: uint16(machine), Version: 1, Ehsize: 64,
+		Shoff: dynamicOffset + dynamicSize, Shentsize: 64, Shnum: 3}
+	sections := []elf.Section64{
+		{},
+		{Type: uint32(elf.SHT_STRTAB), Off: 64, Size: uint64(len(strtab)), Addralign: 1},
+		{Type: uint32(elf.SHT_DYNAMIC), Off: dynamicOffset, Size: dynamicSize, Link: 1, Addralign: 8, Entsize: 16},
+	}
+	var raw bytes.Buffer
+	for _, part := range []any{header, strtab, make([]byte, int(dynamicOffset)-64-len(strtab)), dynamic, sections} {
+		if err := binary.Write(&raw, order, part); err != nil {
+			t.Fatal(err)
+		}
+	}
+	filename := filepath.Join(t.TempDir(), "fixture.elf")
+	if err := os.WriteFile(filename, raw.Bytes(), 0600); err != nil {
+		t.Fatal(err)
+	}
+	return filename
+}

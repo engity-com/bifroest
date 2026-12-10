@@ -90,3 +90,15 @@ func TestBundleBuildScriptsRejectMissingTemplatesAndRootCollisions(t *testing.T)
 		})
 	}
 }
+
+func TestBuildTemplatesClearProductPowerVariant(t *testing.T) {
+	for _, name := range []string{"build.sh", "build.ps1"} {
+		raw, err := os.ReadFile(filepath.Join("templates", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(raw), "GOPPC64") {
+			t.Fatal("build template does not clear product CPU tuning", name)
+		}
+	}
+}

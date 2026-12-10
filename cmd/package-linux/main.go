@@ -40,7 +40,7 @@ func run(args []string) error {
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
-	if flags.NArg() != 0 || *binary == "" || *output == "" || !linuxpackage.SupportedFormat("rpm", *architecture, *edition) {
+	if flags.NArg() != 0 || *binary == "" || *output == "" || !linuxpackage.SupportedNativeRPM(*architecture, *edition) {
 		return fmt.Errorf("binary, arch, edition and output are required")
 	}
 	snapshot, err := sourcebundle.Read(os.DirFS(*root))

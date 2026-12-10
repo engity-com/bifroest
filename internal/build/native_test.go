@@ -22,7 +22,29 @@ func TestNativeLinuxExtendedPlatforms(t *testing.T) {
 			require.Equal(t, "1", env["CGO_ENABLED"])
 			require.Equal(t, "linux", env["GOOS"])
 			require.Equal(t, arch.Bare(), env["GOARCH"])
+			if arch == sys.ArchPpc64le {
+				require.Equal(t, "power8", env["GOPPC64"])
+			}
 		})
+	}
+}
+
+func TestNativeOnlyArchitecturesCannotBecomeReleaseArtifacts(t *testing.T) {
+	nativeOnly := []sys.Arch{sys.ArchPpc64le, sys.ArchS390x}
+	for _, arch := range nativeOnly {
+		for _, edition := range []sys.Edition{sys.EditionGeneric, sys.EditionExtended} {
+			platform := Platform{Os: sys.OsLinux, Arch: arch, Edition: edition}
+			require.NoError(t, platform.AssertBinarySupported(sys.OsLinux, arch))
+			require.Error(t, platform.AssertBinarySupported(sys.OsLinux, sys.ArchAmd64))
+			require.False(t, platform.IsImageSupported())
+		}
+	}
+	for _, host := range []sys.Arch{sys.ArchAmd64, sys.ArchArm64, sys.ArchPpc64le, sys.ArchS390x} {
+		for _, forTesting := range []bool{false, true} {
+			for platform := range AllBinaryPlatforms(forTesting, sys.OsLinux, host) {
+				require.NotContains(t, nativeOnly, platform.Arch, "native-only target leaked into release enumeration")
+			}
+		}
 	}
 }
 

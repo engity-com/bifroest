@@ -15,6 +15,9 @@ func DoesEditionSupportBinaryFor(e sys.Edition, o sys.Os, a sys.Arch, assumedOs 
 	if assumedArch == 0 {
 		assumedArch = Goarch
 	}
+	if GetArchDetails(a).nativeOnly && (assumedOs != o || assumedArch != a) {
+		return false
+	}
 
 	if o == sys.OsDarwin {
 		// Apple Silicon also cross-compiles Intel binaries without Rosetta.

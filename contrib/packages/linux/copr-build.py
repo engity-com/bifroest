@@ -13,14 +13,20 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[3]
 RELEASE = re.compile(r'^v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-(?:alpha|beta)[1-9][0-9]*)?$')
+RPM_ARCHITECTURES = {
+    'i386': '386', 'i686': '386',
+    'x86_64': 'amd64', 'x86_64_v2': 'amd64',
+    'aarch64': 'arm64', 'riscv64': 'riscv64',
+    'ppc64le': 'ppc64le', 's390x': 's390x',
+}
 
 
 def architecture(machine=None):
     machine = machine or platform.machine()
     try:
-        return {'x86_64': 'amd64', 'aarch64': 'arm64'}[machine]
+        return RPM_ARCHITECTURES[machine]
     except KeyError:
-        raise ValueError(f'unsupported COPR build host: {machine}') from None
+        raise ValueError(f'unsupported COPR architecture: {machine}') from None
 
 
 def run(args, root, env=None, capture=False):
@@ -42,11 +48,11 @@ def release_bundle(root, version):
     return snapshot
 
 
-def build(root, version, edition, work):
+def build(root, version, edition, work, rpm_arch=None):
     if edition != 'extended':
         raise ValueError('COPR supports Extended only')
     snapshot = release_bundle(root, version)
-    arch = architecture()
+    arch = architecture(rpm_arch)
     work.mkdir(parents=True, exist_ok=False)
     binaries = work / 'bin'
     binaries.mkdir()
@@ -60,6 +66,9 @@ def build(root, version, edition, work):
                GOPROXY='off', GOSUMDB='off', CGO_ENABLED='0',
                GOPRIVATE='', GONOPROXY='', GONOSUMDB='', GOINSECURE='',
                GOOS='linux', GOARCH=arch, GOARM='', GOARM64='', GOAMD64='v1',
+               GO386='sse2' if arch == '386' else '',
+               GORISCV64='rva20u64' if arch == 'riscv64' else '',
+               GOPPC64='power8' if arch == 'ppc64le' else '',
                SOURCE_DATE_EPOCH=str(snapshot['sourceDateEpoch']),
                BIFROEST_SKIP_TOOL_VERSION_CHECKS='1')
     run(['go', 'run', './cmd/source-bundle', 'verify', '--profile=all'], root, env)
@@ -78,11 +87,11 @@ def build(root, version, edition, work):
     }, indent=2) + '\n', encoding='utf-8')
 
 
-def check(root, version, edition, work):
+def check(root, version, edition, work, rpm_arch=None):
     snapshot = release_bundle(root, version)
     metadata = json.loads((work / 'build.json').read_text(encoding='utf-8'))
     expected = {'version': version, 'edition': edition,
-                'architecture': architecture(), 'revision': snapshot['revision']}
+                'architecture': architecture(rpm_arch), 'revision': snapshot['revision']}
     if metadata != expected:
         raise ValueError('COPR build metadata mismatch')
     binary, installed = work / 'bifroest', work / 'payload/usr/bin/bifroest'
@@ -101,10 +110,12 @@ def main():
         command = commands.add_parser(name)
         command.add_argument('--version', required=True)
         command.add_argument('--edition', choices=('extended',), required=True)
+        # A 32-bit buildroot can run on a 64-bit kernel; uname is not its ABI.
+        command.add_argument('--rpm-arch', choices=RPM_ARCHITECTURES, required=True)
         command.add_argument('--work', type=Path, required=True)
     options = parser.parse_args()
     action = build if options.command == 'build' else check
-    action(ROOT, options.version, options.edition, options.work.resolve())
+    action(ROOT, options.version, options.edition, options.work.resolve(), options.rpm_arch)
 
 
 if __name__ == '__main__':

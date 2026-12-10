@@ -7,7 +7,7 @@ import (
 )
 
 func TestNativeExtendedPlatformSelection(t *testing.T) {
-	for _, host := range []sys.Arch{sys.ArchAmd64, sys.ArchArm64, sys.ArchArmV7, sys.ArchRiscV64} {
+	for _, host := range []sys.Arch{sys.Arch386, sys.ArchAmd64, sys.ArchArm64, sys.ArchArmV7, sys.ArchRiscV64, sys.ArchPpc64le, sys.ArchS390x} {
 		t.Run(host.String(), func(t *testing.T) {
 			platform, err := Platform(Options{Edition: "extended"}, sys.OsLinux, host)
 			if err != nil {

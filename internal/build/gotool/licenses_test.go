@@ -68,6 +68,7 @@ func TestVendoredToolBuildIsOfflineHostNativeAndNeverUsesPATHBinary(t *testing.T
 	t.Setenv("PATH", external+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("GOOS", "windows")
 	t.Setenv("GOARCH", "arm64")
+	t.Setenv("GOPPC64", "power10")
 	t.Setenv("CGO_ENABLED", "1")
 	t.Setenv("GOPROXY", "https://must-not-be-used.invalid")
 	t.Setenv("GOMODCACHE", filepath.Join(root, "empty-modules"))
@@ -106,6 +107,18 @@ func TestVendoredToolBuildIsOfflineHostNativeAndNeverUsesPATHBinary(t *testing.T
 	}
 	if _, _, err := Ensure(t.Context(), root); err == nil {
 		t.Fatal("a cached executable hid a missing source/license input")
+	}
+}
+
+func TestToolEnvironmentDropsProductPowerVariant(t *testing.T) {
+	env := Environment([]string{"GOARCH=ppc64le", "GOPPC64=power10"}, true)
+	for _, entry := range env {
+		if strings.HasPrefix(entry, "GOPPC64=") {
+			t.Fatal("product CPU tuning leaked into a host tool", entry)
+		}
+	}
+	if !slices.Contains(env, "GOARCH="+runtime.GOARCH) {
+		t.Fatal("host tool did not use the running compiler's architecture", env)
 	}
 }
 

@@ -314,6 +314,26 @@ func TestThirdPartyModulesRejectsWrongArmVariant(t *testing.T) {
 	require.ErrorContains(t, err, "GOARM")
 }
 
+func TestThirdPartyModulesChecksNativePowerVariant(t *testing.T) {
+	policy, err := readThirdPartyLicensePolicy(thirdPartyLicensePolicyRaw)
+	require.NoError(t, err)
+	info := &debug.BuildInfo{
+		Path: projectModule + "/cmd/bifroest", GoVersion: goToolchainVersion,
+		Settings: []debug.BuildSetting{
+			{Key: "GOOS", Value: "linux"},
+			{Key: "GOARCH", Value: "ppc64le"},
+			{Key: "CGO_ENABLED", Value: "1"},
+			{Key: "GOPPC64", Value: "power10"},
+		},
+	}
+	platform := bib.Platform{Os: sys.OsLinux, Arch: sys.ArchPpc64le, Edition: sys.EditionExtended}
+	_, err = thirdPartyModules(info, platform, policy)
+	require.ErrorContains(t, err, "GOPPC64")
+	info.Settings[3].Value = "power8"
+	_, err = thirdPartyModules(info, platform, policy)
+	require.NoError(t, err)
+}
+
 func TestReconcileThirdPartyComponentsCombinesLicenseNamesForSameText(t *testing.T) {
 	policy, err := readThirdPartyLicensePolicy(thirdPartyLicensePolicyRaw)
 	require.NoError(t, err)
