@@ -38,10 +38,11 @@ func TestLinuxPamDiagnosticsDoNotOverrideNativeResults(t *testing.T) {
 					},
 				}
 				transaction := &linuxPamTestTransaction{username: "alice", env: map[string]string{"FRESH": "native"}, failure: failure}
-				if failure == "auth" {
+				switch failure {
+				case "auth":
 					transaction.failure = ""
 					transaction.authenticate = func(pam.Flags) error { return pam.ErrAuth }
-				} else if failure == "account" {
+				case "account":
 					transaction.failure = ""
 					transaction.account = func(pam.Flags) error { return pam.ErrPermDenied }
 				}

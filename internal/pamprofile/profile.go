@@ -24,10 +24,11 @@ func ValidateService(service string) error {
 		return fmt.Errorf("invalid PAM service name %q", service)
 	}
 	for _, c := range service {
-		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' ||
-			c >= '0' && c <= '9' || c == '-' || c == '_' || c == '.') {
-			return fmt.Errorf("invalid PAM service name %q", service)
+		if c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' ||
+			c >= '0' && c <= '9' || c == '-' || c == '_' || c == '.' {
+			continue
 		}
+		return fmt.Errorf("invalid PAM service name %q", service)
 	}
 	return nil
 }
