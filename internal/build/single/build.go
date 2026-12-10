@@ -267,7 +267,7 @@ func web(ctx context.Context, revision, mode string, args ...string) error {
 	env := sys.EnvVars{}
 	env.Add(os.Environ()...)
 	env.SetCanonical("GOOS", bib.Goos.String(), "GOARCH", bib.Goarch.Bare(),
-		"GOARM", "", "GOARM64", "", "GOAMD64", "", "GO386", "", "GORISCV64", "",
+		"GOARM", "", "GOARM64", "", "GOAMD64", "", "GO386", "", "GORISCV64", "", "GOPPC64", "",
 		"CGO_ENABLED", "0", "GOENV", "off", "GOWORK", "off", "GOFLAGS", "-mod="+mode+" -buildvcs=false",
 		"GOTOOLCHAIN", "local", "BIFROEST_SINGLE_BUILD_REVISION", revision)
 	if mode == "vendor" {

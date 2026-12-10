@@ -64,6 +64,35 @@ func TestConfigurationKeepsNativeDependenciesAndConfigurationOwnership(t *testin
 	}
 }
 
+func TestNativeRPMArchitecturesDoNotExpandPortableReleaseTargets(t *testing.T) {
+	for _, architecture := range []string{"386", "amd64", "armv7", "arm64", "riscv64", "ppc64le", "s390x"} {
+		if !SupportedNativeRPM(architecture, "extended") {
+			t.Fatal("native Extended RPM target is blocked", architecture)
+		}
+	}
+	for _, architecture := range []string{"ppc64", "unknown"} {
+		if SupportedNativeRPM(architecture, "extended") {
+			t.Fatal("unexpected native RPM architecture", architecture)
+		}
+	}
+	if SupportedNativeRPM("riscv64", "unknown") {
+		t.Fatal("unknown native RPM edition accepted")
+	}
+	for _, architecture := range []string{"riscv64", "ppc64le", "s390x"} {
+		if Supported(architecture, "extended") {
+			t.Fatal("native target leaked into portable Extended releases", architecture)
+		}
+		for _, format := range []string{"rpm", "deb"} {
+			if SupportedFormat(format, architecture, "extended") {
+				t.Fatal("native target leaked into portable packages", format, architecture)
+			}
+			if architecture != "riscv64" && SupportedFormat(format, architecture, "generic") {
+				t.Fatal("native-only target leaked into Generic release packages", format, architecture)
+			}
+		}
+	}
+}
+
 func TestNativeVersionsRetainPrereleasesAndAcceptCILabels(t *testing.T) {
 	stamp := time.Unix(1234567890, 0)
 	for format, prerelease := range map[string]string{

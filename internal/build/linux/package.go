@@ -41,6 +41,7 @@ type Request struct {
 	Contents                                                           []Content
 }
 
+// Supported reports architectures in the portable release package matrix.
 func Supported(architecture, edition string) bool {
 	if edition != "generic" && edition != "extended" {
 		return false
@@ -49,6 +50,13 @@ func Supported(architecture, edition string) bool {
 		return slices.Contains([]string{"386", "amd64", "armv7", "arm64"}, architecture)
 	}
 	return slices.Contains([]string{"386", "amd64", "armv6", "armv7", "arm64", "riscv64"}, architecture)
+}
+
+// SupportedNativeRPM also permits Extended targets built with the native
+// distribution toolchain, independently of our portable release build images.
+func SupportedNativeRPM(architecture, edition string) bool {
+	return Supported(architecture, edition) ||
+		edition == "extended" && slices.Contains([]string{"riscv64", "ppc64le", "s390x"}, architecture)
 }
 
 func SupportedFormat(format, architecture, edition string) bool {
@@ -241,12 +249,21 @@ func validateELF(filename, architecture, edition string, portable bool) error {
 	machines := map[string]elf.Machine{
 		"386": elf.EM_386, "amd64": elf.EM_X86_64, "armv6": elf.EM_ARM,
 		"armv7": elf.EM_ARM, "arm64": elf.EM_AARCH64, "riscv64": elf.EM_RISCV,
+		"ppc64le": elf.EM_PPC64, "s390x": elf.EM_S390,
 	}
 	class := elf.ELFCLASS64
 	if slices.Contains([]string{"386", "armv6", "armv7"}, architecture) {
 		class = elf.ELFCLASS32
 	}
-	if !Supported(architecture, edition) || file.Machine != machines[architecture] || file.Class != class || file.Data != elf.ELFDATA2LSB ||
+	data := elf.ELFDATA2LSB
+	if architecture == "s390x" {
+		data = elf.ELFDATA2MSB
+	}
+	supported := Supported(architecture, edition)
+	if !portable {
+		supported = SupportedNativeRPM(architecture, edition)
+	}
+	if !supported || file.Machine != machines[architecture] || file.Class != class || file.Data != data ||
 		file.Type != elf.ET_EXEC && file.Type != elf.ET_DYN {
 		return fmt.Errorf("native Linux package has an unexpected ELF platform")
 	}

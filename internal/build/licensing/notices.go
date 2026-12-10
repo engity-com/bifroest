@@ -373,6 +373,8 @@ func thirdPartyModules(info *debug.BuildInfo, platform bib.Platform, policy thir
 		expectedSettings["GOARM64"] = "v8.0"
 	case "riscv64":
 		expectedSettings["GORISCV64"] = "rva20u64"
+	case "ppc64le":
+		expectedSettings["GOPPC64"] = "power8"
 	}
 	for key, expected := range expectedSettings {
 		if actual := settings[key]; actual != expected {

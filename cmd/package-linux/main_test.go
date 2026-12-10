@@ -1,7 +1,10 @@
 package main
 
 import (
+	"errors"
+	"io/fs"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -14,6 +17,19 @@ func TestInvalidStagingRequestsFailWithoutBuilding(t *testing.T) {
 		if err := run(args); err == nil {
 			t.Fatal(args)
 		}
+	}
+}
+
+func TestNativeOnlyExtendedTargetsReachSnapshotValidation(t *testing.T) {
+	for _, arch := range []string{"riscv64", "ppc64le", "s390x"} {
+		t.Run(arch, func(t *testing.T) {
+			root := t.TempDir()
+			err := run([]string{"--root", root, "--binary", filepath.Join(root, "bifroest"),
+				"--output", filepath.Join(root, "payload"), "--arch", arch, "--edition", "extended"})
+			if !errors.Is(err, fs.ErrNotExist) {
+				t.Fatalf("native target was rejected before checking its source snapshot: %v", err)
+			}
+		})
 	}
 }
 

@@ -107,6 +107,11 @@ func AllBinaryPlatforms(forTesting bool, assumedOs sys.Os, assumedArch sys.Arch)
 	return func(yield func(*Platform) bool) {
 		for _, o := range sys.AllOsVariants() {
 			for _, a := range sys.AllArchVariants() {
+				// Explicit native builds may use these architectures, but the
+				// normal release/artifact pipeline must never enumerate them.
+				if GetArchDetails(a).nativeOnly {
+					continue
+				}
 				if IsOsAndArchSupported(o, a) {
 					for _, e := range sys.AllEditionVariants() {
 						if DoesEditionSupportBinaryFor(e, o, a, assumedOs, assumedArch) {

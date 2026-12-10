@@ -36,10 +36,14 @@ class CoprPackagesTest(TestCase):
         (self.root / 'source-bundle.json').write_text(json.dumps(self.snapshot))
 
     def test_only_supported_native_architectures(self):
-        for machine, arch in [('x86_64', 'amd64'), ('aarch64', 'arm64')]:
+        for machine, arch in [('i386', '386'), ('i686', '386'), ('x86_64', 'amd64'),
+                              ('x86_64_v2', 'amd64'), ('aarch64', 'arm64'), ('riscv64', 'riscv64')]:
             self.assertEqual(arch, COPR.architecture(machine))
-        with self.assertRaises(ValueError):
-            COPR.architecture('riscv64')
+        for machine, arch in [('ppc64le', 'ppc64le'), ('s390x', 's390x')]:
+            self.assertEqual(arch, COPR.architecture(machine))
+        for machine in ('ppc64', 'unknown'):
+            with self.subTest(machine=machine), self.assertRaises(ValueError):
+                COPR.architecture(machine)
 
     def test_rejects_mismatched_or_unprepared_bundles_before_running_go(self):
         for key, value in [('dirty', True), ('version', 'v9.9.9'), ('schemaVersion', 99),
@@ -92,6 +96,50 @@ class CoprPackagesTest(TestCase):
         with self.assertRaises(ValueError):
             COPR.build(self.root, 'v1.2.3', 'generic', self.root / 'generic')
 
+    def test_rpm_target_controls_binary_identity_independently_of_kernel_and_host_tuning(self):
+        for target, arch in [('i386', '386'), ('i686', '386'),
+                             ('x86_64_v2', 'amd64'), ('riscv64', 'riscv64'),
+                             ('ppc64le', 'ppc64le'), ('s390x', 's390x')]:
+            with self.subTest(target=target):
+                commands = []
+
+                def capture(args, root, env=None, capture=False):
+                    commands.append(([str(value) for value in args], dict(env)))
+                    return subprocess.CompletedProcess(args, 0, stdout='', stderr='')
+
+                work = self.root / target
+                with patch.object(COPR.platform, 'machine', return_value='x86_64') as machine, \
+                        patch.object(COPR, 'run', side_effect=capture), \
+                        patch.dict(os.environ, {'GOARCH': 'ppc64le', 'GOAMD64': 'v4',
+                                                'GO386': 'softfloat', 'GORISCV64': 'rva23u64',
+                                                'GOPPC64': 'power10'}):
+                    COPR.build(self.root, 'v1.2.3', 'extended', work, target)
+                    machine.assert_not_called()
+                metadata = json.loads((work / 'build.json').read_text())
+                self.assertEqual(arch, metadata['architecture'])
+                for _, env in commands:
+                    self.assertEqual(arch, env['GOARCH'])
+                    self.assertEqual('v1', env['GOAMD64'])
+                    self.assertEqual('sse2' if arch == '386' else '', env['GO386'])
+                    self.assertEqual('rva20u64' if arch == 'riscv64' else '', env['GORISCV64'])
+                    self.assertEqual('power8' if arch == 'ppc64le' else '', env['GOPPC64'])
+                application = next(args for args, _ in commands if args[:2] == ['sh', './build.sh'])
+                self.assertIn('--arch=' + arch, application)
+                stager = next(args for args, _ in commands if args[0].endswith('/package-linux'))
+                self.assertIn('--arch=' + arch, stager)
+
+    def test_cli_passes_rpm_target_to_build_and_check(self):
+        for phase in ('build', 'check'):
+            with self.subTest(phase=phase), \
+                    patch.object(COPR, phase) as action, \
+                    patch.object(COPR, 'ROOT', self.root), \
+                    patch('sys.argv', ['copr-build.py', phase, '--version', 'v1.2.3',
+                                       '--edition', 'extended', '--rpm-arch', 'i686',
+                                       '--work', str(self.root / 'work')]):
+                COPR.main()
+                action.assert_called_once_with(
+                    self.root, 'v1.2.3', 'extended', (self.root / 'work').resolve(), 'i686')
+
     def test_bootstrap_has_no_tool_download_or_archive_extraction_path(self):
         script = (PACKAGES / 'copr-build.py').read_text()
         for token in ('urllib', 'urlopen', 'extractall', 'go.dev/dl', 'go install'):
@@ -114,6 +162,28 @@ class CoprPackagesTest(TestCase):
             with self.assertRaisesRegex(ValueError, 'differs'):
                 COPR.check(self.root, 'v1.2.3', 'extended', work)
 
+    def test_check_uses_rpm_target_instead_of_kernel_architecture(self):
+        for target, arch in [('i686', '386'), ('riscv64', 'riscv64'),
+                             ('ppc64le', 'ppc64le'), ('s390x', 's390x')]:
+            with self.subTest(target=target):
+                work = self.root / target
+                installed = work / 'payload/usr/bin/bifroest'
+                installed.parent.mkdir(parents=True)
+                installed.write_bytes(b'own COPR executable')
+                (work / 'bifroest').write_bytes(installed.read_bytes())
+                metadata = {'version': 'v1.2.3', 'edition': 'extended',
+                            'architecture': arch, 'revision': 'a' * 40}
+                (work / 'build.json').write_text(json.dumps(metadata))
+                with patch.object(COPR.platform, 'machine', return_value='x86_64') as machine, \
+                        patch.object(COPR, 'run', return_value=subprocess.CompletedProcess(
+                            [], 0, 'Bifroest v1.2.3', '')):
+                    COPR.check(self.root, 'v1.2.3', 'extended', work, target)
+                    machine.assert_not_called()
+                    metadata['architecture'] = 'amd64'
+                    (work / 'build.json').write_text(json.dumps(metadata))
+                    with self.assertRaisesRegex(ValueError, 'metadata mismatch'):
+                        COPR.check(self.root, 'v1.2.3', 'extended', work, target)
+
     def test_spec_requires_module_minimum_and_reuses_passive_service_hooks(self):
         spec = (PACKAGES / 'bifroest.spec').read_text()
         self.assertIn('%global upstream_version @UPSTREAM_VERSION@\n', spec)
@@ -122,7 +192,9 @@ class CoprPackagesTest(TestCase):
         self.assertIn('BuildRequires:  golang >= ' + minimum + '\n', spec)
         self.assertIn('Name:           bifroest\n', spec)
         self.assertIn('Conflicts:      bifroest-extended\n', spec)
-        self.assertIn('ExclusiveArch:  x86_64 aarch64', spec)
+        architectures = re.search(r'^ExclusiveArch:\s+(.+)$', spec, re.M)[1].split()
+        self.assertEqual(['i386', 'i686', 'x86_64', 'x86_64_v2', 'aarch64',
+                          'riscv64', 'ppc64le', 's390x'], architectures)
         name = 'bifroest-source-with-webui-bundle.tzst'
         self.assertIn('/releases/download/%{upstream_tag}/' + name, spec)
         self.assertIn('$2 == "' + name + '"', spec)
@@ -133,3 +205,13 @@ class CoprPackagesTest(TestCase):
             self.assertIn(section + ' -f %{_builddir}/bifroest-%{version}/contrib/packages/linux/' + hook, spec)
         self.assertIn('--enabled=false --start=false', (PACKAGES / 'postinstall').read_text())
         self.assertNotIn('systemd_postun_with_restart', spec)
+
+    def test_spec_selects_parallel_python_for_el9_without_lowering_its_minimum(self):
+        spec = (PACKAGES / 'bifroest.spec').read_text()
+        self.assertRegex(spec, r'%if 0%\{\?rhel\} == 9\n%global bifroest_python python3\.12\n'
+                               r'%else\n%global bifroest_python python3\n%endif')
+        self.assertIn('BuildRequires:  (python3 >= 3.12 or python3.12 >= 3.12)\n', spec)
+        for phase in ('build', 'check'):
+            self.assertIn('%{bifroest_python} contrib/packages/linux/copr-build.py ' + phase, spec)
+        self.assertEqual(2, spec.count('--rpm-arch "%{_target_cpu}"'))
+        self.assertNotIn('python3 contrib/packages/linux/copr-build.py', spec)

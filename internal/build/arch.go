@@ -57,9 +57,11 @@ func GetArchDetails(a sys.Arch) ArchDetails {
 }
 
 type ArchDetails struct {
-	i386  string
-	arm   string
-	amd64 string
+	i386       string
+	arm        string
+	amd64      string
+	ppc64      string
+	nativeOnly bool
 
 	os map[sys.Os]archOsDetails
 }
@@ -83,6 +85,9 @@ func (this ArchDetails) setToEnv(o sys.Os, a sys.Arch, assumedGoos sys.Os, assum
 	}
 	if v := this.amd64; v != "" {
 		env.SetEnv("GOAMD64", v)
+	}
+	if v := this.ppc64; v != "" {
+		env.SetEnv("GOPPC64", v)
 	}
 
 	osDetails.setToEnv(o, a, assumedGoos, assumedGoarch, env)
@@ -153,6 +158,12 @@ var (
 		}},
 		sys.ArchRiscV64: {os: map[sys.Os]archOsDetails{
 			sys.OsLinux: {fromImage: fromDefaultLinux},
+		}},
+		sys.ArchPpc64le: {ppc64: "power8", nativeOnly: true, os: map[sys.Os]archOsDetails{
+			sys.OsLinux: {},
+		}},
+		sys.ArchS390x: {nativeOnly: true, os: map[sys.Os]archOsDetails{
+			sys.OsLinux: {},
 		}},
 	}
 )

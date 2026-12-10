@@ -129,6 +129,16 @@ rpmkeys --checksig /fixture/build-tools/*.rpm
 # the Bifroest package operations below execute their real scriptlets normally.
 rpm -U --nodeps --noscripts --notriggers /fixture/build-tools/*.rpm
 mkdir -p /fixture/BUILD /fixture/BUILDROOT /fixture/RPMS /fixture/SRPMS
+# Query real RPM macro expansion, including EL9's parallel Python selection.
+for rhel in 0 9 10; do
+    python=python3
+    if [ "$rhel" = 9 ]; then python=python3.12; fi
+    rpmspec -q --buildrequires --define "rhel $rhel" /fixture/SPECS/1.2.3.spec > "/fixture/buildrequires-$rhel"
+    grep -Fx '(python3 >= 3.12 or python3.12 >= 3.12)' "/fixture/buildrequires-$rhel"
+    rpmspec -P --define "rhel $rhel" /fixture/SPECS/1.2.3.spec > "/fixture/parsed-$rhel.spec"
+    grep -F "$python contrib/packages/linux/copr-build.py build" "/fixture/parsed-$rhel.spec"
+    grep -F "$python contrib/packages/linux/copr-build.py check" "/fixture/parsed-$rhel.spec"
+done
 for version in 1.2.3-beta1 1.2.3; do
     cp "/fixture/SOURCES/$version/bifroest-source-with-webui-bundle.tzst" /fixture/SOURCES/bifroest-source-with-webui-bundle.tzst
     cp "/fixture/SOURCES/checksums-$version" /fixture/SOURCES/bifroest-checksums.txt
@@ -144,6 +154,7 @@ rpm -qp --requires "$first" | grep -qx authselect
 rpm -qp --scripts "$first" | grep -q -- '--enabled=false --start=false'
 test "$(find /fixture/SRPMS -name 'bifroest-1.2.3~beta1-*.src.rpm' | wc -l)" = 1
 test "$(find /fixture/SRPMS -name 'bifroest-1.2.3-*.src.rpm' | wc -l)" = 1
+rpm -qp --requires /fixture/SRPMS/bifroest-1.2.3-*.src.rpm | grep -Fx '(python3 >= 3.12 or python3.12 >= 3.12)'
 rpm -i --nodeps "$first"
 test "$(stat -c '%a:%u:%g' /usr/bin/bifroest)" = 755:0:0
 test "$(stat -c '%a:%u:%g' /etc/engity/bifroest/configuration.yaml)" = 640:0:0
@@ -162,6 +173,16 @@ test ! -e /usr/bin/bifroest
 test ! -e /usr/lib/systemd/system/bifroest.service
 grep -q '# keep my configuration' /etc/engity/bifroest/configuration.yaml.rpmsave
 grep -q '# keep my PAM policy' /etc/pam.d/bifroest.rpmsave
+# These RPM targets label only a tiny shell fixture, not a cross-built product.
+for target in i386 i686 x86_64_v2 riscv64 ppc64le s390x; do
+    rpmspec -P --target "$target" /fixture/SPECS/1.2.3.spec > "/fixture/parsed-$target.spec"
+    grep -F -- "--rpm-arch \"$target\"" "/fixture/parsed-$target.spec"
+    rpmbuild -bb --nodeps --target "$target" --define '_topdir /fixture' --define '_smp_build_ncpus 1' /fixture/SPECS/1.2.3.spec
+    variant=$(find "/fixture/RPMS/$target" -name 'bifroest-1.2.3-*.rpm')
+    test "$(rpm -qp --qf '%{ARCH}' "$variant")" = "$target"
+    rpm -qp --requires "$variant" | grep -qx authselect
+    rpm -qp --configfiles "$variant" | grep -qx /etc/pam.d/bifroest
+done
 `
 	if err := os.WriteFile(filepath.Join(root, "check.sh"), []byte(script), 0644); err != nil {
 		t.Fatal(err)

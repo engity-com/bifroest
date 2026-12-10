@@ -2,6 +2,7 @@ package main
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -18,5 +19,14 @@ func TestCompleteSourceBundleDefaultFilenameDoesNotDependOnVersion(t *testing.T)
 	options := prepareOptions{version: "v1.1.1", output: custom}
 	if actual := options.archiveFilename(root); actual != custom {
 		t.Fatalf("explicit output changed: got %q, want %q", actual, custom)
+	}
+}
+
+func TestAcquisitionEnvironmentDropsProductPowerVariant(t *testing.T) {
+	t.Setenv("GOPPC64", "power10")
+	for _, entry := range acquisitionEnvironment(t.TempDir()) {
+		if strings.HasPrefix(entry, "GOPPC64=") {
+			t.Fatal("product CPU tuning leaked into source acquisition", entry)
+		}
 	}
 }
