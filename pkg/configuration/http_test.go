@@ -290,9 +290,8 @@ flows:
 func TestHttpReferenceExamplesParseWithoutFilesystemOrNetworkAccess(t *testing.T) {
 	contents, err := os.ReadFile("../../docs/reference/connection/http/index.md")
 	require.NoError(t, err)
-	exampleSection := strings.SplitN(string(contents), "## Examples", 2)
-	require.Len(t, exampleSection, 2)
-	examples := regexp.MustCompile("(?s)### ([^\n]+)\n.*?```yaml\n(.*?)\n```").FindAllStringSubmatch(exampleSection[1], -1)
+	exampleSection := referenceSection(t, string(contents), "## Examples {#examples}\n", "## Compatibility {#compatibility}")
+	examples := regexp.MustCompile("(?ms)^### ([^\n]+) \\{#[^\n{}]+\\}\n.*?^```yaml\n(.*?)\n^```$").FindAllStringSubmatch(exampleSection, -1)
 	headings := []string{"HTTPS with ACME", "SSH tunnels only", "Behind a reverse proxy"}
 	require.Len(t, examples, len(headings))
 	for index, example := range examples {

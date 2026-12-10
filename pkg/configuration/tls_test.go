@@ -442,9 +442,8 @@ func TestTLSWithoutDefaultRequiresAnExplicitListenerDefinitionOrReference(t *tes
 func TestTLSReferenceExamplesParseWithoutIO(t *testing.T) {
 	contents, err := os.ReadFile("../../docs/reference/transports/tls/index.md")
 	require.NoError(t, err)
-	sections := strings.SplitN(string(contents), "## Examples\n", 2)
-	require.Len(t, sections, 2)
-	examples := regexp.MustCompile("(?s)```yaml\n(.*?)\n```").FindAllStringSubmatch(sections[1], -1)
+	section := referenceSection(t, string(contents), "## Examples {#examples}\n", "## Compatibility {#compatibility}")
+	examples := regexp.MustCompile("(?ms)^```yaml\n(.*?)\n^```$").FindAllStringSubmatch(section, -1)
 	require.Len(t, examples, 5)
 	for index, example := range examples {
 		var conf Configuration
@@ -466,9 +465,8 @@ func TestTLSReferenceExamplesParseWithoutIO(t *testing.T) {
 func TestTLSReferenceDefaultCertificateExamplesSupplyCompletePairs(t *testing.T) {
 	contents, err := os.ReadFile("../../docs/reference/transports/tls/index.md")
 	require.NoError(t, err)
-	property := strings.SplitN(string(contents), `<<property("certificates",`, 2)[1]
-	property = strings.SplitN(property, `<<property("dummy",`, 2)[0]
-	examples := regexp.MustCompile("(?s)```yaml\n(.*?)\n```").FindAllStringSubmatch(property, -1)
+	property := referenceSection(t, string(contents), `{{% property name="certificates" `, `{{% property name="dummy" `)
+	examples := regexp.MustCompile("(?ms)^```yaml\n(.*?)\n^```$").FindAllStringSubmatch(property, -1)
 	require.Len(t, examples, 3)
 	for _, example := range examples {
 		var definition Tls

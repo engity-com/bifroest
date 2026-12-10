@@ -7,7 +7,6 @@ import (
 	"encoding/pem"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -18,6 +17,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	networkingv1 "k8s.io/api/networking/v1"
 
+	"github.com/engity-com/bifroest/internal/docexample"
 	"github.com/engity-com/bifroest/pkg/configuration"
 )
 
@@ -25,11 +25,8 @@ func documentedChartValues(t *testing.T, page, title string) string {
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "docs", filepath.FromSlash(page)))
 	require.NoError(t, err)
-	text := strings.ReplaceAll(string(raw), "\r\n", "\n")
-	_, remaining, found := strings.Cut(text, "```yaml title=\""+title+"\"\n")
-	require.True(t, found, "missing documented example %q in %s", title, page)
-	block, _, found := strings.Cut(remaining, "```")
-	require.True(t, found, "unclosed documented example %q in %s", title, page)
+	block, found := docexample.TitledCodeBlock(string(raw), "yaml", title)
+	require.True(t, found, "missing or unclosed documented example %q in %s", title, page)
 	return block
 }
 

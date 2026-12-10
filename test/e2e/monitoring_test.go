@@ -21,7 +21,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -31,6 +30,7 @@ import (
 	"github.com/stretchr/testify/require"
 	gossh "golang.org/x/crypto/ssh"
 
+	"github.com/engity-com/bifroest/internal/docexample"
 	bfcrypto "github.com/engity-com/bifroest/pkg/crypto"
 )
 
@@ -346,7 +346,7 @@ func monitoringGuideRules(t *testing.T, root string) string {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(root, "docs", "guides", "monitoring.md"))
 	require.NoError(t, err)
-	match := regexp.MustCompile("(?s)```yaml title=\"Prometheus alert rules\"\\n(.*?)\\n```").FindSubmatch(data)
-	require.Len(t, match, 2, "test the documented rules, never a hand-maintained copy")
-	return string(match[1])
+	rules, found := docexample.TitledCodeBlock(string(data), "yaml", "Prometheus alert rules")
+	require.True(t, found, "test the documented rules, never a hand-maintained copy")
+	return rules
 }

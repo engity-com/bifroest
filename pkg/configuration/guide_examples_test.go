@@ -223,13 +223,10 @@ func TestSamlReferenceConfigurations(t *testing.T) {
 	require.NoError(t, err)
 	markdown := string(raw)
 	base := "http:\n  enabled: true\n  domains: [gateway.example.org]\n  addresses: [':443']\n  tls: {dummy: true}\n"
-	authorization := firstGuideYAML(t, markdown)
-	_, groupExample, found := strings.Cut(markdown, "### Group-based access\n")
-	require.True(t, found)
-	_, inlineExample, found := strings.Cut(markdown, "### Inline IdP metadata\n")
-	require.True(t, found)
-	_, directExample, found := strings.Cut(markdown, "### Direct IdP settings\n")
-	require.True(t, found)
+	authorization := firstGuideYAML(t, referenceSection(t, markdown, "### Browser SSO {#browser-sso}\n", "##"))
+	groupExample := referenceSection(t, markdown, "### Group-based access {#group-based-access}\n", "##")
+	inlineExample := referenceSection(t, markdown, "### Inline IdP metadata {#inline-idp-metadata}\n", "##")
+	directExample := referenceSection(t, markdown, "### Direct IdP settings {#direct-idp-settings}\n", "##")
 	for _, example := range []struct {
 		name, source, groups string
 	}{
@@ -250,6 +247,18 @@ func TestSamlReferenceConfigurations(t *testing.T) {
 			require.Equal(t, RememberMeForbidden, conf.Flows[0].Authorization.RememberMePolicy())
 		})
 	}
+}
+
+// referenceSection selects a source section bounded by two Markdown lines.
+// The end marker may be a prefix, for example "##" for the next heading.
+func referenceSection(t *testing.T, markdown, start, end string) string {
+	t.Helper()
+	markdown = strings.ReplaceAll(markdown, "\r\n", "\n")
+	_, body, found := strings.Cut(markdown, "\n"+start)
+	require.True(t, found, "missing section start %q", start)
+	section, _, found := strings.Cut("\n"+body, "\n"+end)
+	require.True(t, found, "missing section end %q after %q", end, start)
+	return section
 }
 
 func firstGuideYAML(t *testing.T, markdown string) string {
