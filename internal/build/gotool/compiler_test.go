@@ -9,9 +9,9 @@ import (
 )
 
 type compilerLicenseFixture struct {
-	compiler           Compiler
-	project, relocated string
-	text               []byte
+	compiler                          Compiler
+	project, relocated, documentation string
+	text                              []byte
 }
 
 func newCompilerLicenseFixture(t *testing.T) compilerLicenseFixture {
@@ -22,10 +22,11 @@ func newCompilerLicenseFixture(t *testing.T) compilerLicenseFixture {
 	}
 	root := t.TempDir()
 	fixture := compilerLicenseFixture{
-		compiler:  Compiler{Version: "go1.26.9+fedora", Root: filepath.Join(root, "usr", "lib", "golang")},
-		project:   filepath.Join(root, "project"),
-		relocated: filepath.Join(root, "usr", "share", "licenses", "golang", "LICENSE"),
-		text:      text,
+		compiler:      Compiler{Version: "go1.26.9+fedora", Root: filepath.Join(root, "usr", "lib", "golang")},
+		project:       filepath.Join(root, "project"),
+		relocated:     filepath.Join(root, "usr", "share", "licenses", "golang", "LICENSE"),
+		documentation: filepath.Join(root, "usr", "share", "doc", "golang", "LICENSE"),
+		text:          text,
 	}
 	if err := os.MkdirAll(fixture.compiler.Root, 0755); err != nil {
 		t.Fatal(err)
@@ -59,21 +60,26 @@ func writeCompilerLicenseFixture(t *testing.T, name string, raw []byte) {
 	}
 }
 
-func TestCompilerLicenseSupportsUpstreamAndFedoraLayouts(t *testing.T) {
-	for _, layout := range []string{"upstream", "upstream-custom", "fedora", "fedora-symlinked-root"} {
+func TestCompilerLicenseSupportsUpstreamAndDistributionLayouts(t *testing.T) {
+	for _, layout := range []string{"upstream", "upstream-custom", "fedora", "fedora-symlinked-root", "el9", "el9-symlinked-root"} {
 		t.Run(layout, func(t *testing.T) {
 			fixture := newCompilerLicenseFixture(t)
 			wantSource := fixture.relocated
-			writeCompilerLicenseFixture(t, fixture.relocated, fixture.text)
 			if layout == "upstream-custom" {
 				fixture.compiler.Root = filepath.Join(t.TempDir(), "custom-sdk")
 			}
 			switch layout {
 			case "upstream", "upstream-custom":
 				wantSource = filepath.Join(fixture.compiler.Root, "LICENSE")
-				writeCompilerLicenseFixture(t, wantSource, fixture.text)
 				writeCompilerLicenseFixture(t, fixture.relocated, []byte("do not replace the selected SDK's license\n"))
-			case "fedora-symlinked-root":
+			case "el9", "el9-symlinked-root":
+				wantSource = fixture.documentation
+			}
+			writeCompilerLicenseFixture(t, wantSource, fixture.text)
+			if !strings.HasPrefix(layout, "el9") {
+				writeCompilerLicenseFixture(t, fixture.documentation, []byte("do not replace higher-priority license evidence\n"))
+			}
+			if strings.HasSuffix(layout, "-symlinked-root") {
 				alias := filepath.Join(t.TempDir(), "selected-go")
 				if err := os.Symlink(fixture.compiler.Root, alias); err != nil {
 					t.Skipf("symlinks unavailable: %v", err)
@@ -95,7 +101,7 @@ func TestCompilerLicenseSupportsUpstreamAndFedoraLayouts(t *testing.T) {
 			if err != nil || !bytes.Equal(actual, fixture.text) {
 				t.Fatal("original license text was not preserved", err)
 			}
-			if strings.HasPrefix(layout, "fedora") {
+			if strings.HasPrefix(layout, "fedora") || strings.HasPrefix(layout, "el9") {
 				if _, err := os.Lstat(filepath.Join(fixture.compiler.Root, "LICENSE")); !os.IsNotExist(err) {
 					t.Fatal("license discovery must not modify the compiler installation", err)
 				}
@@ -109,16 +115,20 @@ func TestCompilerLicenseNeverFallsBackFromChangedOrBrokenEvidence(t *testing.T) 
 		t.Run("skip-pins="+skip, func(t *testing.T) {
 			t.Setenv("BIFROEST_SKIP_TOOL_VERSION_CHECKS", skip)
 			for _, test := range []struct {
-				name, sdk, packaged string
-				unrelated           bool
+				name, sdk, packaged, documentation string
+				unrelated                          bool
 			}{
 				{name: "missing"},
-				{name: "changed-packaged", packaged: "changed"},
-				{name: "changed-sdk", sdk: "changed", packaged: "reviewed"},
-				{name: "sdk-directory", sdk: "directory", packaged: "reviewed"},
-				{name: "dangling-sdk-symlink", sdk: "dangling", packaged: "reviewed"},
-				{name: "packaged-directory", packaged: "directory"},
-				{name: "unrelated-sdk", packaged: "reviewed", unrelated: true},
+				{name: "changed-packaged", packaged: "changed", documentation: "reviewed"},
+				{name: "changed-sdk", sdk: "changed", packaged: "reviewed", documentation: "reviewed"},
+				{name: "sdk-directory", sdk: "directory", packaged: "reviewed", documentation: "reviewed"},
+				{name: "dangling-sdk-symlink", sdk: "dangling", packaged: "reviewed", documentation: "reviewed"},
+				{name: "packaged-directory", packaged: "directory", documentation: "reviewed"},
+				{name: "dangling-packaged-symlink", packaged: "dangling", documentation: "reviewed"},
+				{name: "changed-documentation", documentation: "changed"},
+				{name: "documentation-directory", documentation: "directory"},
+				{name: "dangling-documentation-symlink", documentation: "dangling"},
+				{name: "unrelated-sdk", packaged: "reviewed", documentation: "reviewed", unrelated: true},
 			} {
 				t.Run(test.name, func(t *testing.T) {
 					fixture := newCompilerLicenseFixture(t)
@@ -130,7 +140,8 @@ func TestCompilerLicenseNeverFallsBackFromChangedOrBrokenEvidence(t *testing.T) 
 					}
 					for filename, kind := range map[string]string{
 						filepath.Join(fixture.compiler.Root, "LICENSE"): test.sdk,
-						fixture.relocated: test.packaged,
+						fixture.relocated:     test.packaged,
+						fixture.documentation: test.documentation,
 					} {
 						switch kind {
 						case "reviewed":
@@ -142,6 +153,9 @@ func TestCompilerLicenseNeverFallsBackFromChangedOrBrokenEvidence(t *testing.T) 
 								t.Fatal(err)
 							}
 						case "dangling":
+							if err := os.MkdirAll(filepath.Dir(filename), 0755); err != nil {
+								t.Fatal(err)
+							}
 							if err := os.Symlink("missing-original-license", filename); err != nil {
 								t.Skipf("symlinks unavailable: %v", err)
 							}
