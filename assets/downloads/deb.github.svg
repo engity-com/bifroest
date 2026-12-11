@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" role="img" aria-label="DEB package">
+  <title>DEB package</title>
+  <desc>A package box and vector-drawn DEB lettering identify a software package.</desc>
+  <style>
+    svg:root { color: #0969da; }
+    @media (prefers-color-scheme: dark) {
+      svg:root { color: #4493f8; }
+    }
+  </style>
+  <!-- Modified from Google Material Symbols inventory_2: resized and labelled. -->
+  <g class="package" transform="translate(4.8 14) scale(.015)">
+    <path d="M200-80q-33 0-56.5-23.5T120-160v-451q-18-11-29-28.5T80-680v-120q0-33 23.5-56.5T160-880h640q33 0 56.5 23.5T880-800v120q0 23-11 40.5T840-611v451q0 33-23.5 56.5T760-80H200Zm0-520v440h560v-440H200Zm-40-80h640v-120H160v120Zm200 280h240v-80H360v80Zm120 20Z"/>
+  </g>
+  <g class="format" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3 15h2a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H3Z"/>
+    <path d="M14 15h-4v7h4m-4-3.5h3"/>
+    <path d="M17 22v-7h2a1.75 1.75 0 0 1 0 3.5h-2m2 0a1.75 1.75 0 0 1 0 3.5h-2"/>
+  </g>
+</svg>

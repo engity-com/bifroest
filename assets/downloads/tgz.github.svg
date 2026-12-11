@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" role="img" aria-label="TGZ archive">
+  <title>TGZ archive</title>
+  <desc>A zipped folder and vector-drawn TGZ lettering identify a compressed archive.</desc>
+  <style>
+    svg:root { color: #0969da; }
+    @media (prefers-color-scheme: dark) {
+      svg:root { color: #4493f8; }
+    }
+  </style>
+  <!-- Modified from Google Material Symbols folder_zip: resized and labelled. -->
+  <g class="archive" transform="translate(4 15.5) scale(.016666667)">
+    <path d="M640-480v-80h80v80h-80Zm0 80h-80v-80h80v80Zm0 80v-80h80v80h-80ZM447-640l-80-80H160v480h400v-80h80v80h160v-400H640v80h-80v-80H447ZM160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h240l80 80h320q33 0 56.5 23.5T880-640v400q0 33-23.5 56.5T800-160H160Zm0-80v-480 480Z"/>
+  </g>
+  <g class="format" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3 15h4m-2 0v7"/>
+    <path d="M14 15h-4v7h4v-3.5h-2"/>
+    <path d="M17 15h4l-4 7h4"/>
+  </g>
+</svg>
