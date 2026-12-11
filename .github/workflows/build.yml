@@ -138,7 +138,7 @@ jobs:
           profile: ${{ env.BIFROEST_BUNDLE_PROFILE }}
 
       - name: Install MISE
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with: &mise-options
           version: 2026.10.17
           # Go is the only global installer prerequisite; other tools are task-owned.
@@ -285,7 +285,7 @@ jobs:
           profile: ${{ env.BIFROEST_BUNDLE_PROFILE }}
 
       - name: Install MISE
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with: *mise-options
 
       - name: Cache Go
@@ -380,7 +380,7 @@ jobs:
           profile: ${{ env.BIFROEST_BUNDLE_PROFILE }}
 
       - name: Install MISE
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with: *mise-options
 
       - name: Cache Go modules for browser proof helpers
@@ -447,7 +447,7 @@ jobs:
           profile: ${{ env.BIFROEST_BUNDLE_PROFILE }}
 
       - name: Install MISE
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with: *mise-options
 
       - name: Reuse static core Go builds without new shard snapshots
@@ -528,7 +528,7 @@ jobs:
           profile: ${{ env.BIFROEST_BUNDLE_PROFILE }}
 
       - name: Install MISE
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with: *mise-options
 
       - name: Cache Go
@@ -611,7 +611,7 @@ jobs:
           profile: ${{ env.BIFROEST_BUNDLE_PROFILE }}
 
       - name: Install MISE
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with: *mise-options
 
       - name: Cache Go
@@ -680,7 +680,7 @@ jobs:
           profile: ${{ env.BIFROEST_BUNDLE_PROFILE }}
 
       - name: Install MISE
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with: *mise-options
 
       - name: Cache Go
@@ -740,7 +740,7 @@ jobs:
           profile: ${{ env.BIFROEST_BUNDLE_PROFILE }}
 
       - name: Install MISE
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with: *mise-options
 
       - name: Cache Go
@@ -803,7 +803,7 @@ jobs:
           profile: ${{ env.BIFROEST_BUNDLE_PROFILE }}
 
       - name: Install MISE
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with: *mise-options
 
       - name: Cache Go
@@ -887,7 +887,7 @@ jobs:
           profile: ${{ env.BIFROEST_BUNDLE_PROFILE }}
 
       - name: Install MISE
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with: *mise-options
 
       - name: Cache Go
@@ -955,7 +955,7 @@ jobs:
           profile: ${{ env.BIFROEST_BUNDLE_PROFILE }}
 
       - name: Install MISE
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with: *mise-options
 
       - name: Cache Go
@@ -1015,7 +1015,7 @@ jobs:
           profile: ${{ env.BIFROEST_BUNDLE_PROFILE }}
 
       - name: Install MISE
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with: *mise-options
 
       - name: Cache Go
@@ -1103,7 +1103,7 @@ jobs:
         run: git config --global --add safe.directory "$(pwd)"
 
       - name: Install MISE
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with: *mise-options
 
       - name: Cache Go
@@ -1164,7 +1164,7 @@ jobs:
           bundle: ${{ needs.source-bundle.outputs.metadata }}
           profile: ${{ env.BIFROEST_BUNDLE_PROFILE }}
       - name: Install MISE
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with: *mise-options
       - name: Check native package install, update and removal in disposable containers
         run: mise run test:packages:linux:lifecycle
@@ -1225,7 +1225,7 @@ jobs:
           restore-keys: images-dependencies
 
       - name: Install MISE
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with: *mise-options
 
       - name: Cache Go
@@ -1382,7 +1382,7 @@ jobs:
 
       - name: Install MISE
         if: *finalize-packages
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with: *mise-options
 
       - name: Cache Go
