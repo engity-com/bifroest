@@ -2,6 +2,7 @@ package binary
 
 import (
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -54,4 +55,45 @@ func TestSnapshotDefaultsResolveIdenticallyForCompilationAndLicenseCollection(t 
 	request.ModuleMode = "readonly"
 	require.Equal(t, "readonly", request.EffectiveModuleMode(), "explicit caller intent is retained")
 	require.Equal(t, "-mod=readonly", request.Environment()["GOFLAGS"])
+}
+
+func TestLinuxExtendedEnablesGNUFeaturesWithoutReplacingCompilerFlags(t *testing.T) {
+	for _, inherited := range []string{"", `-DLOCAL_POLICY=1 -I"/custom SDK/include"`} {
+		t.Run(inherited, func(t *testing.T) {
+			t.Setenv("CGO_CPPFLAGS", inherited)
+			t.Setenv("CGO_CFLAGS", "-O2 -g")
+			t.Setenv("CGO_LDFLAGS", "-Wl,--as-needed")
+			for _, arch := range []sys.Arch{
+				sys.Arch386, sys.ArchAmd64, sys.ArchArmV7, sys.ArchArm64,
+				sys.ArchRiscV64, sys.ArchPpc64le, sys.ArchS390x,
+			} {
+				request := BuildRequest{
+					Platform:         build.Platform{Os: sys.OsLinux, Arch: arch, Edition: sys.EditionExtended},
+					AssumedBuildOs:   sys.OsLinux,
+					AssumedBuildArch: arch,
+				}
+				env := request.Environment()
+				require.Equal(t, "1", env["CGO_ENABLED"])
+				require.Equal(t, strings.TrimSpace(inherited+" -D_GNU_SOURCE"), env["CGO_CPPFLAGS"])
+				require.Equal(t, "-O2 -g", env["CGO_CFLAGS"])
+				require.Equal(t, "-Wl,--as-needed", env["CGO_LDFLAGS"])
+			}
+			require.Equal(t, inherited, os.Getenv("CGO_CPPFLAGS"), "do not change the process environment")
+		})
+	}
+}
+
+func TestGNUFeatureFlagsAreScopedToLinuxExtended(t *testing.T) {
+	t.Setenv("CGO_CPPFLAGS", "-DLOCAL_POLICY=1")
+	for _, platform := range []build.Platform{
+		{Os: sys.OsLinux, Arch: sys.ArchAmd64, Edition: sys.EditionGeneric},
+		{Os: sys.OsDarwin, Arch: sys.ArchArm64, Edition: sys.EditionGeneric},
+		{Os: sys.OsWindows, Arch: sys.ArchAmd64, Edition: sys.EditionGeneric},
+	} {
+		t.Run(platform.String(), func(t *testing.T) {
+			env := (BuildRequest{Platform: platform}).Environment()
+			require.Equal(t, "-DLOCAL_POLICY=1", env["CGO_CPPFLAGS"])
+			require.Equal(t, "0", env["CGO_ENABLED"])
+		})
+	}
 }

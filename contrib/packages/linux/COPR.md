@@ -217,6 +217,9 @@ and `sudo dnf install bifroest`. There is no edition-specific package to select.
   metadata; release compiler metadata is not copied into the COPR inventory.
 - Native Linux Extended builds use the host C compiler and PAM headers, including
   ARM64-on-ARM64. Known cross-compiler rules remain separate from native support.
+- Linux Extended builds append `-D_GNU_SOURCE` to `CGO_CPPFLAGS`, preserving
+  distributor flags. This exposes PAM's `RTLD_NEXT` use with strict C99 and
+  glibc 2.34 headers; Generic, macOS and Windows builds are unchanged.
 - `-trimpath` remains enabled. Since Go omits linker arguments from trimpath
   build information, staging checks the actual `version --long=true` output
   for exact version, revision, edition, platform and Go values instead. Execution
@@ -236,6 +239,9 @@ and `sudo dnf install bifroest`. There is no edition-specific package to select.
   must not be presented as inventories of these different, COPR-signed RPMs.
 
 Run `mise run test:packages:copr` for small, network-free fixture tests.
+`mise run test:build:pam:el9` prepares GCC/PAM packages from distribution
+repositories in a pinned AlmaLinux 9 container, then compiles only the selected
+PAM dependency and a tiny caller with network access disabled.
 The RPM/SRPM lifecycle test uses a tiny fixture builder, not the product. A
 complete corrected custom-source/product build still needs validation in COPR. Keep Fedora/COPR's
 license requirements in mind for every bundled component and build tool.
