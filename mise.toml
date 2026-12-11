@@ -406,6 +406,20 @@ raw = true
 raw_args = true
 run = "go run ./cmd/build copr submit"
 
+[tasks."release:winget:prepare"]
+tools = { go = "{{ vars.tool_version_go }}", komac = "{{ vars.tool_version_komac }}" }
+description = "Prepare and validate WinGet manifests from a published Bifröst release."
+raw = true
+raw_args = true
+run = "go run ./cmd/build winget prepare"
+
+[tasks."release:winget:submit"]
+tools = { go = "{{ vars.tool_version_go }}" }
+description = "Open a WinGet pull request with prepared manifests as engity-bot."
+raw = true
+raw_args = true
+run = "go run ./cmd/build winget submit"
+
 [tasks."build:web"]
 tools = { go = "{{ vars.tool_version_go }}", bun = "{{ vars.tool_version_bun }}" }
 dir = "web"
@@ -467,6 +481,7 @@ stylua = "aqua:JohnnyMorganz/StyLua"
 luacheck = "github:lunarmodules/luacheck"
 syft = "aqua:anchore/syft"
 nfpm = "aqua:goreleaser/nfpm"
+komac = "github:russellbanks/Komac"
 sevenzip = "aqua:ip7z/7zip"
 helm = "aqua:helm/helm"
 wix = "dotnet:wix"

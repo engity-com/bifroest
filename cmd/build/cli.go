@@ -228,7 +228,7 @@ func runBuildCLI(ctx context.Context, b *base, args []string) error {
 				})).CreateParseAndExecute(ctx, nil, args...)
 	}
 	local := mode == "build" || mode == "package"
-	special := local || mode == "release-description" || mode == "copr" || mode == "inspect-msi" || mode == "browser-licenses"
+	special := local || mode == "release-description" || mode == "copr" || mode == "winget" || mode == "inspect-msi" || mode == "browser-licenses"
 	app := cli.NewApplication[*rootCLIOptions]("build", "Build and release Bifröst.").
 		WithErrorHandlerEnabled(false).
 		WithCreateOptionsHandler(func(context.Context) (*rootCLIOptions, error) {
@@ -262,6 +262,8 @@ func runBuildCLI(ctx context.Context, b *base, args []string) error {
 		app.WithCommand(releaseDescriptionCommand(b.repo))
 	case mode == "copr":
 		app.WithCommand(coprCommand())
+	case mode == "winget":
+		app.WithCommand(wingetCommand(b.repo))
 	case mode == "browser-licenses":
 		type options struct {
 			Package string `flag:"package" required:"true"`

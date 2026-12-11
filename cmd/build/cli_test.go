@@ -15,7 +15,7 @@ func TestBuildCLIHelpIsAvailableWithoutCredentials(t *testing.T) {
 	for _, args := range [][]string{
 		{"--help"}, {"build", "--help"}, {"build-binary", "--help"},
 		{"release-description", "preview", "--help"}, {"build-binary-single", "--help"},
-		{"copr", "submit", "--help"},
+		{"copr", "submit", "--help"}, {"winget", "prepare", "--help"}, {"winget", "submit", "--help"},
 	} {
 		t.Run(args[0], func(t *testing.T) {
 			require.NoError(t, runBuildCLI(t.Context(), newBase(), args))
@@ -50,6 +50,16 @@ func TestCoprCommandRequiresIdentityAndHasNoSecretFlag(t *testing.T) {
 	} {
 		require.Error(t, runBuildCLI(t.Context(), newBase(), args))
 	}
+}
+
+func TestWinGetSubmitRequiresItsOwnToken(t *testing.T) {
+	t.Setenv("WINGET_PAT", "")
+	t.Setenv("GITHUB_TOKEN", "ordinary-workflow-token")
+	t.Setenv("GH_TOKEN", "personal-token")
+	err := runBuildCLI(t.Context(), newBase(), []string{
+		"winget", "submit", "--tag", "v1.2.3", "--manifests", t.TempDir(),
+	})
+	require.ErrorContains(t, err, "set WINGET_PAT")
 }
 
 func TestHistoricSingleBuildKeepsLoggingFlagsWithoutReleaseOptions(t *testing.T) {
