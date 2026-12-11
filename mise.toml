@@ -73,6 +73,18 @@ tools = { python = "{{ vars.tool_version_python }}" }
 env.BIFROEST_TEST_NATIVE_PAM = "1"
 run = "python -m unittest discover -s test -p 'test_pam_profiles.py'"
 
+[tasks."test:build:pam:el9"]
+description = "Prepare EL9 GCC/PAM tools, then compile only the selected PAM dependency offline; no product/frontend build."
+tools = { go = "{{ vars.tool_version_go }}", docker_cli = "{{ vars.tool_version_docker_cli }}" }
+env.BIFROEST_TEST_PAM_EL9_RUNTIME = "docker"
+run = "go test -p=1 -count=1 -timeout=8m -run '^TestEL9PAMDependencyProbe$' ./internal/build/binary"
+
+[tasks."build:packages:copr:local"]
+description = "Verify this commit's prepared PR-CI source archive, then build a local-only SRPM/RPM with Mock; no release or upload."
+tools = { python = "{{ vars.tool_version_python }}" }
+raw_args = true
+run = "python contrib/packages/linux/copr-local.py"
+
 [tasks."install:web:browser"]
 tools = { bun = "{{ vars.tool_version_bun }}" }
 dir = "web"

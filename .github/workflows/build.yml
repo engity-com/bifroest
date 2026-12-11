@@ -1172,6 +1172,8 @@ jobs:
         run: mise run test:packages:pam
       - name: Check COPR bootstrap and shared package staging without product builds
         run: mise run test:packages:copr
+      - name: Compile the PAM dependency in EL9 without product or frontend builds
+        run: mise run test:build:pam:el9
 
   assemble:
     name: Assemble packages

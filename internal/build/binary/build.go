@@ -174,6 +174,11 @@ func (this BuildRequest) Environment() sys.EnvVars {
 		result.SetCanonical("GOPROXY", "off", "GOSUMDB", "off", "GOTOOLCHAIN", "local")
 	}
 	this.Platform.SetToEnv(this.assumedBuildOs(), this.assumedBuildArch(), result)
+	if this.Platform.Os == sys.OsLinux && this.Platform.Edition == sys.EditionExtended {
+		// PAM uses RTLD_NEXT with -std=c99; older glibc headers expose
+		// it only with GNU features enabled. Preserve distributor flags.
+		result.SetCanonical("CGO_CPPFLAGS", strings.TrimSpace(result["CGO_CPPFLAGS"]+" -D_GNU_SOURCE"))
+	}
 	if len(this.Tags) > 0 {
 		result.SetCanonical("GOFLAGS", flags+" -tags="+strings.Join(this.Tags, ","))
 	}

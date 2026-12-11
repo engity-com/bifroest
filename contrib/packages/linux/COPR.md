@@ -53,6 +53,56 @@ no submission command or alternate payload CLI.
 The repository Spec is a **template**. Do not submit its raw URL through
 **New Build → URLs**: the URL's Git tag does not set RPM macros.
 
+## Full local RPM validation without a release
+
+On a native Fedora/Mock host, from a **clean, committed PR checkout**, run:
+
+```sh
+python3 contrib/packages/linux/copr-local.py --chroot alma+epel-9-x86_64
+```
+
+The equivalent managed-tool entry point is
+`mise run build:packages:copr:local -- --chroot alma+epel-9-x86_64`.
+Host prerequisites are Python 3.12+, `git`, authenticated `gh`, `zstd`,
+`mock` and its `mock-core-configs` (normally pulled in by `copr-rpmbuild`).
+Run as your normal user; Mock may request administrative authorization.
+Do not run the whole helper with `sudo`, which loses your GitHub login.
+
+The helper only reads GitHub; it never submits a build or publishes a package.
+It selects the latest PR CI run for **exactly HEAD** in this repository and
+requires its prepared `bifroest-source-with-webui-bundle.tzst` artifact. Wait
+for that run's **Browser assets and inventory** job if it is not available yet;
+there is no automatic waiting, dispatch or fallback to an older release.
+The artifact is retained for seven days. No local frontend build is needed.
+
+Before reading archive contents, the helper verifies the artifact's declared
+size and GitHub SHA-256. It then streams and hashes every archive member, rejects
+links/unlisted source files, checks all committed source bytes/modes against
+HEAD's Git blobs and verifies the prepared UI's input/asset inventory. The
+original archive and its metadata are **not rewritten**. A PR merge revision
+may differ from HEAD; it is retained only when the complete project tree matches.
+
+The separate generated Spec uses `0.0.0-0.local.<epoch>.<source-revision>` and
+passes explicit `--local` to the shared build/check helper. This permits clean
+CI development versions **only for that opt-in path**; ordinary COPR remains
+release-only. Source cleanliness, offline/vendor operation, Go/Python minimums,
+ELF checks, original licenses, payload checks and service hooks are unchanged.
+Local test packages are unsigned and must not be published.
+
+Mock prepares distribution dependencies normally, then runs the full native
+Extended build and `%check` without build-network access. It uses a fresh,
+private root and never installs Bifröst on the host. Native AlmaLinux 9 with or
+without EPEL is supported; an x86_64 host does not emulate aarch64.
+
+Every invocation keeps its sources, Spec, configuration, provenance, SRPM, RPMs
+and logs under a new `var/copr-local/<head>-<unique>/` directory. Final build
+logs are under `rpm-result/`. `--prepare-only` performs download/verification
+and writes the local inputs **without invoking Mock or compiling the product**.
+The helper's normal unit tests are part of `mise run test:packages:copr`.
+For an additional small real EL9 Spec/SRPM/RPM fixture (not the product), run
+`BIFROEST_TEST_COPR_LOCAL_RUNTIME=podman python3 -m unittest discover -s test -p 'test_copr_local.py'`
+in Bash, or set that variable with your shell's native syntax.
+
 ## One-time COPR setup
 
 These are administrator actions, not actions performed by the release workflow.
@@ -217,6 +267,9 @@ and `sudo dnf install bifroest`. There is no edition-specific package to select.
   metadata; release compiler metadata is not copied into the COPR inventory.
 - Native Linux Extended builds use the host C compiler and PAM headers, including
   ARM64-on-ARM64. Known cross-compiler rules remain separate from native support.
+- Linux Extended builds append `-D_GNU_SOURCE` to `CGO_CPPFLAGS`, preserving
+  distributor flags. This exposes PAM's `RTLD_NEXT` use with strict C99 and
+  glibc 2.34 headers; Generic, macOS and Windows builds are unchanged.
 - `-trimpath` remains enabled. Since Go omits linker arguments from trimpath
   build information, staging checks the actual `version --long=true` output
   for exact version, revision, edition, platform and Go values instead. Execution
@@ -236,6 +289,9 @@ and `sudo dnf install bifroest`. There is no edition-specific package to select.
   must not be presented as inventories of these different, COPR-signed RPMs.
 
 Run `mise run test:packages:copr` for small, network-free fixture tests.
+`mise run test:build:pam:el9` prepares GCC/PAM packages from distribution
+repositories in a pinned AlmaLinux 9 container, then compiles only the selected
+PAM dependency and a tiny caller with network access disabled.
 The RPM/SRPM lifecycle test uses a tiny fixture builder, not the product. A
 complete corrected custom-source/product build still needs validation in COPR. Keep Fedora/COPR's
 license requirements in mind for every bundled component and build tool.
