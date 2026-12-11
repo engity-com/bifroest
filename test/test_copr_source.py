@@ -190,10 +190,40 @@ class CoprSourceTest(TestCase):
         self.assertEqual(self.spec.decode().replace('@UPSTREAM_VERSION@', '1.2.3'),
                          (result / 'bifroest.spec').read_text())
 
+    def test_prepare_accepts_verified_manifest_with_the_size_of_v1_1_3(self):
+        if not shutil.which('zstd') or not shutil.which('tar'):
+            self.skipTest('tar and zstd are required for the archive fixture')
+        files = self.files()
+        # v1.1.3's valid inventory exceeded the old 16 MiB limit by 5,328 bytes.
+        # JSON whitespace keeps the fixture cheap to compress and parse.
+        size = 16 * 1024 * 1024 + 5328
+        files['source-bundle.json'] += b'\n' * (size - len(files['source-bundle.json']))
+        tar = self.root / 'input.tar'
+        with tarfile.open(tar, 'w') as archive:
+            for name, raw in files.items():
+                info = tarfile.TarInfo(name)
+                info.size = len(raw)
+                archive.addfile(info, io.BytesIO(raw))
+        compressed = subprocess.check_output(['zstd', '-q', '-c', str(tar)])
+        self.payload['sourceSHA256'] = hashlib.sha256(compressed).hexdigest()
+
+        def download(args, **kwargs):
+            Path(args[args.index('--output') + 1]).write_bytes(compressed)
+
+        with patch.object(COPR.subprocess, 'run', side_effect=download):
+            COPR.prepare(self.payload, self.root / 'results')
+        result = self.root / 'results'
+        self.assertEqual(compressed, (result / COPR.SOURCE).read_bytes())
+        self.assertEqual(files, COPR.bundle_metadata(result / COPR.SOURCE))
+        self.assertEqual(self.spec.decode().replace('@UPSTREAM_VERSION@', '1.2.3'),
+                         (result / 'bifroest.spec').read_text())
+        self.assertFalse((result / 'contrib').exists())
+
     def test_real_tar_zstd_reader_never_extracts_and_rejects_bad_metadata(self):
         if not shutil.which('zstd') or not shutil.which('tar'):
             self.skipTest('tar and zstd are required for the archive fixture')
-        for bad in ['none', 'duplicate', 'symlink', 'missing', 'oversized', 'truncated']:
+        for bad in ['none', 'duplicate', 'symlink', 'missing', 'oversized',
+                    'oversized_manifest', 'truncated']:
             with self.subTest(member=bad):
                 tar = self.root / 'source.tar'
                 with tarfile.open(tar, 'w') as archive:
@@ -207,6 +237,8 @@ class CoprSourceTest(TestCase):
                         else:
                             if bad == 'oversized' and name == COPR.SPEC:
                                 raw = b'x' * (256 * 1024 + 1)
+                            if bad == 'oversized_manifest' and name == 'source-bundle.json':
+                                raw = b' ' * (64 * 1024 * 1024 + 1)
                             info.size = len(raw)
                             archive.addfile(info, io.BytesIO(raw))
                             if bad == 'duplicate' and name == COPR.SPEC:
@@ -217,8 +249,14 @@ class CoprSourceTest(TestCase):
                 if bad == 'none':
                     self.assertEqual(self.files(), COPR.bundle_metadata(bundle))
                 else:
-                    with self.assertRaises(ValueError):
+                    with self.assertRaises(ValueError) as error:
                         COPR.render_spec(COPR.bundle_metadata(bundle), self.payload)
+                    if bad in ('oversized', 'oversized_manifest'):
+                        name, limit = (COPR.SPEC, 256 * 1024) if bad == 'oversized' else (
+                            'source-bundle.json', 64 * 1024 * 1024)
+                        self.assertIn(name, str(error.exception))
+                        self.assertIn('read=' + str(limit + 1), str(error.exception))
+                        self.assertIn('limit=' + str(limit), str(error.exception))
                 self.assertFalse((self.root / 'contrib').exists())
 
     def test_copr_protocol_reads_bounded_hook_payload_and_resultdir(self):

@@ -49,12 +49,12 @@ def download(payload, archive):
 
 def bundle_metadata(archive):
     result = {}
-    for name, maximum in [('source-bundle.json', 16 * 1024 * 1024), (SPEC, 256 * 1024)]:
+    for name, maximum in [('source-bundle.json', 64 * 1024 * 1024), (SPEC, 256 * 1024)]:
         with subprocess.Popen(['tar', '--zstd', '-xOf', str(archive), '--', name], stdout=subprocess.PIPE) as process:
             try:
                 raw = process.stdout.read(maximum + 1)
                 if len(raw) > maximum or process.wait(timeout=60):
-                    raise ValueError('invalid archive metadata')
+                    raise ValueError(f'invalid {name}: read={len(raw)}, limit={maximum}')
                 result[name] = raw
             finally:
                 if process.poll() is None:
