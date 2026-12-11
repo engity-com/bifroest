@@ -221,11 +221,11 @@ and `sudo dnf install bifroest`. There is no edition-specific package to select.
   build information, staging checks the actual `version --long=true` output
   for exact version, revision, edition, platform and Go values instead. Execution
   time/output are bounded; native ELF/PAM and compiler inventory checks still run.
-- The original Go license comes from `GOROOT/LICENSE`. For Fedora's
-  `<prefix>/lib/golang` SDK layout, a missing SDK notice is resolved at
-  `<prefix>/share/licenses/golang/LICENSE` instead (normally
-  `/usr/share/licenses/golang/LICENSE`). The selected SDK is not modified;
-  changed or broken existing notices are never hidden by this fallback.
+- The original Go license comes from `GOROOT/LICENSE`. For the resolved
+  `<prefix>/lib/golang` SDK layout, a missing SDK notice is resolved under the
+  same prefix: first `share/licenses/golang/LICENSE` (Fedora), then
+  `share/doc/golang/LICENSE` (EL9). The selected SDK is not modified; changed
+  or broken existing notices are never hidden by a lower-priority fallback.
   The license text must still match the reviewed BSD notice byte for byte.
 - Existing file policy, license collection, systemd rendering and service hooks
   are shared with release packaging. Installation does not enable/start a service.

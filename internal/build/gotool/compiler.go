@@ -81,13 +81,22 @@ func (c Compiler) licenseSource() (string, error) {
 	}
 	source := filepath.Join(root, "LICENSE")
 	if _, err := os.Lstat(source); err != nil {
-		// Fedora relocates the notice from <prefix>/lib/golang to
-		// <prefix>/share/licenses/golang. Tie that lookup to the selected,
-		// resolved SDK, never to another Go installation on the host.
+		// Fedora uses share/licenses/golang; EL9 uses share/doc/golang.
+		// Tie both paths to the selected, resolved <prefix>/lib/golang
+		// SDK, never to another Go installation on the host.
 		if !os.IsNotExist(err) || filepath.Base(root) != "golang" || filepath.Base(filepath.Dir(root)) != "lib" {
 			return "", err
 		}
-		source = filepath.Join(filepath.Dir(filepath.Dir(root)), "share", "licenses", "golang", "LICENSE")
+		for _, directory := range []string{"licenses", "doc"} {
+			source = filepath.Join(filepath.Dir(filepath.Dir(root)), "share", directory, "golang", "LICENSE")
+			if _, err := os.Lstat(source); err != nil {
+				if os.IsNotExist(err) {
+					continue
+				}
+				return "", err
+			}
+			break
+		}
 	}
 	// A present but broken SDK notice must fail, not fall back to another file.
 	return filepath.EvalSymlinks(source)
