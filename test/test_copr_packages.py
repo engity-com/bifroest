@@ -64,6 +64,23 @@ class CoprPackagesTest(TestCase):
                 COPR.build(self.root, 'v1.2.3', 'extended', self.root / 'work')
             run.assert_not_called()
 
+    def test_local_mode_only_allows_development_versions_not_dirty_or_unprepared_inputs(self):
+        self.snapshot['version'] = 'pr-815'
+        self.save_snapshot()
+        with self.assertRaisesRegex(ValueError, 'fixed release tag'):
+            COPR.release_bundle(self.root, 'pr-815')
+        self.assertEqual(self.snapshot, COPR.release_bundle(self.root, 'pr-815', local=True))
+        for key, value in [('dirty', True), ('variant', ''), ('parentSHA256', 'bad'),
+                           ('version', 'other')]:
+            with self.subTest(key=key), patch.dict(self.snapshot, {key: value}):
+                self.save_snapshot()
+                with self.assertRaises(ValueError):
+                    COPR.release_bundle(self.root, 'pr-815', local=True)
+        self.snapshot['version'] = 'pr-815\n%evil'
+        self.save_snapshot()
+        with self.assertRaises(ValueError):
+            COPR.release_bundle(self.root, self.snapshot['version'], local=True)
+
     def test_build_uses_native_go_and_the_existing_offline_entry_point(self):
         commands = []
 
@@ -139,6 +156,32 @@ class CoprPackagesTest(TestCase):
                 COPR.main()
                 action.assert_called_once_with(
                     self.root, 'v1.2.3', 'extended', (self.root / 'work').resolve(), 'i686')
+
+    def test_local_cli_opt_in_is_explicit_for_both_phases(self):
+        for phase in ('build', 'check'):
+            with self.subTest(phase=phase), patch.object(COPR, phase) as action, \
+                    patch.object(COPR, 'ROOT', self.root), \
+                    patch('sys.argv', ['copr-build.py', phase, '--local', '--version', 'pr-815',
+                                       '--edition', 'extended', '--rpm-arch', 'x86_64',
+                                       '--work', str(self.root / 'work')]):
+                COPR.main()
+                action.assert_called_once_with(
+                    self.root, 'pr-815', 'extended', (self.root / 'work').resolve(), 'x86_64', local=True)
+
+    def test_local_build_keeps_the_offline_pipeline_and_marks_its_vendor(self):
+        self.snapshot['version'] = 'pr-815'
+        self.save_snapshot()
+        with patch.object(COPR, 'run') as run:
+            COPR.build(self.root, 'pr-815', 'extended', self.root / 'local-work',
+                       'x86_64', local=True)
+        calls = run.call_args_list
+        self.assertEqual(['go', 'run', './cmd/source-bundle', 'verify', '--profile=all'], calls[0].args[0])
+        application = next(call for call in calls if call.args[0][:2] == ['sh', './build.sh'])
+        self.assertIn('--vendor=Engity GmbH (local Mock test)', application.args[0])
+        for call in calls:
+            self.assertEqual('off', call.args[2]['GOPROXY'])
+            self.assertEqual('off', call.args[2]['GOSUMDB'])
+            self.assertEqual('local', call.args[2]['GOTOOLCHAIN'])
 
     def test_bootstrap_has_no_tool_download_or_archive_extraction_path(self):
         script = (PACKAGES / 'copr-build.py').read_text()

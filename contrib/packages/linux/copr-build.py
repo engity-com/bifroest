@@ -13,6 +13,7 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[3]
 RELEASE = re.compile(r'^v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-(?:alpha|beta)[1-9][0-9]*)?$')
+LOCAL_VERSION = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$')
 RPM_ARCHITECTURES = {
     'i386': '386', 'i686': '386',
     'x86_64': 'amd64', 'x86_64_v2': 'amd64',
@@ -34,8 +35,8 @@ def run(args, root, env=None, capture=False):
                           text=True, capture_output=capture)
 
 
-def release_bundle(root, version):
-    if not RELEASE.fullmatch(version):
+def release_bundle(root, version, local=False):
+    if not RELEASE.fullmatch(version) and not (local and LOCAL_VERSION.fullmatch(version)):
         raise ValueError('a fixed release tag is required')
     snapshot = json.loads((root / 'source-bundle.json').read_text(encoding='utf-8'))
     if snapshot.get('schemaVersion') != 1 or snapshot.get('dirty') is not False or \
@@ -48,10 +49,10 @@ def release_bundle(root, version):
     return snapshot
 
 
-def build(root, version, edition, work, rpm_arch=None):
+def build(root, version, edition, work, rpm_arch=None, local=False):
     if edition != 'extended':
         raise ValueError('COPR supports Extended only')
-    snapshot = release_bundle(root, version)
+    snapshot = release_bundle(root, version, local)
     arch = architecture(rpm_arch)
     work.mkdir(parents=True, exist_ok=False)
     binaries = work / 'bin'
@@ -77,8 +78,9 @@ def build(root, version, edition, work, rpm_arch=None):
     executable = work / 'bifroest'
     # build.sh selects the Go-only WebUI finalizer from the bundle metadata.
     # go-licenses is compiled from its own vendor tree; no tools are fetched.
+    vendor = 'Engity GmbH (local Mock test)' if local else 'Engity GmbH (COPR)'
     run(['sh', './build.sh', '--os=linux', '--arch=' + arch, '--edition=' + edition,
-         '--vendor=Engity GmbH (COPR)', '--output=' + str(executable)], root, env)
+         '--vendor=' + vendor, '--output=' + str(executable)], root, env)
     run([stager, '--root=' + str(root), '--binary=' + str(executable), '--arch=' + arch,
          '--edition=' + edition, '--output=' + str(work / 'payload')], root, env)
     (work / 'build.json').write_text(json.dumps({
@@ -87,8 +89,8 @@ def build(root, version, edition, work, rpm_arch=None):
     }, indent=2) + '\n', encoding='utf-8')
 
 
-def check(root, version, edition, work, rpm_arch=None):
-    snapshot = release_bundle(root, version)
+def check(root, version, edition, work, rpm_arch=None, local=False):
+    snapshot = release_bundle(root, version, local)
     metadata = json.loads((work / 'build.json').read_text(encoding='utf-8'))
     expected = {'version': version, 'edition': edition,
                 'architecture': architecture(rpm_arch), 'revision': snapshot['revision']}
@@ -113,9 +115,14 @@ def main():
         # A 32-bit buildroot can run on a 64-bit kernel; uname is not its ABI.
         command.add_argument('--rpm-arch', choices=RPM_ARCHITECTURES, required=True)
         command.add_argument('--work', type=Path, required=True)
+        command.add_argument('--local', action='store_true',
+                             help='Allow a clean CI development version for a local-only RPM test.')
     options = parser.parse_args()
     action = build if options.command == 'build' else check
-    action(ROOT, options.version, options.edition, options.work.resolve(), options.rpm_arch)
+    if options.local:
+        action(ROOT, options.version, options.edition, options.work.resolve(), options.rpm_arch, local=True)
+    else:
+        action(ROOT, options.version, options.edition, options.work.resolve(), options.rpm_arch)
 
 
 if __name__ == '__main__':

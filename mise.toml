@@ -79,6 +79,12 @@ tools = { go = "{{ vars.tool_version_go }}", docker_cli = "{{ vars.tool_version_
 env.BIFROEST_TEST_PAM_EL9_RUNTIME = "docker"
 run = "go test -p=1 -count=1 -timeout=8m -run '^TestEL9PAMDependencyProbe$' ./internal/build/binary"
 
+[tasks."build:packages:copr:local"]
+description = "Verify this commit's prepared PR-CI source archive, then build a local-only SRPM/RPM with Mock; no release or upload."
+tools = { python = "{{ vars.tool_version_python }}" }
+raw_args = true
+run = "python contrib/packages/linux/copr-local.py"
+
 [tasks."install:web:browser"]
 tools = { bun = "{{ vars.tool_version_bun }}" }
 dir = "web"
