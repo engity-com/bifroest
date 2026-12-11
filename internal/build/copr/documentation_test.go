@@ -16,6 +16,8 @@ func TestBuildTargetDocumentationCoversNativeArchitecturesAndEL9Python(t *testin
 		"python3.12", "go.mod", "i386", "i686", "riscv64",
 		"rocky-10", "Debian release build image",
 		"ppc64le", "s390x", "release artifact pipeline",
+		"amazonlinux-2023", "opensuse-leap-16.0", "pam-suse", "pam-config",
+		"share/doc/packages/go/<major.minor>/LICENSE",
 	} {
 		require.Contains(t, string(raw), token)
 	}

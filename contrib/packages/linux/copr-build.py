@@ -49,10 +49,20 @@ def release_bundle(root, version, local=False):
     return snapshot
 
 
-def build(root, version, edition, work, rpm_arch=None, local=False):
+def pam_profile(root, family):
+    if family not in ('redhat', 'suse'):
+        raise ValueError('unsupported native RPM PAM family')
+    profile = root / ('contrib/packages/linux/pam-' + family)
+    if not profile.is_file():
+        raise ValueError('selected native RPM PAM profile is missing: ' + family)
+    return profile
+
+
+def build(root, version, edition, work, rpm_arch=None, local=False, pam_family='redhat'):
     if edition != 'extended':
         raise ValueError('COPR supports Extended only')
     snapshot = release_bundle(root, version, local)
+    pam_profile(root, pam_family)
     arch = architecture(rpm_arch)
     work.mkdir(parents=True, exist_ok=False)
     binaries = work / 'bin'
@@ -82,24 +92,30 @@ def build(root, version, edition, work, rpm_arch=None, local=False):
     run(['sh', './build.sh', '--os=linux', '--arch=' + arch, '--edition=' + edition,
          '--vendor=' + vendor, '--output=' + str(executable)], root, env)
     run([stager, '--root=' + str(root), '--binary=' + str(executable), '--arch=' + arch,
-         '--edition=' + edition, '--output=' + str(work / 'payload')], root, env)
+         '--edition=' + edition, '--pam-family=' + pam_family,
+         '--output=' + str(work / 'payload')], root, env)
     (work / 'build.json').write_text(json.dumps({
         'version': version, 'edition': edition, 'architecture': arch,
-        'revision': snapshot['revision'],
+        'revision': snapshot['revision'], 'pamFamily': pam_family,
     }, indent=2) + '\n', encoding='utf-8')
 
 
-def check(root, version, edition, work, rpm_arch=None, local=False):
+def check(root, version, edition, work, rpm_arch=None, local=False, pam_family='redhat'):
     snapshot = release_bundle(root, version, local)
+    profile = pam_profile(root, pam_family)
     metadata = json.loads((work / 'build.json').read_text(encoding='utf-8'))
     expected = {'version': version, 'edition': edition,
-                'architecture': architecture(rpm_arch), 'revision': snapshot['revision']}
+                'architecture': architecture(rpm_arch), 'revision': snapshot['revision'],
+                'pamFamily': pam_family}
     if metadata != expected:
         raise ValueError('COPR build metadata mismatch')
     binary, installed = work / 'bifroest', work / 'payload/usr/bin/bifroest'
     with binary.open('rb') as original, installed.open('rb') as staged:
         if hashlib.file_digest(original, 'sha256').digest() != hashlib.file_digest(staged, 'sha256').digest():
             raise ValueError('staged executable differs from the compiled executable')
+    with profile.open('rb') as original, (work / 'payload/etc/pam.d/bifroest').open('rb') as staged:
+        if hashlib.file_digest(original, 'sha256').digest() != hashlib.file_digest(staged, 'sha256').digest():
+            raise ValueError('staged PAM profile differs from the selected RPM family')
     result = run([binary, 'version'], root, capture=True)
     if version not in result.stdout + result.stderr:
         raise ValueError('compiled version does not match the source bundle')
@@ -117,12 +133,11 @@ def main():
         command.add_argument('--work', type=Path, required=True)
         command.add_argument('--local', action='store_true',
                              help='Allow a clean CI development version for a local-only RPM test.')
+        command.add_argument('--pam-family', choices=('redhat', 'suse'), default='redhat')
     options = parser.parse_args()
     action = build if options.command == 'build' else check
-    if options.local:
-        action(ROOT, options.version, options.edition, options.work.resolve(), options.rpm_arch, local=True)
-    else:
-        action(ROOT, options.version, options.edition, options.work.resolve(), options.rpm_arch)
+    action(ROOT, options.version, options.edition, options.work.resolve(), options.rpm_arch,
+           local=options.local, pam_family=options.pam_family)
 
 
 if __name__ == '__main__':

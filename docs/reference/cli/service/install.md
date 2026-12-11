@@ -31,7 +31,7 @@ Service name:
 Linux only. `auto` reuses the saved manager or detects the active init system. Select explicitly for offline installation.
 
 {{% flag name="serviceScope" typeJSON="{\"title\":\"system | user\"}" idPrefix="service-install-" heading="3" defaultJSON="\"system\"" %}}
-Linux only. `system` requires root; `user` manages the current user's service without elevation. See [user-service prerequisites](../../../setup/linux.md#named-instances-and-user-services).
+Linux only. `system` requires root; `user` manages the current user's service without elevation.
 
 {{% flag name="serviceDirectory" typeJSON="{\"title\":\"File Path\"}" idPrefix="service-install-" heading="3" defaultJSON="\"<backend and scope specific>\"" %}}
 Linux only. Unit/init-script directory; the executable stays in place.

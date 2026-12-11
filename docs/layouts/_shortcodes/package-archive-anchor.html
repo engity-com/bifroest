@@ -1,0 +1,9 @@
+{{- /* With native packages, archives occupy a second tab group and need their
+      old deep-link anchor. Archive-only releases and the development fallback
+      already provide that anchor themselves. */ -}}
+{{- $release := .Page.Site.Params.bifroest_release -}}
+{{- $packages := where ($release.packages | default (slice)) "os" (.Get "os") -}}
+{{- $format := .Get "format" -}}
+{{- $archives := where $packages "file_format" $format -}}
+{{- $native := where $packages "file_format" "in" (slice "deb" "rpm" "archlinux" "apk") -}}
+{{- if and $archives $native -}}<a id="package-{{ $format }}"></a>{{- end -}}

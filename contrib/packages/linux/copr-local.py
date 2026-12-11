@@ -24,6 +24,12 @@ MAX_ARCHIVE = 512 * 1024 * 1024
 HEX40 = re.compile(r'[0-9a-f]{40}')
 HEX64 = re.compile(r'[0-9a-f]{64}')
 VERSION = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]{0,127}')
+NATIVE_CHROOTS = {
+    'almalinux-9': ('x86_64', 'aarch64', 'ppc64le', 's390x'),
+    'alma+epel-9': ('x86_64', 'aarch64', 'ppc64le', 's390x'),
+    'amazonlinux-2023': ('x86_64', 'aarch64'),
+    'opensuse-leap-16.0': ('x86_64', 'aarch64', 'ppc64le', 's390x'),
+}
 
 
 def json_object(raw):
@@ -252,10 +258,10 @@ def local_spec(original, snapshot):
 def native_chroot(chroot):
     machine = platform.machine()
     if machine not in ('x86_64', 'aarch64', 'ppc64le', 's390x'):
-        raise ValueError('a native EL9-supported Linux architecture is required')
-    allowed = [family + '-' + machine for family in ('almalinux-9', 'alma+epel-9')]
+        raise ValueError('a supported native Linux architecture is required')
+    allowed = [family + '-' + machine for family, arches in NATIVE_CHROOTS.items() if machine in arches]
     if chroot not in allowed:
-        raise ValueError('choose a native EL9 chroot: ' + ', '.join(allowed))
+        raise ValueError('choose a supported native chroot: ' + ', '.join(allowed))
     return chroot
 
 

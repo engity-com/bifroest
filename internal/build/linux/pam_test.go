@@ -82,6 +82,7 @@ func TestPamProfilesDelegateBothAuthenticationAndAccountPolicy(t *testing.T) {
 	for family, rules := range map[string][]string{
 		"debian":    {"auth       include      common-auth", "account    include      common-account"},
 		"redhat":    {"auth       substack     password-auth", "auth       include      postlogin", "account    include      password-auth"},
+		"suse":      {"auth       include      common-auth", "account    include      common-account"},
 		"archlinux": {"auth       include      system-remote-login", "account    include      system-remote-login"},
 	} {
 		raw, err := os.ReadFile(filepath.Join("../../../contrib/packages/linux", "pam-"+family))
@@ -93,5 +94,42 @@ func TestPamProfilesDelegateBothAuthenticationAndAccountPolicy(t *testing.T) {
 				t.Fatal(family, rule)
 			}
 		}
+	}
+}
+
+func TestNativeRPMSelectsItsReviewedPAMFamilyWithoutChangingPortableDefaults(t *testing.T) {
+	for _, family := range []string{"redhat", "suse"} {
+		profile, err := RPMPAMProfileContent(family, "../../..")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if filepath.Base(profile.Source) != "pam-"+family || profile.Target != "/"+PAMProfilePath ||
+			profile.Type != "config|noreplace" || profile.Info.Mode != 0644 {
+			t.Fatal("incorrect native PAM policy", profile)
+		}
+		raw, err := os.ReadFile(profile.Source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, required := range []string{"account    required     pam_nologin.so",
+			"password   required     pam_deny.so", "session    required     pam_deny.so"} {
+			if !strings.Contains(string(raw), required) {
+				t.Fatal("missing policy", required)
+			}
+		}
+		for _, forbidden := range []string{"pam_unix.so", "pam_permit.so", "nullok", "sshd"} {
+			if strings.Contains(string(raw), forbidden) {
+				t.Fatal("policy bypasses the administrator's stack", forbidden)
+			}
+		}
+	}
+	for _, family := range []string{"", "debian", "opensuse", "../suse"} {
+		if _, err := RPMPAMProfileContent(family, "."); err == nil {
+			t.Fatal("unreviewed RPM family accepted", family)
+		}
+	}
+	profile, err := PAMProfileContent("rpm", "../../..")
+	if err != nil || filepath.Base(profile.Source) != "pam-redhat" {
+		t.Fatal("portable RPM default changed", profile, err)
 	}
 }

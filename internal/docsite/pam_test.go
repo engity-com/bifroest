@@ -61,7 +61,7 @@ func checkPAMDocumentation(t *testing.T, directory string) {
 
 func TestPackagedPAMPoliciesKeepSystemPolicy(t *testing.T) {
 	const root = "../.."
-	for _, family := range []string{"debian", "redhat", "archlinux"} {
+	for _, family := range []string{"debian", "redhat", "suse", "archlinux"} {
 		policy := readOutput(t, root, "contrib/packages/linux/pam-"+family)
 		for _, rule := range []string{"account    required     pam_nologin.so", "password   required     pam_deny.so", "session    required     pam_deny.so"} {
 			if !strings.Contains(policy, rule) {
@@ -74,7 +74,7 @@ func TestPackagedPAMPoliciesKeepSystemPolicy(t *testing.T) {
 	}
 	for file, required := range map[string][]string{
 		"contrib/packages/linux/bifroest.spec": {"Requires:       authselect\n"},
-		"cmd/package-linux/main.go":            {`if *edition == "extended"`, `PAMProfileContent("rpm", *root)`},
+		"cmd/package-linux/main.go":            {`if *edition == "extended"`, `RPMPAMProfileContent(*pamFamily, *root)`},
 		".github/workflows/build.yml":          {"run: mise run test:packages:pam"},
 	} {
 		text := readOutput(t, root, file)

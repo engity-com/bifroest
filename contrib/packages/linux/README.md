@@ -24,11 +24,11 @@ Hooks call `bifroest service install --enabled=false --start=false` with the exp
 
 Linux Extended defaults to `pamService: bifroest`; macOS retains `sshd`.
 The package installs only its own PAM policy, never rewrites central stacks or
-runs `authselect`, and never reads `/etc/os-release` to select a login policy.
+runs `authselect`/`pam-config`, and never reads `/etc/os-release` to select a login policy.
 All profiles enforce `pam_nologin` during the account phase (including
 password-based resumption); unused password-change/session phases deny access.
 Generic/APK and TGZ do not install a PAM profile. Manual/TGZ users must provision
-one of `pam-debian`, `pam-redhat` or `pam-archlinux` explicitly and protect their
+one of `pam-debian`, `pam-redhat`, `pam-suse` or `pam-archlinux` explicitly and protect their
 existing policy. Missing profiles warn during authorizer initialization and
 are diagnosed after native PAM failures with a rate-limited server ERROR.
 PAM's result is authoritative, including its system `other` fallback, which

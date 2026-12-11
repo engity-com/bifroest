@@ -56,7 +56,7 @@ class PamProfileTest(TestCase):
         policy = policy.replace('pam_nologin.so', 'pam_nologin.so file=' + str(nologin))
         if profile_exists:
             (directory / 'bifroest').write_text(policy)
-        if family == 'debian':
+        if family in ('debian', 'suse'):
             (directory / 'common-auth').write_text('auth required ' + auth + '\n')
             (directory / 'common-account').write_text('account required ' + account + '\n')
         else:
@@ -81,7 +81,7 @@ class PamProfileTest(TestCase):
         return handle
 
     def test_authentication_and_account_policy_are_both_applied(self):
-        for family in ('debian', 'redhat', 'archlinux'):
+        for family in ('debian', 'redhat', 'suse', 'archlinux'):
             with self.subTest(family=family):
                 handle = self.transaction(family)
                 self.assertEqual(0, self.pam.pam_authenticate(handle, 0))
@@ -93,13 +93,13 @@ class PamProfileTest(TestCase):
                 self.assertNotEqual(0, self.pam.pam_acct_mgmt(handle, 0))
 
     def test_account_only_resumption_respects_nologin(self):
-        for family in ('debian', 'redhat', 'archlinux'):
+        for family in ('debian', 'redhat', 'suse', 'archlinux'):
             with self.subTest(family=family):
                 handle = self.transaction(family, maintenance=True)
                 self.assertNotEqual(0, self.pam.pam_acct_mgmt(handle, 0))
 
     def test_unsupported_password_and_session_phases_do_not_use_other(self):
-        for family in ('debian', 'redhat', 'archlinux'):
+        for family in ('debian', 'redhat', 'suse', 'archlinux'):
             with self.subTest(family=family):
                 handle = self.transaction(family)
                 self.assertNotEqual(0, self.pam.pam_chauthtok(handle, 0))

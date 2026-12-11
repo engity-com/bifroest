@@ -20,7 +20,7 @@ Updating an existing installation? Read the [upgrade notes](upgrade.md) first. F
 | [Docker/OCI](docker.md) | Run Bifröst with your container runtime, mounted configuration and durable storage. |
 | [GitHub Actions](github-actions.md) | Download verified archives and add the executable to `PATH` in a workflow job. |
 | [Kubernetes/Helm](kubernetes.md) | Operate Bifröst in an existing cluster with persistent volumes and enforced NetworkPolicy. |
-| [Linux](linux.md) | Install DEB, RPM, Arch or Alpine APK packages, or use a TGZ archive. Choose Extended for PAM; Alpine is Generic-only. |
+| [Linux](linux.md) | Install native Extended RPMs from COPR, download DEB/RPM/Arch/Alpine APK packages, or use a TGZ archive. Alpine is Generic-only. |
 | [macOS](macos.md) | Install with a PKG wizard on Apple Silicon or Intel, or extract a TGZ archive and manage the service yourself. |
 | [Windows](windows.md) | Install with an MSI wizard, or extract a ZIP package and manage the service yourself. |
 

@@ -13,9 +13,22 @@ func TestInvalidStagingRequestsFailWithoutBuilding(t *testing.T) {
 	for _, args := range [][]string{
 		{}, {"--edition=extended"}, {"--binary=x", "--output=y", "--arch=unknown", "--edition=generic"},
 		{"--publish"}, {"--binary=x", "--output=y", "--arch=amd64", "--edition=extended", "extra"},
+		{"--binary=x", "--output=y", "--arch=amd64", "--edition=extended", "--pam-family=../suse"},
 	} {
 		if err := run(args); err == nil {
 			t.Fatal(args)
+		}
+	}
+}
+
+func TestReviewedNativePAMFamiliesReachSnapshotValidation(t *testing.T) {
+	for _, family := range []string{"redhat", "suse"} {
+		root := t.TempDir()
+		err := run([]string{"--root", root, "--binary", filepath.Join(root, "bifroest"),
+			"--output", filepath.Join(root, "payload"), "--arch", "amd64", "--edition", "extended",
+			"--pam-family", family})
+		if !errors.Is(err, fs.ErrNotExist) {
+			t.Fatalf("reviewed PAM family %s was rejected before snapshot validation: %v", family, err)
 		}
 	}
 }

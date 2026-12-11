@@ -20,7 +20,7 @@ func fixturePayload(t *testing.T) Payload {
 	for _, name := range []string{
 		"bifroest", "notices", "browser", "README.md", "SECURITY.md", "LICENSE",
 		"LICENSES/MIT.txt", gotool.ReviewedLicensePath, "contrib/configurations/on-host.yaml",
-		"contrib/packages/linux/pam-redhat",
+		"contrib/packages/linux/pam-redhat", "contrib/packages/linux/pam-suse",
 	} {
 		filename := filepath.Join(root, name)
 		if err := os.MkdirAll(filepath.Dir(filename), 0755); err != nil {
@@ -125,8 +125,17 @@ func TestRPMStagingRejectsTraversalDuplicatesAndSymlinks(t *testing.T) {
 }
 
 func TestRPMStagingPreservesPamPolicyBytesAndConfigFlags(t *testing.T) {
+	for _, family := range []string{"redhat", "suse"} {
+		t.Run(family, func(t *testing.T) {
+			testRPMStagingPreservesPamPolicy(t, family)
+		})
+	}
+}
+
+func testRPMStagingPreservesPamPolicy(t *testing.T, family string) {
+	t.Helper()
 	payload := fixturePayload(t)
-	profile, err := PAMProfileContent("rpm", payload.Root)
+	profile, err := RPMPAMProfileContent(family, payload.Root)
 	if err != nil {
 		t.Fatal(err)
 	}

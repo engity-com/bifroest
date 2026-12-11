@@ -379,6 +379,7 @@ func checkScopedSidebars(t *testing.T, directory, prefix string, inventory *Inve
 
 func checkInstallationComponents(t *testing.T, directory, prefix string, release *ReleaseData) {
 	t.Helper()
+	checkCOPRDocumentation(t, directory)
 	for _, source := range []string{"setup/docker.md", "setup/kubernetes.md"} {
 		document := outputPage(t, directory, source)
 		tables := descendants(document, func(n *html.Node) bool { return attribute(n, "data-kind") == "compatibility_matrix" })
@@ -443,10 +444,13 @@ func checkInstallationComponents(t *testing.T, directory, prefix string, release
 			if anchor == "archlinux" {
 				anchor = "arch"
 			}
-			panel := findID(document, "package-"+anchor)
-			if panel == nil || attribute(panel, "role") != "tabpanel" {
-				t.Fatalf("%s: native package tab missing: %s", platform, anchor)
+			panels := descendants(document, func(node *html.Node) bool {
+				return attribute(node, "role") == "tabpanel" && attribute(node, "data-td-tabs-value") == anchor
+			})
+			if len(panels) != 1 {
+				t.Fatalf("%s: expected one native package tab for %s, got %d", platform, anchor, len(panels))
 			}
+			panel := panels[0]
 			for _, target := range []string{pkg.URL, pkg.SPDX, pkg.CycloneDX} {
 				if !slices.Contains(linksIn(panel), target) {
 					t.Fatalf("%s: manifest-owned package/SBOM absent: %s", platform, target)
