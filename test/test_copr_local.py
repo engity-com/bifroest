@@ -167,6 +167,7 @@ class CoprLocalTest(TestCase):
         self.assertIn('Source0:        ' + LOCAL.SOURCE + '\n', rendered)
         for section in ('build', 'check'):
             self.assertIn('copr-build.py ' + section + ' --local \\\n', rendered)
+        self.assertEqual(2, rendered.count('--pam-family "%{bifroest_pam_family}"'))
         for line in self.spec.splitlines():
             if line.startswith(('BuildRequires:', 'Requires:', 'ExclusiveArch:', '%post', '%preun', '%files')):
                 self.assertIn(line + '\n', rendered)
@@ -281,6 +282,25 @@ class CoprLocalTest(TestCase):
             LOCAL.main()
             build.assert_not_called()
 
+    def test_amazon_and_leap_targets_use_only_native_supported_architectures(self):
+        for machine, families in [
+            ('x86_64', ('amazonlinux-2023', 'opensuse-leap-16.0')),
+            ('aarch64', ('amazonlinux-2023', 'opensuse-leap-16.0')),
+            ('ppc64le', ('opensuse-leap-16.0',)),
+            ('s390x', ('opensuse-leap-16.0',)),
+        ]:
+            with self.subTest(machine=machine), patch.object(LOCAL.platform, 'machine', return_value=machine):
+                for family in families:
+                    name = family + '-' + machine
+                    self.assertEqual(name, LOCAL.native_chroot(name))
+                for name in ('amazonlinux-2027-' + machine, 'opensuse-tumbleweed-' + machine,
+                             'opensuse-leap-16.0-../other', 'amazonlinux-2023-riscv64'):
+                    with self.assertRaises(ValueError):
+                        LOCAL.native_chroot(name)
+                if machine in ('ppc64le', 's390x'):
+                    with self.assertRaises(ValueError):
+                        LOCAL.native_chroot('amazonlinux-2023-' + machine)
+
     def test_real_el9_rpmbuild_runs_local_spec_build_and_check_with_a_tiny_fixture(self):
         engine = os.environ.get('BIFROEST_TEST_COPR_LOCAL_RUNTIME')
         if not engine:
@@ -300,15 +320,62 @@ class CoprLocalTest(TestCase):
             return result.stdout
         base = 'docker.io/library/almalinux@sha256:02df05719ef287ebd0df0a1eedb9172a00bd70703aed7b25660e426b8e0d6047'
         run(engine, 'run', '--name', name, '--memory=256m', '--memory-swap=256m', '--pids-limit=64',
-            base, 'sh', '-ec', 'dnf -y --setopt=install_weak_deps=False install rpm-build python3.12 && dnf clean all')
+            base, 'sh', '-ec', 'dnf -y --setopt=install_weak_deps=False install '
+            'rpm-build python3.12 dnf-plugins-core createrepo_c && dnf clean all')
         run(engine, 'commit', name, image)
         for directory in ('SOURCES', 'SPECS'):
             (self.root / directory).mkdir()
         (self.root / 'SPECS/local.spec').write_text(LOCAL.local_spec(self.spec, self.snapshot))
+        wasm_requirement = next(line.partition(':')[2].strip() for line in self.spec.splitlines()
+                                if line.startswith('BuildRequires:') and 'golang-tests' in line)
+        # Empty RPM fixtures exercise the real dependency evaluator, not a compiler.
+        (self.root / 'SPECS/wasm.spec').write_text("""# Bound memory while packing these tiny, empty dependency fixtures.
+%global _binary_payload w1.gzdio
+%global _source_payload w1.gzdio
+%global _smp_build_ncpus 1
+Name: bifroest-wasm-fixture
+Version: 1
+Release: 1
+Summary: Conditional SDK runtime dependency fixture
+License: Apache-2.0
+BuildArch: noarch
+BuildRequires: @WASM_REQUIREMENT@
+%if 0%{?fixture_split_sdk}
+BuildRequires: golang >= 1.26.9
+%endif
+Requires: @WASM_REQUIREMENT@
+%description
+Consumer of the shared SRPM's exact WASM runtime dependency.
+%package bin
+Summary: Split SDK capability fixture
+Provides: golang-bin
+%description bin
+Only the capability; no compiler or runtime.
+%package sdk
+Summary: Split SDK metapackage fixture
+Provides: golang = 1.26.11
+Requires: %{name}-bin = %{version}-%{release}
+%description sdk
+Only package dependencies; no compiler or runtime.
+%package runtime
+Summary: Separate SDK runtime fixture
+Provides: golang-tests
+Requires: %{name}-sdk = %{version}-%{release}
+%description runtime
+Only an empty file; no executable code.
+%install
+install -D -m0644 /dev/null %{buildroot}/usr/lib/golang/lib/wasm/wasm_exec.js
+%files
+%files bin
+%files sdk
+%files runtime
+/usr/lib/golang/lib/wasm/wasm_exec.js
+""".replace('@WASM_REQUIREMENT@', wasm_requirement))
         # The real Spec and real scriptlets, but deliberately no product compiler.
         builder = b"""from pathlib import Path
 import sys
 assert '--local' in sys.argv and 'pr-815' in sys.argv
+assert sys.argv[sys.argv.index('--pam-family') + 1] == 'redhat'
 if sys.argv[1] == 'build':
     root = Path('var/copr/payload')
     (root / 'usr/bin').mkdir(parents=True)
@@ -336,12 +403,74 @@ else:
         (self.root / 'SOURCES/bifroest-checksums.txt').write_text(
             hashlib.sha256(compressed).hexdigest() + '  ' + LOCAL.SOURCE + '\n')
         script = """set -eu
+export OMP_NUM_THREADS=1
 owner=$(stat -c '%u:%g' /fixture)
 trap 'chown -R "$owner" /fixture' EXIT
 # Skip only the fixture's unused product BuildRequires, never in the local tool.
+for family in redhat amazon suse; do
+    case "$family" in
+        redhat) macro='rhel 9'; python=python3.12; policy=redhat; dependency=authselect ;;
+        amazon) macro='amzn 2023'; python=python3.12; policy=redhat; dependency=authselect ;;
+        suse) macro='suse_version 1600'; python=python3; policy=suse; dependency=pam-config ;;
+    esac
+    # Keep each macro value a single argument; never evaluate shell text.
+    rpmspec -P --define 'rhel 0' --define "$macro" /fixture/SPECS/local.spec > "/fixture/parsed-$family.spec"
+    grep -F "$python contrib/packages/linux/copr-build.py build --local" "/fixture/parsed-$family.spec"
+    grep -F -- "--pam-family \\"$policy\\"" "/fixture/parsed-$family.spec"
+    grep -E "^Requires: +$dependency$" "/fixture/parsed-$family.spec"
+    if [ "$family" = suse ]; then
+        if grep -E '^Requires: +authselect$' "/fixture/parsed-$family.spec"; then exit 1; fi
+    fi
+    rpmspec -q --buildrequires --define 'rhel 0' --define "$macro" /fixture/SPECS/local.spec | sort > "/fixture/deps-$family"
+done
+cmp /fixture/deps-redhat /fixture/deps-amazon
+cmp /fixture/deps-redhat /fixture/deps-suse
 rpmbuild -ba --nodeps --define '_topdir /fixture' /fixture/SPECS/local.spec
 rpm -qp --qf '%{VERSION}-%{RELEASE}\\n' /fixture/RPMS/*/*.rpm
 rpm -qp --requires /fixture/SRPMS/*.src.rpm
+# Check both branches of the exact portable dependency in a private, empty RPM DB.
+rpmbuild -ba --nodeps --define '_topdir /fixture' /fixture/SPECS/wasm.spec
+consumer=/fixture/RPMS/noarch/bifroest-wasm-fixture-1-1.noarch.rpm
+compiler=/fixture/RPMS/noarch/bifroest-wasm-fixture-bin-1-1.noarch.rpm
+sdk=/fixture/RPMS/noarch/bifroest-wasm-fixture-sdk-1-1.noarch.rpm
+runtime=/fixture/RPMS/noarch/bifroest-wasm-fixture-runtime-1-1.noarch.rpm
+mkdir /fixture/wasm-db
+rpm --dbpath /fixture/wasm-db --initdb
+# SUSE-style SDK: no golang-bin capability, so no split runtime is required.
+rpm --dbpath /fixture/wasm-db --test -U "$consumer"
+# Split SDK: fail until its runtime package is supplied in the same transaction.
+if rpm --dbpath /fixture/wasm-db --test -U "$consumer" "$compiler" > /fixture/missing-runtime.log 2>&1; then
+    exit 1
+fi
+grep -F '(golang-tests if golang-bin)' /fixture/missing-runtime.log
+rpm --dbpath /fixture/wasm-db --test -U "$consumer" "$compiler" "$sdk" "$runtime"
+# RPM transaction checks alone do not exercise DNF builddep's repository lookup.
+# Resolve the fixture SRPMs offline through the real plugin and a tiny repository.
+mkdir /fixture/wasm-repo
+cp "$compiler" "$sdk" "$runtime" /fixture/wasm-repo/
+createrepo_c --workers=1 /fixture/wasm-repo
+rpmbuild -bs --nodeps --define '_topdir /fixture' --define 'fixture_split_sdk 1' \\
+    --define '_srcrpmdir /fixture/split-source' /fixture/SPECS/wasm.spec
+for family in without-bin split; do
+    case "$family" in
+        without-bin) source=/fixture/SRPMS/bifroest-wasm-fixture-1-1.src.rpm ;;
+        split) source=/fixture/split-source/bifroest-wasm-fixture-1-1.src.rpm ;;
+    esac
+    dnf -y --disablerepo='*' --repofrompath=fixture,file:///fixture/wasm-repo \\
+        --enablerepo=fixture --setopt=fixture.gpgcheck=False --setopt=install_weak_deps=False \\
+        --installroot="/fixture/dnf-$family" --releasever=9 builddep "$source"
+done
+if rpm --root /fixture/dnf-without-bin -q --whatprovides golang-tests; then exit 1; fi
+rpm --root /fixture/dnf-split -q --whatprovides golang golang-bin golang-tests
+test -f /fixture/dnf-split/usr/lib/golang/lib/wasm/wasm_exec.js
+# Missing runtime providers must fail during builddep, not during compilation.
+if dnf -y --disablerepo='*' --repofrompath=fixture,file:///fixture/wasm-repo \\
+    --enablerepo=fixture --setopt=fixture.gpgcheck=False --exclude=bifroest-wasm-fixture-runtime \\
+    --installroot=/fixture/dnf-missing --releasever=9 builddep \\
+    /fixture/split-source/bifroest-wasm-fixture-1-1.src.rpm > /fixture/dnf-missing.log 2>&1; then
+    exit 1
+fi
+grep -F 'conflicting requests' /fixture/dnf-missing.log
 """
         raw = run(engine, 'run', '--rm', '--name', name + '-fixture', '--network=none',
                   '--memory=256m', '--memory-swap=256m', '--pids-limit=64', '--security-opt=label=disable',
@@ -349,3 +478,4 @@ rpm -qp --requires /fixture/SRPMS/*.src.rpm
         self.assertIn('0.0.0-0.local.1234567890.cccccccccccc', raw)
         self.assertIn('golang >= 1.26.9', raw)
         self.assertIn('(python3 >= 3.12 or python3.12 >= 3.12)', raw)
+        self.assertIn('(golang-tests if golang-bin)', raw)

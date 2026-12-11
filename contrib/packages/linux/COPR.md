@@ -10,6 +10,10 @@ Fedora/Enterprise Linux targets install `/etc/pam.d/bifroest` as
 stacks. The RPM requires `authselect`; Bifröst does not change its selected
 system profile or depend on OpenSSH's `sshd` PAM file. Linux Extended defaults
 to `pamService: bifroest`. No runtime `/etc/os-release` detection is involved.
+Amazon Linux 2023 uses the same authselect policy. openSUSE Leap 16.0
+instead selects `pam-suse`, delegating to `common-auth` and
+`common-account` and requiring `pam-config`. Neither profile changes the
+administrator's shared stacks or invokes their configuration tools.
 
 ## Release handoff
 
@@ -92,7 +96,18 @@ Local test packages are unsigned and must not be published.
 Mock prepares distribution dependencies normally, then runs the full native
 Extended build and `%check` without build-network access. It uses a fresh,
 private root and never installs Bifröst on the host. Native AlmaLinux 9 with or
-without EPEL is supported; an x86_64 host does not emulate aarch64.
+without EPEL, Amazon Linux 2023 and openSUSE Leap 16.0 are accepted; an x86_64
+host does not emulate aarch64. The additional targets can be tested independently:
+
+```sh
+python3 contrib/packages/linux/copr-local.py --chroot amazonlinux-2023-x86_64
+python3 contrib/packages/linux/copr-local.py --chroot opensuse-leap-16.0-x86_64
+```
+
+Run these full product builds yourself, serially, after the new PR's browser
+source artifact is available. The ELF, compiler-license, source and payload
+checks remain active; `%check` also binds the installed PAM policy to the
+explicitly selected family. A small fixture pass is not a full target build.
 
 Every invocation keeps its sources, Spec, configuration, provenance, SRPM, RPMs
 and logs under a new `var/copr-local/<head>-<unique>/` directory. Final build
@@ -102,6 +117,12 @@ The helper's normal unit tests are part of `mise run test:packages:copr`.
 For an additional small real EL9 Spec/SRPM/RPM fixture (not the product), run
 `BIFROEST_TEST_COPR_LOCAL_RUNTIME=podman python3 -m unittest discover -s test -p 'test_copr_local.py'`
 in Bash, or set that variable with your shell's native syntax.
+That fixture also checks Amazon/SUSE macro expansion and identical portable
+SRPM build requirements. Empty RPMs in a private database exercise both branches
+of the split SDK runtime dependency. Real DNF `builddep` resolution against a
+tiny offline repository verifies automatic runtime selection, no split-runtime
+requirement without `golang-bin`, and rejection of a missing runtime provider.
+It does not install or compile a product on those targets.
 
 ## One-time COPR setup
 
@@ -160,9 +181,11 @@ documentation for the underlying protocol.
 | `rhel-10`, `centos-stream-10`, `epel-10`, `rhel+epel-10` | `x86_64`, `aarch64`, `ppc64le`, `s390x` |
 | `almalinux-10`, `alma+epel-10` | `x86_64_v2` |
 | `rocky-10` | `riscv64` |
+| `amazonlinux-2023` | `x86_64`, `aarch64` |
+| `opensuse-leap-16.0` | `x86_64`, `aarch64`, `ppc64le`, `s390x` |
 
 Append the architecture to the family, e.g. `alma+epel-10-x86_64_v2`.
-EL9 uses the distribution's parallel `python3.12` package without changing its
+EL9 and Amazon Linux 2023 use the distribution's parallel `python3.12` package without changing their
 system Python. Other targets require `python3 >= 3.12`; all retain the Go minimum
 from `go.mod`. The Spec passes its RPM target explicitly: Fedora's `i386` chroot
 uses RPM `i686` / Go `386`, even on a 64-bit kernel. The v2 RPM target uses Go `amd64`.
@@ -172,11 +195,39 @@ normal release artifact pipeline. Portable RPM/DEB and existing RISC-V Generic
 releases are unchanged. ELF validation enforces little endian on `ppc64le`
 and big endian on `s390x`, with the same system PAM/library checks.
 
-Each newly enabled chroot needs a successful native build and installation test;
-fixture tests do not certify every distribution. Kitten, Rawhide and ELN remain
+Enabling a chroot schedules it for future release builds; it does not certify
+installation or authentication. Each target needs its own validation before
+announcing support; fixture tests do not certify every distribution. Kitten, Rawhide and ELN remain
 optional development targets. COPR's Fedora i386/riscv64 roots may use unreleased
-Koji packages or emulation. EL8 and other RPM/PAM families are not covered by
-this recipe.
+Koji packages or emulation. EL8 and arbitrary other RPM/PAM families are not
+covered by this recipe.
+
+### Amazon Linux and openSUSE validation
+
+| Chroot family | Native architectures | PAM policy/runtime dependency |
+| --- | --- | --- |
+| `amazonlinux-2023` | `x86_64`, `aarch64` | `redhat` / `authselect` |
+| `opensuse-leap-16.0` | `x86_64`, `aarch64`, `ppc64le`, `s390x` | `suse` / `pam-config` |
+
+All six targets were enabled in the live COPR project on 2026-12-11, preserving
+the existing 55 targets, disabled build-network access and empty external build
+repositories. No build was submitted during activation; the next release
+handoff includes these targets.
+
+Full local native x86_64 builds and `%check` passed for both distributions at
+`aebeddea`, using the unchanged prepared source archive from PR CI run
+48833456439. Installation/upgrade/removal and real authentication tests remain
+outstanding; the other native architectures are not yet fully validated.
+Require those checks before announcing support for a target. Amazon Linux 2027,
+Tumbleweed and other families are not part of this extension. Portable GitHub
+RPM/DEB targets and their PAM defaults remain unchanged.
+
+The native x86_64 repositories were inspected on 2026-12-11 without installing
+or executing RPM payloads: Amazon provides Go 1.26.11/Python 3.12.16; Leap 16.0
+provides a `go` metapackage advertising `golang = 1.27`, selecting Go 1.27.4,
+and Python 3.13.16. This satisfies the unchanged SRPM minimums using distribution
+repositories only. Package availability may change and other architectures
+still need their own validation.
 
 ## One-time GitHub setup
 
@@ -258,13 +309,18 @@ and `sudo dnf install bifroest`. There is no edition-specific package to select.
 - `bifroest-source-with-webui-bundle.tzst` is checked against the verified archive checksum
   before extraction. It contains prepared JS/CSS and npm input sources/licenses,
   without frontend build/test tools or Go-generated WASM/runtime files.
-- The build uses Fedora's Go with `GOTOOLCHAIN=local`, `GOPROXY=off` and
+- The build uses the target distribution's Go with `GOTOOLCHAIN=local`, `GOPROXY=off` and
   `GOSUMDB=off`. No Bun, MISE, downloaded compiler or prebuilt tool is needed.
 - `BIFROEST_SKIP_TOOL_VERSION_CHECKS=1` omits exact release-tool pin comparisons.
   Minimum module versions, integrity, ownership and license checks still apply.
 - Backend, WASM and the isolated vendored `go-licenses` tool are built locally.
   WASM uses that compiler's matching `wasm_exec.js`, license and actual version
   metadata; release compiler metadata is not copied into the COPR inventory.
+  The shared SRPM requests `golang-tests` when the selected SDK provides
+  `golang-bin`: Amazon Linux 2023 ships its matching runtime in that package.
+  A conditional file-path requirement is insufficient for DNF 4 `builddep`;
+  use the package capability instead. SUSE's versioned SDK does not provide
+  `golang-bin` and is unaffected. No alternate runtime or SDK path is substituted.
 - Native Linux Extended builds use the host C compiler and PAM headers, including
   ARM64-on-ARM64. Known cross-compiler rules remain separate from native support.
 - Linux Extended builds append `-D_GNU_SOURCE` to `CGO_CPPFLAGS`, preserving
@@ -276,9 +332,12 @@ and `sudo dnf install bifroest`. There is no edition-specific package to select.
   time/output are bounded; native ELF/PAM and compiler inventory checks still run.
 - The original Go license comes from `GOROOT/LICENSE`. For the resolved
   `<prefix>/lib/golang` SDK layout, a missing SDK notice is resolved under the
-  same prefix: first `share/licenses/golang/LICENSE` (Fedora), then
-  `share/doc/golang/LICENSE` (EL9). The selected SDK is not modified; changed
-  or broken existing notices are never hidden by a lower-priority fallback.
+   same prefix: first `share/licenses/golang/LICENSE` (Fedora/Amazon), then
+   `share/doc/golang/LICENSE` (EL9). For SUSE's resolved
+   `<prefix>/lib{,64}/go/<major.minor>` SDK, only the matching
+   `<prefix>/share/doc/packages/go/<major.minor>/LICENSE` is accepted.
+   The selected SDK is not modified; changed or broken existing notices are
+   never hidden by a lower-priority fallback or another Go version.
   The license text must still match the reviewed BSD notice byte for byte.
 - Existing file policy, license collection, systemd rendering and service hooks
   are shared with release packaging. Installation does not enable/start a service.

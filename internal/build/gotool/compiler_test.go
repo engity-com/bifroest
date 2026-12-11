@@ -61,12 +61,25 @@ func writeCompilerLicenseFixture(t *testing.T, name string, raw []byte) {
 }
 
 func TestCompilerLicenseSupportsUpstreamAndDistributionLayouts(t *testing.T) {
-	for _, layout := range []string{"upstream", "upstream-custom", "fedora", "fedora-symlinked-root", "el9", "el9-symlinked-root"} {
+	for _, layout := range []string{"upstream", "upstream-custom", "fedora", "fedora-symlinked-root",
+		"el9", "el9-symlinked-root", "suse", "suse-symlinked-root", "suse-lib"} {
 		t.Run(layout, func(t *testing.T) {
 			fixture := newCompilerLicenseFixture(t)
 			wantSource := fixture.relocated
 			if layout == "upstream-custom" {
 				fixture.compiler.Root = filepath.Join(t.TempDir(), "custom-sdk")
+			}
+			if strings.HasPrefix(layout, "suse") {
+				prefix := filepath.Dir(filepath.Dir(fixture.compiler.Root))
+				library := "lib64"
+				if layout == "suse-lib" {
+					library = "lib"
+				}
+				fixture.compiler.Root = filepath.Join(prefix, library, "go", "1.26")
+				if err := os.MkdirAll(fixture.compiler.Root, 0755); err != nil {
+					t.Fatal(err)
+				}
+				wantSource = filepath.Join(prefix, "share", "doc", "packages", "go", "1.26", "LICENSE")
 			}
 			switch layout {
 			case "upstream", "upstream-custom":
@@ -105,6 +118,59 @@ func TestCompilerLicenseSupportsUpstreamAndDistributionLayouts(t *testing.T) {
 				if _, err := os.Lstat(filepath.Join(fixture.compiler.Root, "LICENSE")); !os.IsNotExist(err) {
 					t.Fatal("license discovery must not modify the compiler installation", err)
 				}
+			}
+		})
+	}
+}
+
+func TestSUSECompilerLicenseNeverUsesAnotherSDKOrChangedEvidence(t *testing.T) {
+	for _, kind := range []string{"missing", "changed", "directory", "dangling", "changed-sdk",
+		"dangling-sdk", "different-version", "unrelated-sdk"} {
+		t.Run(kind, func(t *testing.T) {
+			fixture := newCompilerLicenseFixture(t)
+			prefix := filepath.Dir(filepath.Dir(fixture.compiler.Root))
+			fixture.compiler.Root = filepath.Join(prefix, "lib64", "go", "1.27")
+			fixture.compiler.Version = "go1.27.4"
+			if kind == "different-version" {
+				fixture.compiler.Version = "go1.26.11"
+			}
+			if kind == "unrelated-sdk" {
+				fixture.compiler.Root = filepath.Join(prefix, "other", "go", "1.27")
+			}
+			if err := os.MkdirAll(fixture.compiler.Root, 0755); err != nil {
+				t.Fatal(err)
+			}
+			documentation := filepath.Join(prefix, "share", "doc", "packages", "go", "1.27", "LICENSE")
+			// Unrelated evidence must never make this selected SDK succeed.
+			writeCompilerLicenseFixture(t, fixture.relocated, fixture.text)
+			writeCompilerLicenseFixture(t, filepath.Join(prefix, "share", "doc", "packages", "go", "1.26", "LICENSE"), fixture.text)
+			switch kind {
+			case "changed":
+				writeCompilerLicenseFixture(t, documentation, []byte("unreviewed license"))
+			case "directory":
+				if err := os.MkdirAll(documentation, 0755); err != nil {
+					t.Fatal(err)
+				}
+			case "dangling":
+				if err := os.MkdirAll(filepath.Dir(documentation), 0755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink("missing", documentation); err != nil {
+					t.Skipf("symlinks unavailable: %v", err)
+				}
+			case "changed-sdk", "dangling-sdk":
+				writeCompilerLicenseFixture(t, documentation, fixture.text)
+				source := filepath.Join(fixture.compiler.Root, "LICENSE")
+				if kind == "changed-sdk" {
+					writeCompilerLicenseFixture(t, source, []byte("unreviewed SDK license"))
+				} else if err := os.Symlink("missing", source); err != nil {
+					t.Skipf("symlinks unavailable: %v", err)
+				}
+			case "different-version", "unrelated-sdk":
+				writeCompilerLicenseFixture(t, documentation, fixture.text)
+			}
+			if source, name, err := fixture.compiler.License(fixture.project); err == nil || source != "" || name != "" {
+				t.Fatal("invalid SUSE evidence was accepted", source, name, err)
 			}
 		})
 	}

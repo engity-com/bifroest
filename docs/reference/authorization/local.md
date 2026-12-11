@@ -61,7 +61,7 @@ Login must pass PAM authentication and account checks. Bifröst does not change 
 
 On [Linux Extended](../../setup/linux.md#extended), the default is `bifroest`.
 
-Native Extended packages (DEB, Fedora/Enterprise Linux RPM, Arch) install a basic profile at `/etc/pam.d/bifroest`.
+Native Extended packages (DEB, COPR RPM, GitHub release RPM and Arch) install a basic profile at `/etc/pam.d/bifroest`.
 
 For TGZ/manual installations, install the matching profile from [`contrib/packages/linux`](https://github.com/engity-com/bifroest/tree/main/contrib/packages/linux) with root ownership and mode `0644`, or select an existing service such as `pamService: sshd`.
 

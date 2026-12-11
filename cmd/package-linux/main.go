@@ -36,12 +36,17 @@ func run(args []string) error {
 	binary := flags.String("binary", "", "Newly compiled executable.")
 	architecture := flags.String("arch", "", "Go architecture.")
 	edition := flags.String("edition", "", "generic or extended.")
+	pamFamily := flags.String("pam-family", "redhat", "Native RPM PAM policy: redhat or suse.")
 	output := flags.String("output", "", "Fresh payload directory.")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 	if flags.NArg() != 0 || *binary == "" || *output == "" || !linuxpackage.SupportedNativeRPM(*architecture, *edition) {
 		return fmt.Errorf("binary, arch, edition and output are required")
+	}
+	profile, err := linuxpackage.RPMPAMProfileContent(*pamFamily, *root)
+	if err != nil {
+		return err
 	}
 	snapshot, err := sourcebundle.Read(os.DirFS(*root))
 	if err != nil {
@@ -98,10 +103,6 @@ func run(args []string) error {
 		return err
 	}
 	if *edition == "extended" {
-		profile, err := linuxpackage.PAMProfileContent("rpm", *root)
-		if err != nil {
-			return err
-		}
 		contents = append(contents, profile)
 	}
 	return linuxpackage.StageRPM(contents, *output, time.Unix(snapshot.SourceDateEpoch, 0).UTC())

@@ -1,6 +1,6 @@
 ---
-description: Download and install Bifröst on Linux with DEB, RPM, Arch, Alpine APK
-  or TGZ, including service setup and package-specific SBOMs.
+description: Install Bifröst on Linux from COPR or with DEB, RPM, Arch, Alpine APK
+  or TGZ downloads, including service setup and package-specific SBOMs.
 toc_depth: 3
 title: Linux
 heading_title: Installing Bifröst on Linux
@@ -27,114 +27,168 @@ Use **Extended** for [PAM authentication](../reference/authorization/local.md#pr
 
 Extended is not available for Alpine Linux.
 
-## Choose a package {#choose-a-package}
+## Choose approach {#choose-approach}
 
-| Format | Use it on |
+| Approach | Use it when |
 | --- | --- |
-| **DEB** | Debian, Ubuntu and compatible distributions |
-| **RPM** | Fedora and compatible distributions |
-| **Arch** (`.pkg.tar.zst`) | Arch Linux and compatible ports |
-| **APK** | Alpine Linux; Generic only |
-| **TGZ** | Manual installation on any compatible distribution |
+| [**COPR repository**](#copr) | You want native Extended RPMs and package-manager updates on an enabled Fedora, Enterprise Linux, Amazon Linux 2023 or openSUSE Leap 16.0 target. |
+| [**Release package**](#packages) | You want to download and verify a particular release's DEB, RPM, Arch or Alpine APK package yourself. |
+| [**TGZ archive**](#archive) | You want to extract the executable and manage its service manually. |
 
-Native packages are downloadable release files, not package repositories.
+## COPR {#copr}
 
-## Packages and SBOMs { #packages}
+The upstream-maintained [`engity/bifroest` COPR project](https://copr.fedorainfracloud.org/coprs/engity/bifroest/) builds native **Extended** RPMs from verified release sources using distribution toolchains. The package is named **`bifroest`**, not `bifroest-extended`; there is no edition to select.
 
-{{< tabs group="package" label="Package formats" >}}
-{{< package-tab os="linux" format="deb" >}}
-{{< package-tab os="linux" format="rpm" >}}
-{{< package-tab os="linux" format="archlinux" >}}
-{{< package-tab os="linux" format="apk" >}}
-{{< package-tab os="linux" format="pkg" >}}
-{{< package-tab os="linux" format="msi" >}}
-{{< package-tab os="linux" format="tgz" >}}
-{{< package-tab os="linux" format="zip" >}}
-{{< /tabs >}}
+1. **Enable the repository and install Bifröst.** Use the instructions for your distribution:
 
-Downloads and SBOMs show **Generic | Extended**. Each format has its own inventories. Verify your download with [the SHA-256 checksums]({{< release-asset file="bifroest-checksums.txt" >}}). Older releases may offer only TGZ.
+   > [!NOTE]
+   > Review the COPR project and its signing key before trusting the repository. Keep package signature verification enabled. Do not install COPR and GitHub release RPMs side by side; back up and remove the previous package before switching.
+   >
+   > COPR RPMs are signed native distribution builds, not copies of the GitHub release RPMs. GitHub package checksums and SBOMs do not describe them; the installed package includes its own license notices and compiler/browser metadata.
 
-## Native package installation { #native-packages}
+    * **Fedora and compatible Enterprise Linux targets**:
 
-1. **Download and verify the package** for your architecture and edition from the [table above](#packages). Compare `sha256sum <file>` with its entry in the release's [SHA-256 checksums]({{< release-asset file="bifroest-checksums.txt" >}}) before installing.
+        ```sh
+        sudo dnf copr enable engity/bifroest
+        sudo dnf install bifroest
+        ```
 
-2. **Install with your package manager.** Examples use amd64 Extended, except Alpine (Generic):
+        If `dnf copr` is unavailable, install your distribution's DNF COPR plugin first.
 
-    | Distribution | Command |
-    | --- | --- |
-    | Debian/Ubuntu | `sudo apt install ./bifroest-linux-amd64-extended.deb` |
-    | Fedora | `sudo dnf install ./bifroest-linux-amd64-extended.rpm` |
-    | Arch Linux | `sudo pacman -U ./bifroest-linux-amd64-extended.pkg.tar.zst` |
-    | Alpine Linux | `doas apk add --allow-untrusted ./bifroest-linux-amd64-generic.apk` |
+    * **Amazon Linux 2023**:
 
-    Packages are unsigned. Use APK's `--allow-untrusted` only for the verified local download. Arch likewise needs a policy allowing unsigned local packages; keep repository signature checks enabled.
+        ```sh
+        sudo curl -fLsS -o /etc/yum.repos.d/engity-bifroest.repo 'https://copr.fedorainfracloud.org/coprs/engity/bifroest/repo/amazonlinux-2023/engity-bifroest-amazonlinux-2023.repo'
+        sudo dnf install bifroest
+        ```
 
-3. **Review `/etc/engity/bifroest/configuration.yaml`.** The package creates a local-account example without overwriting existing configuration. **Port 22 must be free** before starting Bifröst; keep another way to access the host.
+    * **openSUSE Leap 16.0**:
 
-4. **Enable and start the service when ready.** Installation and updates do **not** enable, start or restart it:
+        ```sh
+        sudo zypper addrepo 'https://copr.fedorainfracloud.org/coprs/engity/bifroest/repo/opensuse-leap-16.0/engity-bifroest-opensuse-leap-16.0.repo'
+        sudo zypper refresh
+        sudo zypper install bifroest
+        ```
 
-    ```sh
-    sudo bifroest service enable
-    sudo bifroest service start
-    ```
-
-    On Alpine use `doas` instead of `sudo`. Services use systemd or OpenRC.
-
-5. **Test a login** with an authorized local account and verify the SSH host key:
+2. **Verify the installation**:
 
     ```sh
-    ssh "$USER@localhost"
+    bifroest version --long=true
     ```
 
-### Updates and removal {#updates-and-removal}
+3. <a id="configure-and-start"></a>(Optional) **Enable and start the service**:
 
-Install a newer package with the same package-manager command. Configuration and existing service state are preserved; restart deliberately to use the updated executable.
+   1. **Review `/etc/engity/bifroest/configuration.yaml`.** The package creates a local-account example without overwriting existing configuration. **Port 22 must be free** before starting Bifröst; keep another way to access the host.
 
-Generic is named `bifroest`; Extended is named `bifroest-extended`. Remove it with your package manager. Removal stops/disables the default service but preserves runtime data; purging can delete configuration. Back up before removing or switching editions.
+   2. **Enable and start the service when ready.** Installation and updates do **not** enable, start or restart it:
 
-## Manual TGZ installation { #installation}
+        ```sh
+        sudo bifroest service enable
+        sudo bifroest service start
+        ```
 
-This fresh-install example uses **Extended on amd64** with an existing local account and the [required libraries](#extended). **Port 22 must be free**; keep another way to access the host. Read the [upgrade notes](upgrade.md) before replacing an existing installation.
+   3. **Test a login** with an authorized local account and verify the SSH host key:
 
-1. **Download, verify and extract the TGZ.** Check the release's [SHA-256 checksums]({{< release-asset file="bifroest-checksums.txt" >}}) before extracting:
+        ```sh
+        ssh "$USER@localhost"
+        ```
+
+## Release packages { #package }
+
+1. <a id="native-packages"></a><a id="choose-a-package"></a><a id="packages"></a>**Choose a package**:
+
+    {{< tabs group="package" label="Package formats" >}}
+    {{< package-tab os="linux" format="deb" >}}
+    {{< package-tab os="linux" format="rpm" >}}
+    {{< package-tab os="linux" format="archlinux" >}}
+    {{< package-tab os="linux" format="apk" >}}
+    {{< /tabs >}}
+
+2. **Download and verify the package** for your architecture and edition from the [table above](#packages). Compare `sha256sum <file>` with its entry in the release's [SHA-256 checksums]({{< release-asset file="bifroest-checksums.txt" >}}) before installing.
+
+3. **Install with your package manager.** Examples use amd64 Extended, except Alpine (Generic):
+
+   > [!NOTE]
+   > Packages are unsigned. Use APK's `--allow-untrusted` only for the verified local download. Arch likewise needs a policy allowing unsigned local packages; keep repository signature checks enabled.
+
+    * **Debian/Ubuntu**:
+
+      ```shell
+      sudo apt install ./bifroest-linux-amd64-extended.deb
+      ```
+    * **Fedora/Red Hat**:
+
+      ```shell
+      sudo dnf install ./bifroest-linux-amd64-extended.rpm
+      ```
+    * **Arch Linux**:
+
+      ```shell
+      sudo pacman -U ./bifroest-linux-amd64-extended.pkg.tar.zst
+      ```
+    * **Alpine Linux**:
+
+      ```shell
+      doas apk add --allow-untrusted ./bifroest-linux-amd64-generic.apk
+      ```
+
+4. (Optional) **Enable and start the service**:
+
+   1. **Review `/etc/engity/bifroest/configuration.yaml`.** The package creates a local-account example without overwriting existing configuration. **Port 22 must be free** before starting Bifröst; keep another way to access the host.
+
+   2. **Enable and start the service when ready.** Installation and updates do **not** enable, start or restart it:
+
+        ```sh
+        sudo bifroest service enable
+        sudo bifroest service start
+        ```
+
+        On Alpine use `doas` instead of `sudo`. Services use systemd or OpenRC.
+
+   3. **Test a login** with an authorized local account and verify the SSH host key:
+
+        ```sh
+        ssh "$USER@localhost"
+        ```
+
+## Archive { #archive }
+
+<a id="installation"></a>This fresh-install example uses **Extended on amd64** with an existing local account and the [required libraries](#extended). **Port 22 must be free**; keep another way to access the host. Read the [upgrade notes](upgrade.md) before replacing an existing installation.
+
+1. <a id="package-tgz"></a><a id="archives"></a>**Choose an archive**:
+
+   {{< tabs group="package" label="Package formats" >}}
+   {{< package-tab os="linux" format="tgz" >}}
+   {{< package-tab os="linux" format="zip" >}}
+   {{< /tabs >}}
+
+2. **Download, verify and extract the archive** for your architecture and edition from the [table above](#archives). Check the release's [SHA-256 checksums]({{< release-asset file="bifroest-checksums.txt" >}}) before extracting:
 
     ```bash
     curl -fLsS -o bifroest-linux-amd64-extended.tgz '{{< release-asset file="bifroest-linux-amd64-extended.tgz" >}}'
     sudo tar -xzf bifroest-linux-amd64-extended.tgz -C /usr/bin bifroest
     ```
 
-2. **Configure Bifröst.** Download and review the host configuration:
+3. **Configure Bifröst.** Download and review the host configuration:
 
     ```bash
     sudo install -d -m 0750 /etc/engity/bifroest
     sudo curl -fLsS -o /etc/engity/bifroest/configuration.yaml '{{< repository-url file="contrib/configurations/on-host.yaml" raw=true >}}'
     ```
 
-3. **Install and start the service:**
+4. (Optional) **Install and start the service**:
 
-    ```bash
-    sudo bifroest service install
-    ```
+   1. **Install the service**:
 
-4. **Test a login** and verify the SSH host key:
+       ```bash
+       sudo bifroest service install
+       ```
 
-    ```bash
-    ssh "$USER@localhost"
-    ```
+   2. **Test a login** and verify the SSH host key:
 
-5. **Check or remove the service if needed.** Inspect the service logs if login fails. Run `sudo bifroest service remove` to remove it, then restart the previous SSH server.
-
-## Named instances and user services {#named-instances-and-user-services}
-
-The [service CLI](../reference/cli/service/install.md) also supports custom names, system/user scope and custom definition directories. User services need an unprivileged configuration, normally on port 2222, at `$XDG_CONFIG_HOME/engity/bifroest/configuration.yaml` (`~/.config` by default).
-
-```sh
-bifroest service install --serviceScope=user --serviceName=bifroest-dev
-```
-
-Run without `sudo`/`doas`. Binary/configuration files and parent directories must have protected ownership and permissions: root-owned for system services; root or current-user-owned for user services. OpenRC user mode also needs `--user`-capable tools, a private `XDG_RUNTIME_DIR` and an initialized user session. Bifröst does not enable lingering.
-
-Remove additional named/user services before uninstalling their shared executable.
+      ```bash
+      ssh "$USER@localhost"
+      ```
 
 ## Install from source { #install-from-source}
 

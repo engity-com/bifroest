@@ -30,10 +30,20 @@ class CoprPackagesTest(TestCase):
             filename = self.root / name
             filename.parent.mkdir(parents=True, exist_ok=True)
             filename.write_text('fixture')
+        for family in ('redhat', 'suse'):
+            filename = self.root / ('contrib/packages/linux/pam-' + family)
+            filename.parent.mkdir(parents=True, exist_ok=True)
+            filename.write_bytes((PACKAGES / ('pam-' + family)).read_bytes())
         self.save_snapshot()
 
     def save_snapshot(self):
         (self.root / 'source-bundle.json').write_text(json.dumps(self.snapshot))
+
+    def stage_profile(self, work, family='redhat'):
+        target = work / 'payload/etc/pam.d/bifroest'
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes((PACKAGES / ('pam-' + family)).read_bytes())
+        return target
 
     def test_only_supported_native_architectures(self):
         for machine, arch in [('i386', '386'), ('i686', '386'), ('x86_64', 'amd64'),
@@ -155,7 +165,8 @@ class CoprPackagesTest(TestCase):
                                        '--work', str(self.root / 'work')]):
                 COPR.main()
                 action.assert_called_once_with(
-                    self.root, 'v1.2.3', 'extended', (self.root / 'work').resolve(), 'i686')
+                    self.root, 'v1.2.3', 'extended', (self.root / 'work').resolve(), 'i686',
+                    local=False, pam_family='redhat')
 
     def test_local_cli_opt_in_is_explicit_for_both_phases(self):
         for phase in ('build', 'check'):
@@ -166,7 +177,8 @@ class CoprPackagesTest(TestCase):
                                        '--work', str(self.root / 'work')]):
                 COPR.main()
                 action.assert_called_once_with(
-                    self.root, 'pr-815', 'extended', (self.root / 'work').resolve(), 'x86_64', local=True)
+                    self.root, 'pr-815', 'extended', (self.root / 'work').resolve(), 'x86_64',
+                    local=True, pam_family='redhat')
 
     def test_local_build_keeps_the_offline_pipeline_and_marks_its_vendor(self):
         self.snapshot['version'] = 'pr-815'
@@ -195,8 +207,10 @@ class CoprPackagesTest(TestCase):
         installed.parent.mkdir(parents=True)
         installed.write_bytes(b'own COPR executable')
         (work / 'bifroest').write_bytes(installed.read_bytes())
+        self.stage_profile(work)
         (work / 'build.json').write_text(json.dumps({
             'version': 'v1.2.3', 'edition': 'extended', 'architecture': 'amd64', 'revision': 'a' * 40,
+            'pamFamily': 'redhat',
         }))
         with patch.object(COPR, 'architecture', return_value='amd64'), \
                 patch.object(COPR, 'run', return_value=subprocess.CompletedProcess([], 0, 'Bifroest v1.2.3', '')):
@@ -214,8 +228,9 @@ class CoprPackagesTest(TestCase):
                 installed.parent.mkdir(parents=True)
                 installed.write_bytes(b'own COPR executable')
                 (work / 'bifroest').write_bytes(installed.read_bytes())
+                self.stage_profile(work)
                 metadata = {'version': 'v1.2.3', 'edition': 'extended',
-                            'architecture': arch, 'revision': 'a' * 40}
+                            'architecture': arch, 'revision': 'a' * 40, 'pamFamily': 'redhat'}
                 (work / 'build.json').write_text(json.dumps(metadata))
                 with patch.object(COPR.platform, 'machine', return_value='x86_64') as machine, \
                         patch.object(COPR, 'run', return_value=subprocess.CompletedProcess(
@@ -251,10 +266,72 @@ class CoprPackagesTest(TestCase):
 
     def test_spec_selects_parallel_python_for_el9_without_lowering_its_minimum(self):
         spec = (PACKAGES / 'bifroest.spec').read_text()
-        self.assertRegex(spec, r'%if 0%\{\?rhel\} == 9\n%global bifroest_python python3\.12\n'
+        self.assertRegex(spec, r'%if 0%\{\?rhel\} == 9 \|\| 0%\{\?amzn\} == 2023\n'
+                               r'%global bifroest_python python3\.12\n'
                                r'%else\n%global bifroest_python python3\n%endif')
         self.assertIn('BuildRequires:  (python3 >= 3.12 or python3.12 >= 3.12)\n', spec)
         for phase in ('build', 'check'):
             self.assertIn('%{bifroest_python} contrib/packages/linux/copr-build.py ' + phase, spec)
         self.assertEqual(2, spec.count('--rpm-arch "%{_target_cpu}"'))
         self.assertNotIn('python3 contrib/packages/linux/copr-build.py', spec)
+
+    def test_spec_requires_the_split_sdk_wasm_runtime_in_the_portable_srpm(self):
+        dependency = 'BuildRequires:  (golang-tests if golang-bin)'
+        depth = 0
+        spec = (PACKAGES / 'bifroest.spec').read_text()
+        self.assertIn(dependency + '\n', spec)
+        for line in spec.splitlines():
+            if line.startswith('%if'):
+                depth += 1
+            elif line == '%endif':
+                depth -= 1
+            elif line == dependency:
+                self.assertEqual(0, depth, 'the shared SRPM must retain this dependency on every source host')
+        self.assertNotRegex(spec, r'(?m)^BuildRequires:\s+golang-tests\b')
+        self.assertNotRegex(spec, r'(?m)^BuildRequires:.*wasm_exec\.js')
+
+    def test_suse_policy_is_explicit_in_both_build_phases_and_staging(self):
+        work = self.root / 'suse'
+        with patch.object(COPR, 'run') as run:
+            COPR.build(self.root, 'v1.2.3', 'extended', work, 'x86_64', pam_family='suse')
+        stager = next(call.args[0] for call in run.call_args_list if str(call.args[0][0]).endswith('/package-linux'))
+        self.assertIn('--pam-family=suse', stager)
+        self.assertEqual('suse', json.loads((work / 'build.json').read_text())['pamFamily'])
+        for phase in ('build', 'check'):
+            with patch.object(COPR, phase) as action, \
+                    patch('sys.argv', ['copr-build.py', phase, '--version', 'v1.2.3',
+                                       '--edition', 'extended', '--rpm-arch', 'x86_64',
+                                       '--work', str(work), '--pam-family', 'suse']):
+                COPR.main()
+                self.assertEqual('suse', action.call_args.kwargs['pam_family'])
+        spec = (PACKAGES / 'bifroest.spec').read_text()
+        self.assertIn('%if 0%{?suse_version}\nRequires:       pam-config\n%else\n'
+                      'Requires:       authselect\n%endif', spec)
+        self.assertEqual(2, spec.count('--pam-family "%{bifroest_pam_family}"'))
+        with patch.object(COPR, 'run') as run:
+            with self.assertRaises(ValueError):
+                COPR.build(self.root, 'v1.2.3', 'extended', self.root / 'invalid', pam_family='../suse')
+            run.assert_not_called()
+        (self.root / 'contrib/packages/linux/pam-suse').unlink()
+        with patch.object(COPR, 'run') as run:
+            with self.assertRaisesRegex(ValueError, 'PAM profile is missing'):
+                COPR.build(self.root, 'v1.2.3', 'extended', self.root / 'missing', pam_family='suse')
+            run.assert_not_called()
+
+    def test_check_binds_the_pam_profile_to_the_selected_family(self):
+        work = self.root / 'suse-check'
+        installed = work / 'payload/usr/bin/bifroest'
+        installed.parent.mkdir(parents=True)
+        installed.write_bytes(b'own COPR executable')
+        (work / 'bifroest').write_bytes(installed.read_bytes())
+        profile = self.stage_profile(work, 'suse')
+        metadata = {'version': 'v1.2.3', 'edition': 'extended', 'architecture': 'amd64',
+                    'revision': 'a' * 40, 'pamFamily': 'suse'}
+        (work / 'build.json').write_text(json.dumps(metadata))
+        with patch.object(COPR, 'run', return_value=subprocess.CompletedProcess([], 0, 'Bifroest v1.2.3', '')):
+            COPR.check(self.root, 'v1.2.3', 'extended', work, 'x86_64', pam_family='suse')
+            profile.write_bytes((PACKAGES / 'pam-redhat').read_bytes())
+            with self.assertRaisesRegex(ValueError, 'PAM profile differs'):
+                COPR.check(self.root, 'v1.2.3', 'extended', work, 'x86_64', pam_family='suse')
+            with self.assertRaisesRegex(ValueError, 'metadata mismatch'):
+                COPR.check(self.root, 'v1.2.3', 'extended', work, 'x86_64')

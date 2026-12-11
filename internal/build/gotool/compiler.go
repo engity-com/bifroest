@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/engity-com/bifroest/internal/toolcatalog"
 )
@@ -81,14 +82,35 @@ func (c Compiler) licenseSource() (string, error) {
 	}
 	source := filepath.Join(root, "LICENSE")
 	if _, err := os.Lstat(source); err != nil {
-		// Fedora uses share/licenses/golang; EL9 uses share/doc/golang.
-		// Tie both paths to the selected, resolved <prefix>/lib/golang
-		// SDK, never to another Go installation on the host.
-		if !os.IsNotExist(err) || filepath.Base(root) != "golang" || filepath.Base(filepath.Dir(root)) != "lib" {
+		if !os.IsNotExist(err) {
 			return "", err
 		}
-		for _, directory := range []string{"licenses", "doc"} {
-			source = filepath.Join(filepath.Dir(filepath.Dir(root)), "share", directory, "golang", "LICENSE")
+		var candidates []string
+		if filepath.Base(root) == "golang" && filepath.Base(filepath.Dir(root)) == "lib" {
+			// Fedora/AL2023 and EL9 relocate the original notice alongside
+			// this exact <prefix>/lib/golang SDK.
+			for _, directory := range []string{"licenses", "doc"} {
+				candidates = append(candidates, filepath.Join(filepath.Dir(filepath.Dir(root)),
+					"share", directory, "golang", "LICENSE"))
+			}
+		} else {
+			// SUSE splits <prefix>/lib{,64}/go/<major.minor> and
+			// <prefix>/share/doc/packages/go/<major.minor>/LICENSE.
+			// Require the SDK directory to match the selected compiler.
+			release := strings.Split(toolcatalog.GoRelease(c.Version), ".")
+			library := filepath.Dir(filepath.Dir(root))
+			if len(release) >= 2 && filepath.Base(root) == strings.Join(release[:2], ".") &&
+				filepath.Base(filepath.Dir(root)) == "go" &&
+				(filepath.Base(library) == "lib64" || filepath.Base(library) == "lib") {
+				candidates = []string{filepath.Join(filepath.Dir(library), "share", "doc", "packages",
+					"go", filepath.Base(root), "LICENSE")}
+			}
+		}
+		if len(candidates) == 0 {
+			return "", err
+		}
+		for _, candidate := range candidates {
+			source = candidate
 			if _, err := os.Lstat(source); err != nil {
 				if os.IsNotExist(err) {
 					continue
