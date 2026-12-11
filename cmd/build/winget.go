@@ -219,8 +219,8 @@ func downloadWingetFile(ctx context.Context, client *http.Client, url, file stri
 }
 
 func inspectWingetMSI(ctx context.Context, path string) (wingetMSI, error) {
-	command := goexec.CommandContext(ctx, "komac", "analyse", path)
-	// Analyse is local and has no reason to receive GitHub credentials.
+	command := goexec.CommandContext(ctx, "komac", "analyze", path)
+	// Local MSI analysis does not need GitHub credentials.
 	for _, entry := range os.Environ() {
 		switch key, _, _ := strings.Cut(entry, "="); strings.ToUpper(key) {
 		case "GITHUB_TOKEN", "GH_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN", "WINGET_PAT", "KOMAC_NO_UPDATE_NOTIFIER":
@@ -232,7 +232,7 @@ func inspectWingetMSI(ctx context.Context, path string) (wingetMSI, error) {
 	var msi wingetMSI
 	raw, err := command.Output()
 	if err != nil {
-		return msi, fmt.Errorf("komac analyse: %w", err)
+		return msi, fmt.Errorf("komac analyze: %w", err)
 	}
 	return msi, yaml.Unmarshal(raw, &msi)
 }
@@ -254,7 +254,7 @@ func (o wingetRenderOptions) render(ctx context.Context, inspect func(context.Co
 	}
 	if manifest.SchemaVersion != 2 || manifest.Project != wingetRepository || manifest.Version != o.Tag ||
 		manifest.Revision != o.Revision || manifest.ManifestAsset != releaseManifestFilename {
-		return fmt.Errorf("Bifröst release manifest does not match the requested release and revision")
+		return fmt.Errorf("release manifest does not match the requested Bifröst release and revision")
 	}
 	displayVersion, err := installerVersion(o.Tag)
 	if err != nil {
