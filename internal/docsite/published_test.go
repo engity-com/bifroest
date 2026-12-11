@@ -100,6 +100,9 @@ func checkReleaseOutput(t *testing.T, directory, prefix string, release *Release
 	}
 	for _, platform := range []string{"linux", "macos", "windows"} {
 		document := outputPage(t, directory, "setup/"+platform+".md")
+		if platform == "linux" {
+			checkLinuxInstallationAnchors(t, document)
+		}
 		for _, table := range descendants(document, func(n *html.Node) bool { return attribute(n, "data-kind") == "package_downloads" }) {
 			for _, link := range linksIn(table) {
 				found := false

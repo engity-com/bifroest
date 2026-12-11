@@ -155,7 +155,7 @@ The upstream-maintained [`engity/bifroest` COPR project](https://copr.fedorainfr
 
 <a id="installation"></a>This fresh-install example uses **Extended on amd64** with an existing local account and the [required libraries](#extended). **Port 22 must be free**; keep another way to access the host. Read the [upgrade notes](upgrade.md) before replacing an existing installation.
 
-1. <a id="package-tgz"></a><a id="archives"></a>**Choose an archive**:
+1. {{< package-archive-anchor os="linux" format="tgz" >}}<a id="archives"></a>**Choose an archive**:
 
    {{< tabs group="package" label="Package formats" >}}
    {{< package-tab os="linux" format="tgz" >}}

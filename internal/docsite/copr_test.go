@@ -1,6 +1,8 @@
 package docsite
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -8,9 +10,8 @@ import (
 	"golang.org/x/net/html"
 )
 
-func checkCOPRDocumentation(t *testing.T, directory string) {
+func checkLinuxInstallationAnchors(t *testing.T, document *html.Node) {
 	t.Helper()
-	document := outputPage(t, directory, "setup/linux.md")
 	for _, id := range []string{"copr", "packages", "archives", "archive"} {
 		if findID(document, id) == nil || !slices.Contains(linksIn(document), "#"+id) {
 			t.Fatalf("Linux installation route is missing its anchor or link: %s", id)
@@ -21,6 +22,12 @@ func checkCOPRDocumentation(t *testing.T, directory string) {
 			t.Fatalf("Linux installation compatibility anchor is missing: %s", id)
 		}
 	}
+}
+
+func checkCOPRDocumentation(t *testing.T, directory string) {
+	t.Helper()
+	document := outputPage(t, directory, "setup/linux.md")
+	checkLinuxInstallationAnchors(t, document)
 	var section strings.Builder
 	var code []string
 	for node := findID(document, "copr").NextSibling; node != nil; node = node.NextSibling {
@@ -60,5 +67,29 @@ func checkCOPRDocumentation(t *testing.T, directory string) {
 	}
 	if strings.Contains(section.String(), "Alpine") || strings.Contains(section.String(), "OpenRC") {
 		t.Fatal("COPR instructions must not include Alpine/OpenRC service guidance")
+	}
+}
+
+func TestHugoDevelopmentInstallationAnchors(t *testing.T) {
+	if os.Getenv("BIFROEST_TEST_DOCS_HUGO") != "1" {
+		t.Skip("run mise run test:docs")
+	}
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	directory := t.TempDir()
+	if err := BuildSite(t.Context(), root, directory, "https://bifroest.engity.org/pr-42/", nil); err != nil {
+		t.Fatal(err)
+	}
+	snapshot, err := SnapshotSite(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkArtifactLinks(t, snapshot, "/", "/pr-42/")
+	document := outputPage(t, directory, "setup/linux.md")
+	checkLinuxInstallationAnchors(t, document)
+	if !strings.Contains(nodeText(document), "No verified release data supplied") {
+		t.Fatal("development preview must keep the explicit missing-release fallback")
 	}
 }
