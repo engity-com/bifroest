@@ -97,6 +97,33 @@ func TestDocumentationDoesNotGateIndependentReleaseJobs(t *testing.T) {
 	require.NotContains(t, submit.Run, "--dry-run")
 }
 
+func TestWinGetRunsAfterTheReleaseAssetsArePublished(t *testing.T) {
+	job := readGoJobsWorkflowFile(t, "release.yml")["winget"]
+	var needs []string
+	require.NoError(t, job.Needs.Decode(&needs))
+	require.ElementsMatch(t, []string{"evaluate", "build"}, needs)
+	require.Empty(t, job.Uses)
+	require.Equal(t, "ubuntu-latest", job.RunsOn)
+	require.Contains(t, job.If, "needs.build.result == 'success'")
+	require.Contains(t, job.If, "!contains(needs.evaluate.outputs.version, '-')")
+	require.NotContains(t, job.If, "vars.")
+	require.Equal(t, map[string]string{"contents": "read"}, job.Permissions)
+	require.Empty(t, job.Secrets)
+	require.Equal(t, "winget", job.Environment.Name)
+	prepare := goJobsStepContaining(t, job, "mise run release:winget:prepare")
+	submit := goJobsStepContaining(t, job, "mise run release:winget:submit")
+	require.Less(t, prepare, submit)
+	require.Equal(t, "${{ needs.evaluate.outputs.commit }}", job.Steps[prepare].Env["RELEASE_REVISION"])
+	require.NotContains(t, job.Env, "WINGET_PAT")
+	for i, step := range job.Steps {
+		if i == submit {
+			require.Equal(t, "${{ secrets.WINGET_PAT }}", step.Env["WINGET_PAT"])
+		} else {
+			require.NotContains(t, step.Env, "WINGET_PAT")
+		}
+	}
+}
+
 func TestReleaseSourceBuildKeepsTheMinimumToolchainAndPreparedWebUI(t *testing.T) {
 	jobs := readGoJobsWorkflow(t)
 	minimum := jobs["build-minimum-go"]

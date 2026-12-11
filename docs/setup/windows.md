@@ -20,14 +20,13 @@ Use **Generic** on Windows 10, Windows Server 2016, or later. It is available as
 
 No Extended edition is distributed for Windows; use Generic. Windows local-account authentication does not need the Linux-specific PAM support provided by Extended.
 
-## Choose MSI or ZIP {#choose-msi-or-zip}
+## Choose approach {#choose-approach}
 
-| Format | Use it when |
+| Approach | Use it when |
 | --- | --- |
-| **MSI installer** | You want a setup wizard, Windows-managed upgrades and uninstall, automatic `PATH` registration, and optional Windows service installation. |
-| **ZIP package** | You want to extract the files yourself, choose how to run Bifröst, and manage its service manually. |
-
-Neither format needs additional shared libraries.
+| [**WinGet**](#winget) | You want to install or upgrade Bifröst from the command line. WinGet selects the MSI for your architecture. |
+| [**MSI installer**](#msi-installation) | You want a setup wizard to choose the installation scope and service mode. |
+| [**ZIP package**](#manual-zip-installation) | You want to extract the files yourself, choose how to run Bifröst, and manage its service manually. |
 
 ## Packages and SBOMs { #packages}
 
@@ -43,6 +42,28 @@ Neither format needs additional shared libraries.
 {{< /tabs >}}
 
 Downloads and SBOMs show **Generic | Extended**. MSI and ZIP have their own inventories. Verify your download with [the SHA-256 checksums]({{< release-asset file="bifroest-checksums.txt" >}}).
+
+## WinGet installation {#winget}
+
+1. **Install Bifröst from the WinGet community catalog.** Choose one of these scopes:
+
+   * <a id="winget-all-users"></a>**For all users:** Run from an administrative terminal. On a fresh install, the `engity-bifroest` service starts immediately and runs automatically at boot. Make sure TCP port `22` is available.
+
+     ```powershell
+     winget install Engity.Bifroest --scope machine
+     ```
+
+   * <a id="winget-current-user"></a>**For the current user only:** No Windows service is installed.
+
+     ```powershell
+     winget install Engity.Bifroest --scope user
+     ```
+
+2. **Verify the installation** in a new terminal:
+
+    ```powershell
+    bifroest version
+    ```
 
 ## MSI installation {#msi-installation}
 

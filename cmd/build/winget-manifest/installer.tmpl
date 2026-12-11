@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
+
+PackageIdentifier: Engity.Bifroest
+PackageVersion: {{ .Version }}
+InstallerLocale: en-US
+InstallerType: wix
+UpgradeBehavior: install
+Commands:
+- bifroest
+ReleaseDate: {{ .ReleaseDate }}
+Installers:
+{{- range .Installers }}
+- Architecture: {{ .Architecture }}
+  Scope: machine
+  InstallerUrl: {{ .URL }}
+  InstallerSha256: {{ .SHA256 }}
+  ElevationRequirement: elevationRequired
+  ProductCode: '{{ .ProductCode }}'
+  AppsAndFeaturesEntries:
+  - DisplayVersion: {{ .DisplayVersion }}
+    ProductCode: '{{ .ProductCode }}'
+    UpgradeCode: '{{ .UpgradeCode }}'
+- Architecture: {{ .Architecture }}
+  Scope: user
+  InstallerUrl: {{ .URL }}
+  InstallerSha256: {{ .SHA256 }}
+  InstallerSwitches:
+    Custom: ALLUSERS=2 MSIINSTALLPERUSER=1
+  ProductCode: '{{ .ProductCode }}'
+  AppsAndFeaturesEntries:
+  - DisplayVersion: {{ .DisplayVersion }}
+    ProductCode: '{{ .ProductCode }}'
+    UpgradeCode: '{{ .UpgradeCode }}'
+{{- end }}
+ManifestType: installer
+ManifestVersion: 1.28.0

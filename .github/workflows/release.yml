@@ -177,6 +177,45 @@ jobs:
           SOURCE_SHA256: ${{ needs.build.outputs.source-with-webui-bundle-sha256 }}
         run: mise run release:copr -- --tag "$RELEASE_TAG" --revision "$RELEASE_REVISION" --source-sha256 "$SOURCE_SHA256"
 
+  winget:
+    name: Submit WinGet manifests
+    needs: [evaluate, build]
+    if: >-
+      ${{ github.repository == 'engity-com/bifroest' &&
+          needs.build.result == 'success' && !contains(needs.evaluate.outputs.version, '-') }}
+    runs-on: ubuntu-latest
+    environment:
+      name: winget
+      deployment: false
+    permissions:
+      contents: read
+    concurrency:
+      group: winget-${{ github.repository }}-${{ needs.evaluate.outputs.release_tag }}
+      cancel-in-progress: false
+    env:
+      RELEASE_TAG: ${{ needs.evaluate.outputs.release_tag }}
+    steps:
+      - name: Checkout the workflow's source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - name: Install MISE
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with: *mise-options
+      - name: Cache Go modules
+        uses: ./.github/actions/cache-go
+        with:
+          scope: build-tools
+      - name: Prepare and validate the WinGet manifests
+        env:
+          RELEASE_REVISION: ${{ needs.evaluate.outputs.commit }}
+        run: mise run release:winget:prepare -- --tag "$RELEASE_TAG" --revision "$RELEASE_REVISION" --output "$RUNNER_TEMP/winget-manifests"
+      - name: Open the WinGet pull request as engity-bot
+        env:
+          WINGET_PAT: ${{ secrets.WINGET_PAT }}
+        run: mise run release:winget:submit -- --tag "$RELEASE_TAG" --manifests "$RUNNER_TEMP/winget-manifests"
+
   documentation:
     name: "Documentation"
     needs: [evaluate, build, source-bundle]
