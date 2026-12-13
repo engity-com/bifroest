@@ -64,7 +64,7 @@ jobs:
           fetch-depth: 0
 
       - name: Install MISE
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with: &mise-options
           version: 2026.10.17
           cache_save_post: true
@@ -95,7 +95,7 @@ jobs:
           persist-credentials: false
 
       - name: Install MISE
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with: *mise-options
 
       - name: Check repository formatting and lint
@@ -120,7 +120,7 @@ jobs:
           persist-credentials: false
 
       - name: Install MISE
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with: *mise-options
 
       - name: Git configure
@@ -201,7 +201,7 @@ jobs:
           key: hugo-modules-${{ hashFiles('docs/tooling/go.mod', 'docs/tooling/go.sum') }}
 
       - name: Install MISE
-        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with: *mise-options
 
       - name: Install dependencies
