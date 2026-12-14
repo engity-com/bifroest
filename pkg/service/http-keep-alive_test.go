@@ -1,7 +1,6 @@
 package service
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -17,6 +16,7 @@ import (
 
 	"github.com/engity-com/bifroest/pkg/configuration"
 	"github.com/engity-com/bifroest/pkg/environment"
+	"github.com/engity-com/bifroest/pkg/session"
 	"github.com/engity-com/bifroest/pkg/template"
 )
 
@@ -196,48 +196,63 @@ func TestWebSocketKeepAliveReevaluatesLockedFlowAndUsesNoNewExecution(t *testing
 }
 
 func TestWebSocketKeepAliveSettingsNeverRenewSessionIdle(t *testing.T) {
+	const idleTimeout = time.Hour
+	started := make(chan struct{})
 	fixture := newWebSocketFixture(t, func(task environment.TerminalTask) (int, error) {
+		close(started)
 		<-task.Context().Done()
 		return -1, task.Context().Err()
 	}, func(conf *configuration.Configuration) {
-		conf.Session.V.(*configuration.SessionFs).IdleTimeout = common.DurationOf(600 * time.Millisecond)
+		// Slow filesystem writes during login must not consume the idle window.
+		conf.Session.V.(*configuration.SessionFs).IdleTimeout = common.DurationOf(idleTimeout)
+		// The first settings request must shorten the pong window and wait for
+		// a matched pong before acknowledging the change.
+		conf.Flows[0].Http.KeepAlive = template.MustNewEnforceable[template.Duration]("5m")
 	})
+	token := fixture.login(t)
 	conn := fixture.dial(t)
-	require.NoError(t, conn.WriteJSON(webSocketOpen(fixture.login(t))))
+	require.NoError(t, conn.WriteJSON(webSocketOpen(token)))
 	requireWebSocketReady(t, conn)
-	ctx, stop := context.WithTimeout(t.Context(), 1500*time.Millisecond)
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		ticker := time.NewTicker(50 * time.Millisecond)
-		defer ticker.Stop()
-		for id := 1; ; id++ {
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-				if conn.WriteJSON(map[string]string{"type": "keepalive", "interval": "1s", "requestId": fmt.Sprint(id)}) != nil {
-					return
-				}
-			}
-		}
-	}()
-	defer func() { stop(); <-done }()
-	start := time.Now()
-	acks := 0
-	for {
-		_, data, err := conn.ReadMessage()
-		if err != nil {
-			break
-		}
-		var reply struct {
-			Type string `json:"type"`
-		}
-		require.NoError(t, json.Unmarshal(data, &reply))
-		if reply.Type == "keepalive" {
-			acks++
-		}
+	select {
+	case <-started:
+	case <-time.After(3 * time.Second):
+		t.Fatal("terminal execution did not start")
 	}
-	require.Greater(t, acks, 2)
-	require.Less(t, time.Since(start), 1400*time.Millisecond, "settings and pongs are not user activity")
+	// Execution admission is real activity. Observe the shared session deadline
+	// only after that activity, then check it directly instead of racing expiry.
+	sess := webTestAccess(t, fixture.svc, token, "Work").auth.FindSession()
+	lease, err := sess.ConnectionInterceptor(t.Context())
+	require.NoError(t, err)
+	defer lease.Close()
+	activity := lease.(session.ActivityInterceptor)
+	before, result, err := activity.Check(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, session.ConnectionInterceptorResultIdle, result)
+	require.True(t, before.After(time.Now()))
+	// Activity is recorded in milliseconds. Cross that boundary so an accidental
+	// renewal cannot hide behind an unchanged timestamp.
+	require.Eventually(t, func() bool {
+		return time.Now().UnixMilli() > before.Add(-idleTimeout).UnixMilli()
+	}, time.Second, time.Millisecond)
+	pings := 0
+	conn.SetPingHandler(func(nonce string) error {
+		pings++
+		return conn.WriteControl(websocket.PongMessage, []byte(nonce), time.Now().Add(time.Second))
+	})
+	for id := 1; id <= 3; id++ {
+		require.NoError(t, conn.WriteJSON(map[string]string{"type": "keepalive", "interval": "1s", "requestId": fmt.Sprint(id)}))
+		ack := webSocketStatus(t, conn)
+		require.Equal(t, `"keepalive"`, string(ack["type"]))
+		require.Equal(t, fmt.Sprintf("%q", fmt.Sprint(id)), string(ack["requestId"]))
+		after, result, err := activity.Check(t.Context())
+		require.NoError(t, err)
+		require.Equal(t, session.ConnectionInterceptorResultIdle, result)
+		require.Equal(t, before, after, "settings and pongs are not user activity")
+	}
+	require.GreaterOrEqual(t, pings, 1, "shortening keepalive must prove liveness with a real matched pong")
+	// Positive control: the same session lease must still observe real activity.
+	after, result, err := activity.OnActivity(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, session.ConnectionInterceptorResultIdle, result)
+	require.True(t, after.After(before), "real activity must extend the shared session idle deadline")
 }

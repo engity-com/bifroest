@@ -2,8 +2,7 @@ import type { WebAccess } from '../remember/client';
 import type { ProfileResetPort, ProfileResetResult } from './reset-contracts';
 
 export type ResetRequest =
-    | { readonly kind: 'local' }
-    | { readonly kind: 'peer'; readonly covered: readonly string[] };
+    { readonly kind: 'local' } | { readonly kind: 'peer'; readonly covered: readonly string[] };
 export interface ResetBoundary {
     readonly accesses: readonly WebAccess[];
     closeViews(): boolean;

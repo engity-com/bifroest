@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -36,6 +37,10 @@ func newArtifactHTTPSFixture(t *testing.T, configure ...func(*configuration.Conf
 		}
 	}
 	fixture := newWebSocketFixture(t, nil, setup)
+	// These integration requests persist a real signed journal and recording
+	// before sending headers, then seal them before completing the response.
+	// The generic 3s client budget can expire in File.Sync on Windows runners.
+	fixture.client.Timeout = 30 * time.Second
 	flow := fixture.svc.Configuration.Flows[0]
 	// Keep the real signed journal as well as the real recording repository.
 	timed := &artifactTimedRecorder{Recorder: fixture.svc.auditRecorders[flow.Auditlog]}
@@ -74,6 +79,48 @@ func artifactHTTPSSeed(t *testing.T, fixture *webSocketFixture, token string) re
 	require.NoError(t, err)
 	require.Len(t, ids, 1)
 	return ids[0]
+}
+
+type artifactSlowStartRecorder struct {
+	audit.Recorder
+	delay  time.Duration
+	starts atomic.Int32
+}
+
+func (r *artifactSlowStartRecorder) Record(ctx context.Context, event audit.Event) error {
+	if event.Name == audit.EventNameSessionTaskStarted {
+		r.starts.Add(1)
+		timer := time.NewTimer(r.delay)
+		defer timer.Stop()
+		select {
+		case <-timer.C:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+	return r.Recorder.Record(ctx, event)
+}
+
+func TestHTTPSArtifactDownloadAllowsSlowDurablePreparation(t *testing.T) {
+	fixture := newArtifactHTTPSFixture(t)
+	token := fixture.login(t)
+	id := artifactHTTPSSeed(t, fixture, token)
+	flow := fixture.svc.Configuration.Flows[0]
+	// Exceed the generic fixture's former 3s timeout without relying on the
+	// host filesystem being slow. Keep the real audit and recording delegates.
+	slow := &artifactSlowStartRecorder{
+		Recorder: fixture.svc.flowAuditRecorders[flow.Name],
+		delay:    3500 * time.Millisecond,
+	}
+	fixture.svc.flowAuditRecorders[flow.Name] = slow
+	response := artifactHTTPSPost(t, fixture, token, "artifacts/recording", map[string]string{"auditlog": "default", "id": id.String()})
+	require.Equal(t, http.StatusOK, response.StatusCode)
+	framed, err := managementclient.NewHTTPTransferResponse(response, protocol.ArtifactRequest{Operation: protocol.DownloadRecording, Auditlog: "default", ID: id.String()})
+	require.NoError(t, err)
+	header, err := managementclient.ReadRecording(t.Context(), framed, id.String(), io.Discard, recording.DefaultMaximumNativeRecordingBytes)
+	require.NoError(t, err)
+	require.Equal(t, id.String(), header.ID)
+	require.EqualValues(t, 1, slow.starts.Load(), "slow preparation must complete without retrying the download")
 }
 
 func TestHTTPSManagementArtifactsUseExistingRightsAndSharedDriverWithoutCLI(t *testing.T) {
