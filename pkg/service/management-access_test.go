@@ -112,6 +112,10 @@ func TestManagementAccessIndependentArtifactDownloads(t *testing.T) {
 				} else {
 					require.Equal(t, 403, response.StatusCode)
 				}
+				// Finish the real transfer and its recording/audit finalization
+				// instead of canceling them when only the headers have arrived.
+				_, err := io.Copy(io.Discard, response.Body)
+				require.NoError(t, err)
 				require.NoError(t, response.Body.Close())
 			}
 			code, _, _ := managementWebRead(t, fixture.svc.web, token, "recordings/list", map[string]string{"auditlog": "default"})
