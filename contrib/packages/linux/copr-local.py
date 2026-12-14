@@ -28,7 +28,9 @@ NATIVE_CHROOTS = {
     'almalinux-9': ('x86_64', 'aarch64', 'ppc64le', 's390x'),
     'alma+epel-9': ('x86_64', 'aarch64', 'ppc64le', 's390x'),
     'amazonlinux-2023': ('x86_64', 'aarch64'),
+    'amazonlinux-2027': ('x86_64', 'aarch64'),
     'opensuse-leap-16.0': ('x86_64', 'aarch64', 'ppc64le', 's390x'),
+    'opensuse-tumbleweed': ('x86_64', 'aarch64', 'ppc64le'),
 }
 
 

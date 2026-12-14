@@ -96,12 +96,15 @@ Local test packages are unsigned and must not be published.
 Mock prepares distribution dependencies normally, then runs the full native
 Extended build and `%check` without build-network access. It uses a fresh,
 private root and never installs Bifröst on the host. Native AlmaLinux 9 with or
-without EPEL, Amazon Linux 2023 and openSUSE Leap 16.0 are accepted; an x86_64
-host does not emulate aarch64. The additional targets can be tested independently:
+without EPEL, Amazon Linux 2023/2027, openSUSE Leap 16.0 and the reviewed
+Tumbleweed architectures are accepted; an x86_64 host does not emulate aarch64.
+The additional targets can be tested independently:
 
 ```sh
 python3 contrib/packages/linux/copr-local.py --chroot amazonlinux-2023-x86_64
 python3 contrib/packages/linux/copr-local.py --chroot opensuse-leap-16.0-x86_64
+python3 contrib/packages/linux/copr-local.py --chroot amazonlinux-2027-x86_64
+python3 contrib/packages/linux/copr-local.py --chroot opensuse-tumbleweed-x86_64
 ```
 
 Run these full product builds yourself, serially, after the new PR's browser
@@ -117,8 +120,9 @@ The helper's normal unit tests are part of `mise run test:packages:copr`.
 For an additional small real EL9 Spec/SRPM/RPM fixture (not the product), run
 `BIFROEST_TEST_COPR_LOCAL_RUNTIME=podman python3 -m unittest discover -s test -p 'test_copr_local.py'`
 in Bash, or set that variable with your shell's native syntax.
-That fixture also checks Amazon/SUSE macro expansion and identical portable
-SRPM build requirements. Empty RPMs in a private database exercise both branches
+That fixture also checks EL9, both Amazon versions, Leap and Tumbleweed macro
+expansion and identical portable SRPM build requirements. Empty RPMs in a private
+database exercise both branches
 of the split SDK runtime dependency. Real DNF `builddep` resolution against a
 tiny offline repository verifies automatic runtime selection, no split-runtime
 requirement without `golang-bin`, and rejection of a missing runtime provider.
@@ -218,9 +222,9 @@ Full local native x86_64 builds and `%check` passed for both distributions at
 `aebeddea`, using the unchanged prepared source archive from PR CI run
 48833456439. Installation/upgrade/removal and real authentication tests remain
 outstanding; the other native architectures are not yet fully validated.
-Require those checks before announcing support for a target. Amazon Linux 2027,
-Tumbleweed and other families are not part of this extension. Portable GitHub
-RPM/DEB targets and their PAM defaults remain unchanged.
+Require those checks before announcing support for a target. The additional
+candidates below are a separate extension. Portable GitHub RPM/DEB targets and
+their PAM defaults remain unchanged.
 
 The native x86_64 repositories were inspected on 2026-12-11 without installing
 or executing RPM payloads: Amazon provides Go 1.26.11/Python 3.12.16; Leap 16.0
@@ -228,6 +232,43 @@ provides a `go` metapackage advertising `golang = 1.27`, selecting Go 1.27.4,
 and Python 3.13.16. This satisfies the unchanged SRPM minimums using distribution
 repositories only. Package availability may change and other architectures
 still need their own validation.
+
+### Additional candidates: Amazon Linux 2027 and Tumbleweed
+
+| Chroot family | Native architectures | PAM policy/runtime dependency |
+| --- | --- | --- |
+| `amazonlinux-2027` | `x86_64`, `aarch64` | `redhat` / `authselect` |
+| `opensuse-tumbleweed` | `x86_64`, `aarch64`, `ppc64le` | `suse` / `pam-config` |
+
+These five targets are accepted by the local helper, **not enabled automatically
+in the live COPR project**. They reuse the existing source recipe and explicit
+PAM-family selection. Amazon Linux 2027 uses its distribution `python3`, not
+AL2023's parallel `python3.12`. Go/Python minimums, offline operation, original
+compiler-license checks and passive service hooks are unchanged.
+
+Distribution repository metadata was inspected on 2026-12-14 for every listed
+architecture:
+
+| Target | Go compiler | Python providing `python3` |
+| --- | --- | --- |
+| Amazon Linux 2027, `x86_64` / `aarch64` | 1.26.11 | 3.15.3 |
+| Tumbleweed, `x86_64` | 1.27.5 | 3.13.18 |
+| Tumbleweed, `aarch64` | 1.27.4 | 3.13.18 |
+| Tumbleweed, `ppc64le` | 1.27.2 | 3.13.16 |
+
+Read-only x86_64 RPM inspection confirms the matching WASM runtime in
+Amazon's `golang-tests` and Tumbleweed's versioned Go SDK. Both original compiler
+licenses match the reviewed 1453-byte notice. Tumbleweed supplies
+`common-auth`/`common-account` in its vendor PAM directory. Package bytes were
+checked against repository metadata without installing or executing a target
+compiler; this does not establish a successful product build or authentication.
+
+Run full native builds and `%check`, then installation/upgrade/removal and real
+authentication tests before announcing support. Tumbleweed's COPR `i586` target
+is deliberately excluded from this extension; the existing `i386`/`i686`
+support is not widened implicitly. COPR does not currently list a Tumbleweed
+`s390x` target. Rawhide and ELN remain separate, optional development targets,
+not part of this local-helper extension or a change to live release targets.
 
 ## One-time GitHub setup
 
