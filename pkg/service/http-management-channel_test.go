@@ -168,16 +168,22 @@ func managementChannelRead(t *testing.T, socket *websocket.Conn, id, action stri
 	if fields == nil {
 		fields = map[string]string{}
 	}
+	// Management responses include recording/sealing and final audit work.
+	// Bound the whole operation with the management completion budget instead
+	// of resetting it to the generic WebSocket status helper's 3s deadline.
+	completion := newManagementChannelTestCompletion(t, socket)
 	require.NoError(t, socket.WriteJSON(map[string]any{"type": "request", "requestId": id, "action": "management/" + action, "fields": fields}))
-	status := webSocketStatus(t, socket)
+	kind, data := completion.read(t)
+	require.Equal(t, websocket.TextMessage, kind, string(data))
+	var status map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal(data, &status))
 	require.Equal(t, `"response"`, string(status["type"]))
 	require.Equal(t, `"`+id+`"`, string(status["requestId"]))
 	var code int
 	require.NoError(t, json.Unmarshal(status["status"], &code))
 	var result []byte
 	for {
-		kind, data, err := socket.ReadMessage()
-		require.NoError(t, err)
+		kind, data := completion.read(t)
 		if kind == websocket.TextMessage {
 			var end map[string]string
 			require.NoError(t, json.Unmarshal(data, &end))

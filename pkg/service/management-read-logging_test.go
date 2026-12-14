@@ -7,6 +7,7 @@ import (
 	"io"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/echocat/slf4g/level"
 	logrecording "github.com/echocat/slf4g/testing/recording"
@@ -58,6 +59,7 @@ func TestManagementRecordingHTTPFailureLogsTheBackendCauseButNotTheRequestOrBear
 type managementReadFailureRepository struct {
 	environment.CloseableRepository
 	cause error
+	delay time.Duration
 }
 
 func (this *managementReadFailureRepository) ResolveSessionTarget(ctx environment.Context) (session.Target, error) {
@@ -70,15 +72,25 @@ func (this *managementReadFailureRepository) Ensure(request environment.Request)
 	if err != nil {
 		return nil, err
 	}
-	return &managementReadFailureEnvironment{Environment: value, cause: this.cause}, nil
+	return &managementReadFailureEnvironment{Environment: value, cause: this.cause, delay: this.delay}, nil
 }
 
 type managementReadFailureEnvironment struct {
 	environment.Environment
 	cause error
+	delay time.Duration
 }
 
-func (this *managementReadFailureEnvironment) ReadManagement(environment.TaskContext, protocol.ReadRequest, io.Writer) (int, error) {
+func (this *managementReadFailureEnvironment) ReadManagement(task environment.TaskContext, _ protocol.ReadRequest, _ io.Writer) (int, error) {
+	if this.delay > 0 {
+		timer := time.NewTimer(this.delay)
+		defer timer.Stop()
+		select {
+		case <-timer.C:
+		case <-task.Context().Done():
+			return -1, task.Context().Err()
+		}
+	}
 	return -1, this.cause
 }
 
@@ -88,12 +100,16 @@ func TestManagementChannelReadLogsCorrelatedFailureAndKeepsExpectedCancellationA
 		cause         error
 		severity      level.Level
 		warming       bool
+		delay         time.Duration
 	}{
-		{"backend", "structured management read failed", errors.New("catalog backend test diagnostic"), level.Error, false},
-		{"deadline", "structured management read failed", context.DeadlineExceeded, level.Error, false},
-		{"canceled", "structured management read canceled", context.Canceled, level.Debug, false},
-		{"warmup", "structured management read failed", &recording.NativeCatalogWarmupError{Cached: 1, Total: 2}, level.Error, true},
-		{"mixed-warmup", "structured management read failed", errors.Join(&recording.NativeCatalogWarmupError{Cached: 1, Total: 2}, errors.New("audit failure")), level.Error, false},
+		{"backend", "structured management read failed", errors.New("catalog backend test diagnostic"), level.Error, false, 0},
+		{"deadline", "structured management read failed", context.DeadlineExceeded, level.Error, false, 0},
+		{"canceled", "structured management read canceled", context.Canceled, level.Debug, false, 0},
+		// Exceed the generic WebSocket helper's 3s budget without depending on
+		// slow Windows storage. The real driver still records and seals the read.
+		{"slow-canceled", "structured management read canceled", context.Canceled, level.Debug, false, 3500 * time.Millisecond},
+		{"warmup", "structured management read failed", &recording.NativeCatalogWarmupError{Cached: 1, Total: 2}, level.Error, true, 0},
+		{"mixed-warmup", "structured management read failed", errors.Join(&recording.NativeCatalogWarmupError{Cached: 1, Total: 2}, errors.New("audit failure")), level.Error, false, 0},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			provider := logrecording.NewProvider()
@@ -102,7 +118,7 @@ func TestManagementChannelReadLogsCorrelatedFailureAndKeepsExpectedCancellationA
 			fixture := newWebSocketFixture(t, nil, func(conf *configuration.Configuration) {
 				conf.Flows[0].Environment.V = &configuration.EnvironmentManagement{}
 			})
-			fixture.svc.environments = &managementReadFailureRepository{CloseableRepository: fixture.svc.environments, cause: test.cause}
+			fixture.svc.environments = &managementReadFailureRepository{CloseableRepository: fixture.svc.environments, cause: test.cause, delay: test.delay}
 			token := fixture.login(t)
 			socket := managementChannelDial(t, fixture, token)
 			requireWebSocketReady(t, socket)
