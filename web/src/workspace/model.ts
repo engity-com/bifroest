@@ -18,9 +18,7 @@ export interface WorkspaceTab extends ConnectionView {
 }
 
 export type WorkspaceMenu =
-    | { readonly kind: 'tab'; readonly owner: number }
-    | { readonly kind: 'new' }
-    | null;
+    { readonly kind: 'tab'; readonly owner: number } | { readonly kind: 'new' } | null;
 
 export interface WorkspaceState {
     readonly tabs: readonly WorkspaceTab[];

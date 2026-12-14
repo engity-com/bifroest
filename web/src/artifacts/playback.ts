@@ -1,13 +1,7 @@
 import type { PlaybackImage } from './playback-protocol';
 
 export type PlaybackPhase =
-    | 'paused'
-    | 'playing'
-    | 'seeking'
-    | 'resetting'
-    | 'ended'
-    | 'failed'
-    | 'stopped';
+    'paused' | 'playing' | 'seeking' | 'resetting' | 'ended' | 'failed' | 'stopped';
 export interface PlaybackState {
     readonly phase: PlaybackPhase;
     readonly positionUs: number;

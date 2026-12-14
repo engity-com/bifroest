@@ -66,8 +66,7 @@ export function captureJsonResponse(page: object, pathname: string): Promise<Cap
 }
 
 export type AuthorizedLoginObservation =
-    | { principal: string; rememberMe: string }
-    | { error: 'capture-failed' | 'invalid-result' };
+    { principal: string; rememberMe: string } | { error: 'capture-failed' | 'invalid-result' };
 
 // Test-only init script: read before the app can navigate or retire this fetch.
 // Keep Chrome's real transport and the original response; retain no bearer token.
