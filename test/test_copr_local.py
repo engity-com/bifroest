@@ -282,24 +282,44 @@ class CoprLocalTest(TestCase):
             LOCAL.main()
             build.assert_not_called()
 
-    def test_amazon_and_leap_targets_use_only_native_supported_architectures(self):
-        for machine, families in [
-            ('x86_64', ('amazonlinux-2023', 'opensuse-leap-16.0')),
-            ('aarch64', ('amazonlinux-2023', 'opensuse-leap-16.0')),
-            ('ppc64le', ('opensuse-leap-16.0',)),
-            ('s390x', ('opensuse-leap-16.0',)),
-        ]:
-            with self.subTest(machine=machine), patch.object(LOCAL.platform, 'machine', return_value=machine):
-                for family in families:
-                    name = family + '-' + machine
-                    self.assertEqual(name, LOCAL.native_chroot(name))
-                for name in ('amazonlinux-2027-' + machine, 'opensuse-tumbleweed-' + machine,
-                             'opensuse-leap-16.0-../other', 'amazonlinux-2023-riscv64'):
+    def test_native_target_matrix_is_explicit_and_never_emulates_other_architectures(self):
+        families = {
+            'almalinux-9': ('x86_64', 'aarch64', 'ppc64le', 's390x'),
+            'alma+epel-9': ('x86_64', 'aarch64', 'ppc64le', 's390x'),
+            'amazonlinux-2023': ('x86_64', 'aarch64'),
+            'amazonlinux-2027': ('x86_64', 'aarch64'),
+            'opensuse-leap-16.0': ('x86_64', 'aarch64', 'ppc64le', 's390x'),
+            'opensuse-tumbleweed': ('x86_64', 'aarch64', 'ppc64le'),
+        }
+        self.assertEqual(families, LOCAL.NATIVE_CHROOTS)
+        for machine in ('x86_64', 'aarch64', 'ppc64le', 's390x'):
+            with patch.object(LOCAL.platform, 'machine', return_value=machine):
+                for family, architectures in families.items():
+                    for target in ('x86_64', 'aarch64', 'ppc64le', 's390x', 'i586', 'i686', 'riscv64'):
+                        name = family + '-' + target
+                        with self.subTest(machine=machine, chroot=name):
+                            if target == machine and target in architectures:
+                                self.assertEqual(name, LOCAL.native_chroot(name))
+                            else:
+                                with self.assertRaises(ValueError):
+                                    LOCAL.native_chroot(name)
+                for name in ('amazonlinux-2028-' + machine, 'opensuse-leap-16.1-' + machine,
+                             'opensuse-leap-16.0-../other', 'opensuse-tumbleweed-../other'):
                     with self.assertRaises(ValueError):
                         LOCAL.native_chroot(name)
-                if machine in ('ppc64le', 's390x'):
-                    with self.assertRaises(ValueError):
-                        LOCAL.native_chroot('amazonlinux-2023-' + machine)
+
+    def test_new_target_preparation_keeps_full_product_builds_opt_in(self):
+        for chroot in ('amazonlinux-2027-x86_64', 'opensuse-tumbleweed-x86_64'):
+            with self.subTest(chroot=chroot), \
+                    patch.object(LOCAL.platform, 'system', return_value='Linux'), \
+                    patch.object(LOCAL.platform, 'machine', return_value='x86_64'), \
+                    patch.object(LOCAL.shutil, 'which', return_value='/fixture/tool'), \
+                    patch.object(LOCAL, 'prepare', return_value=self.root) as prepare, \
+                    patch.object(LOCAL, 'build') as build, \
+                    patch('sys.argv', ['copr-local.py', '--chroot', chroot, '--prepare-only']):
+                LOCAL.main()
+                self.assertEqual(chroot, prepare.call_args.args[1])
+                build.assert_not_called()
 
     def test_real_el9_rpmbuild_runs_local_spec_build_and_check_with_a_tiny_fixture(self):
         engine = os.environ.get('BIFROEST_TEST_COPR_LOCAL_RUNTIME')
@@ -407,24 +427,29 @@ export OMP_NUM_THREADS=1
 owner=$(stat -c '%u:%g' /fixture)
 trap 'chown -R "$owner" /fixture' EXIT
 # Skip only the fixture's unused product BuildRequires, never in the local tool.
-for family in redhat amazon suse; do
+for family in redhat amazon amazon2027 suse tumbleweed; do
     case "$family" in
         redhat) macro='rhel 9'; python=python3.12; policy=redhat; dependency=authselect ;;
         amazon) macro='amzn 2023'; python=python3.12; policy=redhat; dependency=authselect ;;
+        amazon2027) macro='amzn 2027'; python=python3; policy=redhat; dependency=authselect ;;
         suse) macro='suse_version 1600'; python=python3; policy=suse; dependency=pam-config ;;
+        tumbleweed) macro='suse_version 1699'; python=python3; policy=suse; dependency=pam-config ;;
     esac
     # Keep each macro value a single argument; never evaluate shell text.
-    rpmspec -P --define 'rhel 0' --define "$macro" /fixture/SPECS/local.spec > "/fixture/parsed-$family.spec"
+    rpmspec -P --define 'rhel 0' --define 'amzn 0' --define 'suse_version 0' \\
+        --define "$macro" /fixture/SPECS/local.spec > "/fixture/parsed-$family.spec"
     grep -F "$python contrib/packages/linux/copr-build.py build --local" "/fixture/parsed-$family.spec"
     grep -F -- "--pam-family \\"$policy\\"" "/fixture/parsed-$family.spec"
     grep -E "^Requires: +$dependency$" "/fixture/parsed-$family.spec"
-    if [ "$family" = suse ]; then
+    if [ "$policy" = suse ]; then
         if grep -E '^Requires: +authselect$' "/fixture/parsed-$family.spec"; then exit 1; fi
     fi
-    rpmspec -q --buildrequires --define 'rhel 0' --define "$macro" /fixture/SPECS/local.spec | sort > "/fixture/deps-$family"
+    rpmspec -q --buildrequires --define 'rhel 0' --define 'amzn 0' --define 'suse_version 0' \\
+        --define "$macro" /fixture/SPECS/local.spec | sort > "/fixture/deps-$family"
 done
-cmp /fixture/deps-redhat /fixture/deps-amazon
-cmp /fixture/deps-redhat /fixture/deps-suse
+for family in amazon amazon2027 suse tumbleweed; do
+    cmp /fixture/deps-redhat "/fixture/deps-$family"
+done
 rpmbuild -ba --nodeps --define '_topdir /fixture' /fixture/SPECS/local.spec
 rpm -qp --qf '%{VERSION}-%{RELEASE}\\n' /fixture/RPMS/*/*.rpm
 rpm -qp --requires /fixture/SRPMS/*.src.rpm
