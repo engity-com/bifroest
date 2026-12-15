@@ -66,7 +66,7 @@ func (this *build) buildMatrices() (buildEnvironmentMatrices, error) {
 			switch p.Arch {
 			case sys.ArchAmd64, sys.ArchArm64:
 				// Build both on Apple Silicon; execute only ARM, inspect Intel statically.
-				entry.Runner = "macos-15"
+				entry.Runner = "macos-latest"
 			default:
 				return result, fmt.Errorf("no Darwin runner configured for %s", p)
 			}
@@ -81,9 +81,6 @@ func (this *build) buildMatrices() (buildEnvironmentMatrices, error) {
 				testEntry.Image = binaryLinuxAmd64Image
 				result.TestContainer.Include = append(result.TestContainer.Include, testEntry)
 			} else {
-				if p.Os == sys.OsDarwin {
-					testEntry.Runner = "macos-15"
-				}
 				result.TestHost.Include = append(result.TestHost.Include, testEntry)
 			}
 			seenTestOs[p.Os] = true

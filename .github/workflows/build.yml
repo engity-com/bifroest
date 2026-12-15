@@ -648,7 +648,7 @@ jobs:
           - os: linux
             runner: ubuntu-latest
           - os: darwin
-            runner: macos-15
+            runner: macos-latest
           - os: windows
             runner: windows-latest
     runs-on: ${{ matrix.runner }}

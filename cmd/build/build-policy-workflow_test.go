@@ -49,7 +49,7 @@ func TestPolicyWorkflowRunsNativeCLIOnAllThreePlatformsAndKeepsFailedReports(t *
 	for _, entry := range job.Strategy.Matrix.Include {
 		platforms[entry.Os] = entry.Runner
 	}
-	require.Equal(t, map[string]string{"linux": "ubuntu-latest", "darwin": "macos-15", "windows": "windows-latest"}, platforms)
+	require.Equal(t, map[string]string{"linux": "ubuntu-latest", "darwin": "macos-latest", "windows": "windows-latest"}, platforms)
 	require.Equal(t, "0", job.Env["CGO_ENABLED"])
 	for _, key := range []string{"GITHUB_TOKEN", "GH_TOKEN", "MISE_GITHUB_TOKEN"} {
 		value, exists := job.Env[key]

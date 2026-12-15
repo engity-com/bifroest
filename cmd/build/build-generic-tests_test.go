@@ -107,7 +107,7 @@ func TestNativeGoCacheWarmupIsMainOnlyAndMatchesHostTestInputs(t *testing.T) {
 	require.NotNil(t, warm.Strategy.FailFast)
 	require.False(t, *warm.Strategy.FailFast)
 	require.Equal(t, map[string]any{"include": []any{
-		map[string]any{"os": "darwin", "runner": "macos-15"},
+		map[string]any{"os": "darwin", "runner": "macos-latest"},
 		map[string]any{"os": "windows", "runner": "windows-latest"},
 	}}, warm.Strategy.Matrix)
 	require.Equal(t, host.Env, warm.Env)
