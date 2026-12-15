@@ -126,6 +126,7 @@ func TestAuthorizationE2EWarmBuildPreservesRuntimeBudgetAndFreshFixtures(t *test
 }
 
 func TestDarwinE2EKeepsNativeIntegrationsAndFixtureRegressions(t *testing.T) {
+	require.Equal(t, "macos-latest", readGoJobsWorkflowFile(t, "e2e.yml")["darwin"].RunsOn)
 	raw, err := os.ReadFile("../../mise.toml")
 	require.NoError(t, err)
 	_, task, found := strings.Cut(string(raw), "[tasks.\"test:e2e:darwin\"]")

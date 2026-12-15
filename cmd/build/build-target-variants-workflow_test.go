@@ -113,7 +113,7 @@ func TestBinaryTargetGroupingRetainsEverySourceVariantAndItsBuildEnvironment(t *
 						if os == sys.OsLinux {
 							require.Equal(t, "ubuntu-latest", entry.Runner)
 						}
-						if os == sys.OsDarwin && entry.Runner == "macos-15" {
+						if os == sys.OsDarwin && (entry.Runner == "macos-latest" || entry.Runner == "macos-15") {
 							hostArch = sys.ArchArm64
 						}
 						if kind == "host" && os != sys.OsDarwin {
@@ -121,7 +121,7 @@ func TestBinaryTargetGroupingRetainsEverySourceVariantAndItsBuildEnvironment(t *
 						}
 						if name == "current" && os == sys.OsDarwin {
 							require.Equal(t, "amd64,arm64", entry.Arch)
-							require.Equal(t, "macos-15", entry.Runner)
+							require.Equal(t, "macos-latest", entry.Runner)
 						}
 						for _, arch := range archs {
 							target := entry.Os + "/" + arch.String()

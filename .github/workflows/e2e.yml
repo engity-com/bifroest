@@ -305,7 +305,7 @@ jobs:
     name: darwin
     needs: [files-changed, source-bundle]
     if: always() && (github.event_name != 'pull_request' || needs.files-changed.outputs.go == 'true')
-    runs-on: macos-15
+    runs-on: macos-latest
     timeout-minutes: 60
     env:
       BIFROEST_BUNDLE_PROFILE: backend

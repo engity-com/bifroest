@@ -19,7 +19,7 @@ func TestBuildMatricesAssignEveryBinaryPlatformToSourceInventory(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []buildTestMatrixEntry{
 		{Os: "windows", Runner: "windows-latest"},
-		{Os: "darwin", Runner: "macos-15"},
+		{Os: "darwin", Runner: "macos-latest"},
 	}, matrices.TestHost.Include)
 	require.Equal(t, []buildTestMatrixEntry{{Os: "linux", Runner: "ubuntu-latest", Image: binaryLinuxAmd64Image}}, matrices.TestContainer.Include)
 	require.Len(t, matrices.Host.Include, 10)
@@ -52,8 +52,8 @@ func TestBuildMatricesAssignEveryBinaryPlatformToSourceInventory(t *testing.T) {
 	require.True(t, assigned["darwin/arm64/generic"])
 	require.False(t, assigned["darwin/amd64/extended"])
 	require.False(t, assigned["darwin/arm64/extended"])
-	require.Contains(t, matrices.Host.Include, buildBinaryMatrixEntry{Os: "darwin", Arch: "amd64", Edition: "generic", Runner: "macos-15"})
-	require.Contains(t, matrices.Host.Include, buildBinaryMatrixEntry{Os: "darwin", Arch: "arm64", Edition: "generic", Runner: "macos-15"})
+	require.Contains(t, matrices.Host.Include, buildBinaryMatrixEntry{Os: "darwin", Arch: "amd64", Edition: "generic", Runner: "macos-latest"})
+	require.Contains(t, matrices.Host.Include, buildBinaryMatrixEntry{Os: "darwin", Arch: "arm64", Edition: "generic", Runner: "macos-latest"})
 	require.True(t, assigned["linux/armv6/generic"])
 	require.True(t, assigned["linux/riscv64/generic"])
 	require.False(t, assigned["linux/armv6/extended"])
@@ -68,8 +68,8 @@ func TestBuildMatricesUsesOneDarwinTestForAmd64OnlyBuilds(t *testing.T) {
 
 	matrices, err := build.buildMatrices()
 	require.NoError(t, err)
-	require.Equal(t, []buildTestMatrixEntry{{Os: "darwin", Runner: "macos-15"}}, matrices.TestHost.Include)
-	require.Equal(t, []buildBinaryMatrixEntry{{Os: "darwin", Arch: "amd64", Edition: "generic", Runner: "macos-15"}}, matrices.Host.Include)
+	require.Equal(t, []buildTestMatrixEntry{{Os: "darwin", Runner: "macos-latest"}}, matrices.TestHost.Include)
+	require.Equal(t, []buildBinaryMatrixEntry{{Os: "darwin", Arch: "amd64", Edition: "generic", Runner: "macos-latest"}}, matrices.Host.Include)
 }
 
 func TestEvaluateEnvironmentEmitsMatrices(t *testing.T) {
