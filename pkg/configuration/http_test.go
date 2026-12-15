@@ -55,6 +55,8 @@ func TestHttpDefaultsAndDefaultSlicesAreIndependent(t *testing.T) {
 	require.Empty(t, first.Domains)
 	require.Nil(t, first.Tls)
 	require.False(t, first.Tls.IsEnabled())
+	require.False(t, first.ProxyProtocol.Enabled)
+	require.Empty(t, first.ProxyProtocol.TrustedPeers)
 	require.Equal(t, 2*time.Minute, first.StartupTimeout.Native())
 	require.Equal(t, 10*time.Second, first.ReadHeaderTimeout.Native())
 	require.Equal(t, time.Minute, first.IdleTimeout.Native())
@@ -119,6 +121,44 @@ tls:
 		var restored Http
 		require.NoError(t, yaml.Unmarshal(encoded, &restored))
 		require.True(t, configured.IsEqualTo(restored))
+	}
+}
+
+func TestHttpProxyProtocolConfiguration(t *testing.T) {
+	var conf Configuration
+	require.NoError(t, conf.LoadFromYaml(strings.NewReader(`http:
+  enabled: true
+  domains: [app.example.org]
+  tls:
+    acme: {acceptTerms: true}
+  proxyProtocol:
+    enabled: true
+    trustedPeers: [192.0.2.10, "2001:db8::/64"]
+`+httpTestFlows), ""))
+	require.True(t, conf.Http.ProxyProtocol.Enabled)
+	require.False(t, conf.Ssh.ProxyProtocol)
+	require.Equal(t, HttpTrustedPeers{"192.0.2.10", "2001:db8::/64"}, conf.Http.ProxyProtocol.TrustedPeers)
+	data, err := yaml.Marshal(conf.Http)
+	require.NoError(t, err)
+	var restored Http
+	require.NoError(t, yaml.Unmarshal(data, &restored))
+	require.True(t, conf.Http.IsEqualTo(restored))
+	restored.ProxyProtocol.TrustedPeers[0] = "192.0.2.11"
+	require.False(t, conf.Http.IsEqualTo(restored))
+
+	for _, tt := range []struct{ fields, message string }{
+		{`proxyProtocol: true`, "must have YAML type"},
+		{`proxyProtocol: {enabled: 'true'}`, "must have YAML type"},
+		{`proxyProtocol: {enabled: true}`, "[trustedPeers]"},
+		{`proxyProtocol: {enabled: true, trustedPeers: [private]}`, "explicit proxy"},
+		{`proxyProtocol: {enabled: true, trustedPeers: [proxy.example.org]}`, "IP address or CIDR"},
+		{`proxyProtocol: {enabled: true, trustedPeers: [null]}`, "must have YAML type"},
+		{`proxyProtocol: {enabled: true, trustedPeers: [127.0.0.1]}` + "\nallowLoopbackHttp: true", "requires direct TLS"},
+		{`proxyProtocol: {enabled: true, trustedPeers: [127.0.0.1]}` + "\nupstream: {mode: reverseProxy, trustedPeers: [127.0.0.1]}", "requires direct TLS"},
+	} {
+		t.Run(tt.fields, func(t *testing.T) {
+			require.ErrorContains(t, yaml.Unmarshal([]byte(httpTestCertificate+tt.fields+"\n"), &restored), tt.message)
+		})
 	}
 }
 
@@ -292,7 +332,8 @@ func TestHttpReferenceExamplesParseWithoutFilesystemOrNetworkAccess(t *testing.T
 	require.NoError(t, err)
 	exampleSection := referenceSection(t, string(contents), "## Examples {#examples}\n", "## Compatibility {#compatibility}")
 	examples := regexp.MustCompile("(?ms)^### ([^\n]+) \\{#[^\n{}]+\\}\n.*?^```yaml\n(.*?)\n^```$").FindAllStringSubmatch(exampleSection, -1)
-	headings := []string{"HTTPS with ACME", "SSH tunnels only", "Behind a reverse proxy"}
+	const octavia = "Octavia TCP load balancer for SSH and HTTPS"
+	headings := []string{"HTTPS with ACME", "SSH tunnels only", octavia, "Behind a reverse proxy"}
 	require.Len(t, examples, len(headings))
 	for index, example := range examples {
 		require.Equal(t, headings[index], example[1])
@@ -301,15 +342,25 @@ func TestHttpReferenceExamplesParseWithoutFilesystemOrNetworkAccess(t *testing.T
 		// owned, non-executing flow; parsing must not provision TLS or storage.
 		require.NoError(t, conf.LoadFromYaml(strings.NewReader(example[2]+"\n"+httpTestFlows), "http-reference-example"))
 		require.True(t, conf.Http.IsEnabled())
-		if index < 2 {
+		switch example[1] {
+		case "HTTPS with ACME", "SSH tunnels only", octavia:
 			require.True(t, conf.Http.Tls.IsEnabled())
 			require.True(t, conf.Http.Tls.Acme.IsEnabled())
 			require.True(t, conf.Http.Tls.Acme.AcceptTerms)
 			require.True(t, conf.Http.SshTunnel.IsEnabled())
-			require.Equal(t, index == 0, conf.Ssh.IsEnabled())
-			require.Equal(t, index == 0, conf.Http.WebUi.IsEnabled())
-			require.Equal(t, index == 0, conf.Http.LoginFlow.IsEnabled())
-		} else {
+			onlyTunnel := example[1] == "SSH tunnels only"
+			require.Equal(t, !onlyTunnel, conf.Ssh.IsEnabled())
+			require.Equal(t, !onlyTunnel, conf.Http.WebUi.IsEnabled())
+			require.Equal(t, !onlyTunnel, conf.Http.LoginFlow.IsEnabled())
+			require.Equal(t, example[1] == octavia, conf.Ssh.ProxyProtocol)
+			require.Equal(t, example[1] == octavia, conf.Http.ProxyProtocol.Enabled)
+			if example[1] == octavia {
+				require.Equal(t, ":22", conf.Ssh.Addresses[0].String())
+				require.Equal(t, ":443", conf.Http.Addresses[0].String())
+				require.Equal(t, HttpTrustedPeers{"192.0.2.10/32", "192.0.2.11/32"}, conf.Http.ProxyProtocol.TrustedPeers)
+				require.False(t, conf.Http.Upstream.IsReverseProxy())
+			}
+		case "Behind a reverse proxy":
 			require.False(t, conf.Http.Tls.IsEnabled())
 			require.True(t, conf.Http.Upstream.IsReverseProxy())
 			require.Equal(t, "/bifroest", conf.Http.Upstream.DefaultPrefix)

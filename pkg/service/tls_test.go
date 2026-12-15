@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"golang.org/x/crypto/acme"
 
+	"github.com/engity-com/bifroest/internal/testproxy"
 	"github.com/engity-com/bifroest/pkg/configuration"
 	bfcrypto "github.com/engity-com/bifroest/pkg/crypto"
 	bnet "github.com/engity-com/bifroest/pkg/net"
@@ -246,11 +247,14 @@ func TestMonitoringInlineACMEPathValidationDoesNotMutateTheInputOnFailure(t *tes
 }
 
 func TestChallengeOnlyServiceServesProofsWithoutHTTPAndDrainsOnCancellation(t *testing.T) {
-	for _, mode := range []string{"alpn-only", "shared-alpn-only"} {
+	for _, mode := range []string{"alpn-only", "shared-alpn-only", "proxy-v2"} {
 		t.Run(mode, func(t *testing.T) {
 			conf := sharedTLSConfiguration(t)
 			conf.Http.Enabled = configuration.HttpAcmeTlsAlpnOnly
 			conf.Monitoring.Enabled = mode == "shared-alpn-only"
+			if mode == "proxy-v2" {
+				conf.Http.ProxyProtocol = configuration.HttpProxyProtocol{Enabled: true, TrustedPeers: configuration.HttpTrustedPeers{"127.0.0.1"}}
+			}
 			storage := filepath.Join(t.TempDir(), "acme")
 			conf.Tls["shared"] = configuration.Tls{
 				Acme: &configuration.TlsAcme{AcceptTerms: true, DirectoryUrl: configuration.DefaultHttpAcmeDirectoryUrl, Storage: storage}}
@@ -296,12 +300,18 @@ func TestChallengeOnlyServiceServesProofsWithoutHTTPAndDrainsOnCancellation(t *t
 			// A proof is intentionally self-signed; only this test probe bypasses trust.
 			probe := &tls.Dialer{Config: &tls.Config{MinVersion: tls.VersionTLS12, ServerName: "app.example.org",
 				NextProtos: []string{acme.ALPNProto}, InsecureSkipVerify: true}} //nolint:gosec // Local ACME proof.
-			connection, err := probe.DialContext(t.Context(), "tcp", challenge.Addr().String())
+			address := challenge.Addr().String()
+			if mode == "proxy-v2" {
+				_, err := probe.DialContext(t.Context(), "tcp", address)
+				require.Error(t, err, "even an active ACME proof requires a PROXY header")
+				address = testproxy.Start(t, address, testproxy.Header(t, 2, "198.51.100.42:41234", "203.0.113.1:443"))
+			}
+			connection, err := probe.DialContext(t.Context(), "tcp", address)
 			require.NoError(t, err)
 			require.Equal(t, acme.ALPNProto, connection.(*tls.Conn).ConnectionState().NegotiatedProtocol)
 			require.NoError(t, connection.Close())
 			probe.Config.NextProtos = []string{"h2"}
-			_, err = probe.DialContext(t.Context(), "tcp", challenge.Addr().String())
+			_, err = probe.DialContext(t.Context(), "tcp", address)
 			require.Error(t, err, "dedicated challenge socket cannot serve application TLS")
 			if svc.monitoring != nil && svc.monitoring.endpoint != nil {
 				require.False(t, svc.monitoring.endpoint.Ready())

@@ -45,6 +45,7 @@ type Endpoint struct {
 	closed            atomic.Bool
 	done              chan struct{}
 	loopbackHTTP      bool
+	proxyProtocol     configuration.HttpProxyProtocol
 }
 
 func NewEndpoint(conf *configuration.Http, options EndpointOptions) (*Endpoint, error) {
@@ -80,7 +81,7 @@ func NewEndpoint(conf *configuration.Http, options EndpointOptions) (*Endpoint, 
 	if handler == nil {
 		handler = http.HandlerFunc(unimplementedBrowserHandler)
 	}
-	endpoint := &Endpoint{tls: manager, binding: binding, grace: conf.GracefulShutdownTimeout.Native(), observeConnection: options.ObserveConnection, done: make(chan struct{}), loopbackHTTP: conf.IsLoopbackHttp()}
+	endpoint := &Endpoint{tls: manager, binding: binding, grace: conf.GracefulShutdownTimeout.Native(), observeConnection: options.ObserveConnection, done: make(chan struct{}), loopbackHTTP: conf.IsLoopbackHttp(), proxyProtocol: conf.ProxyProtocol}
 	boundary, err := httpBoundaryWithSaml(conf, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !endpoint.Ready() {
 			http.Error(w, "HTTPS is not ready", http.StatusServiceUnavailable)
@@ -147,6 +148,7 @@ func (this *Endpoint) Serve(listener net.Listener) error {
 			return fmt.Errorf("loopback HTTP cannot serve a non-loopback listener")
 		}
 	}
+	listener = WithProxyProtocol(listener, this.proxyProtocol, this.server.ReadHeaderTimeout)
 	if this.observeConnection != nil {
 		listener = observedListener{Listener: listener, observe: this.observeConnection}
 	}

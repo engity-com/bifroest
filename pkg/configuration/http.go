@@ -37,18 +37,19 @@ type Http struct {
 	Domains                 HttpDomains      `yaml:"domains,omitempty"`
 	Tls                     *Tls             `yaml:"tls,omitempty"`
 	tlsExplicitNull         bool
-	Upstream                HttpUpstream    `yaml:"upstream,omitempty"`
-	StartupTimeout          common.Duration `yaml:"startupTimeout,omitempty"`
-	ReadHeaderTimeout       common.Duration `yaml:"readHeaderTimeout,omitempty"`
-	IdleTimeout             common.Duration `yaml:"idleTimeout,omitempty"`
-	GracefulShutdownTimeout common.Duration `yaml:"gracefulShutdownTimeout"`
-	MaxHeaderBytes          uint32          `yaml:"maxHeaderBytes,omitempty"`
-	RememberMe              HttpRememberMe  `yaml:"rememberMe,omitempty"`
-	AssetsDirectory         string          `yaml:"assetsDirectory,omitempty"`
-	CustomCss               HttpAssetFiles  `yaml:"customCss,omitempty"`
-	CustomJs                HttpAssetFiles  `yaml:"customJs,omitempty"`
-	CustomHtmlHead          string          `yaml:"customHtmlHead,omitempty"`
-	CustomHtmlBody          string          `yaml:"customHtmlBody,omitempty"`
+	Upstream                HttpUpstream      `yaml:"upstream,omitempty"`
+	ProxyProtocol           HttpProxyProtocol `yaml:"proxyProtocol,omitempty"`
+	StartupTimeout          common.Duration   `yaml:"startupTimeout,omitempty"`
+	ReadHeaderTimeout       common.Duration   `yaml:"readHeaderTimeout,omitempty"`
+	IdleTimeout             common.Duration   `yaml:"idleTimeout,omitempty"`
+	GracefulShutdownTimeout common.Duration   `yaml:"gracefulShutdownTimeout"`
+	MaxHeaderBytes          uint32            `yaml:"maxHeaderBytes,omitempty"`
+	RememberMe              HttpRememberMe    `yaml:"rememberMe,omitempty"`
+	AssetsDirectory         string            `yaml:"assetsDirectory,omitempty"`
+	CustomCss               HttpAssetFiles    `yaml:"customCss,omitempty"`
+	CustomJs                HttpAssetFiles    `yaml:"customJs,omitempty"`
+	CustomHtmlHead          string            `yaml:"customHtmlHead,omitempty"`
+	CustomHtmlBody          string            `yaml:"customHtmlBody,omitempty"`
 }
 
 // IsEnabled selects application HTTP, not the validation-only TLS listener.
@@ -129,6 +130,12 @@ func (this *Http) validate(requireResolvedTLS bool) error {
 	}
 	if err := this.Upstream.Validate(); err != nil {
 		return configurationFieldError(this, "upstream", err)
+	}
+	if err := this.ProxyProtocol.Validate(); err != nil {
+		return configurationFieldError(this, "proxyProtocol", err)
+	}
+	if this.ProxyProtocol.Enabled && (this.Upstream.IsReverseProxy() || this.AllowLoopbackHttp) {
+		return fmt.Errorf("[proxyProtocol] requires direct TLS; cannot be combined with reverse proxy or loopback HTTP")
 	}
 	if this.AllowLoopbackHttp {
 		if this.Upstream.IsReverseProxy() || this.IsAcmeTlsAlpnOnly() {
@@ -213,7 +220,7 @@ func (this *Http) UnmarshalYAML(node *yaml.Node) error {
 		type raw Http
 		return decodeHttpFields(node, (*raw)(target), map[string]string{
 			"webUi": "!!map", "sshTunnel": "!!map", "loginFlow": "!!map",
-			"enabled": "!!bool|!!str", "allowLoopbackHttp": "!!bool", "addresses": "!!seq/!!str", "domains": "!!seq/!!str", "tls": "!!map|!!str|!!null", "upstream": "!!map",
+			"enabled": "!!bool|!!str", "allowLoopbackHttp": "!!bool", "addresses": "!!seq/!!str", "domains": "!!seq/!!str", "tls": "!!map|!!str|!!null", "upstream": "!!map", "proxyProtocol": "!!map",
 			"startupTimeout": "!!str", "readHeaderTimeout": "!!str", "idleTimeout": "!!str", "gracefulShutdownTimeout": "!!str", "maxHeaderBytes": "!!int",
 			"rememberMe": "!!map", "assetsDirectory": "!!str", "customCss": "!!seq/!!str", "customJs": "!!seq/!!str", "customHtmlHead": "!!str", "customHtmlBody": "!!str",
 		})
@@ -250,7 +257,7 @@ func (this *Http) IsEqualTo(other any) bool {
 func (this *Http) isEqualTo(other *Http) bool {
 	return this.Enabled == other.Enabled && this.AllowLoopbackHttp == other.AllowLoopbackHttp && this.WebUi.IsEqualTo(other.WebUi) && this.SshTunnel.IsEqualTo(other.SshTunnel) && this.LoginFlow.IsEqualTo(other.LoginFlow) &&
 		this.Addresses.IsEqualTo(other.Addresses) && this.Domains.IsEqualTo(other.Domains) && this.Tls.IsEqualTo(other.Tls) &&
-		(this.Tls != nil || this.tlsExplicitNull == other.tlsExplicitNull) && this.Upstream.IsEqualTo(other.Upstream) &&
+		(this.Tls != nil || this.tlsExplicitNull == other.tlsExplicitNull) && this.Upstream.IsEqualTo(other.Upstream) && this.ProxyProtocol.IsEqualTo(other.ProxyProtocol) &&
 		this.StartupTimeout.IsEqualTo(other.StartupTimeout) && this.ReadHeaderTimeout.IsEqualTo(other.ReadHeaderTimeout) && this.IdleTimeout.IsEqualTo(other.IdleTimeout) &&
 		this.GracefulShutdownTimeout.IsEqualTo(other.GracefulShutdownTimeout) && this.MaxHeaderBytes == other.MaxHeaderBytes && this.RememberMe == other.RememberMe &&
 		this.AssetsDirectory == other.AssetsDirectory && slices.Equal(this.CustomCss, other.CustomCss) && slices.Equal(this.CustomJs, other.CustomJs) &&

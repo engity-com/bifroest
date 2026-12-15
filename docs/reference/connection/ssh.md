@@ -83,7 +83,7 @@ With `ssh -R [bind_address:]port:destination_host:destination_port`, the reverse
 If enabled, Bifröst supports incoming connections using [PROXY protocol versions 1 and 2](https://www.haproxy.com/blog/use-the-proxy-protocol-to-preserve-a-clients-ip-address).
 Only enable this when the SSH listener is exclusively reachable through trusted proxies. The current boolean configuration trusts the source addresses supplied by every peer that can reach the listener.
 
-This setting does not apply to HTTPS/WSS tunnels; their peer address is the direct HTTPS connection's address.
+This setting does not apply to HTTPS/WSS tunnels. They use the HTTP request's validated peer address; configure TCP load balancers for HTTPS separately with [`http.proxyProtocol`](http/index.md#proxy-protocol).
 
 OpenSSH Unix-socket forwarding (`direct-streamlocal@openssh.com` and `streamlocal-forward@openssh.com`) is not enabled. Bifröst currently has no cross-environment policy for socket paths, ownership, permissions, and cleanup.
 

@@ -56,6 +56,9 @@ An inline [TLS definition](../../transports/tls/index.md) or the name of an entr
 {{% property name="upstream" typeJSON="{\"title\":\"Upstream\",\"ref\":\"#upstream\"}" %}}
 Direct HTTPS or an explicitly trusted reverse proxy, including public path and port defaults.
 
+{{% property name="proxyProtocol" typeJSON="{\"title\":\"PROXY protocol\",\"ref\":\"#proxy-protocol\"}" %}}
+Receive the client address from a trusted TCP load balancer before Bifröst terminates TLS. Disabled by default and independent of `ssh.proxyProtocol`.
+
 {{% property name="startupTimeout" typeJSON="{\"title\":\"Duration\",\"ref\":\"../../data-type.md#duration\"}" defaultJSON="\"2m\"" %}}
 Maximum startup time, including certificate acquisition. Must be greater than zero.
 
@@ -129,6 +132,16 @@ These properties belong to `http.loginFlow`.
 
 {{% property name="enabled" typeJSON="{\"title\":\"bool\"}" idPrefix="login-flow-" heading="3" defaultJSON="true" %}}
 Enable the login page, its resources and required OIDC endpoints, including when `http.webUi.enabled` is `false`. [OIDC Authorization Code](../../authorization/oidc/authorization-code.md) requires this component; configurations that disable it are rejected.
+
+## PROXY protocol {#proxy-protocol}
+
+These properties belong to `http.proxyProtocol`. Available since Bifröst v1.2.0 for direct HTTPS and `acmeTlsAlpnOnly`; it cannot be combined with `upstream.mode: reverseProxy` or loopback HTTP. Changing these settings requires a restart.
+
+{{% property name="enabled" typeJSON="{\"title\":\"bool\"}" idPrefix="proxy-protocol-" heading="3" defaultJSON="false" %}}
+When enabled, every connection to the HTTP TLS listener must start with a PROXY v1 or v2 header carrying a TCP client address, before the TLS handshake. Missing or invalid headers are rejected; the timeout for reading the PROXY header is `http.readHeaderTimeout`. This also applies to ACME TLS-ALPN-01. The reported source is used for browser access and SSH over HTTPS/WSS, including peer-based limits and auditing. The SSH tunnel itself does not read a second PROXY header. Monitoring listeners are unaffected.
+
+{{% property name="trustedPeers" typeJSON="{\"title\":\"Array\",\"args\":[{\"title\":\"IP Address or Network\",\"ref\":\"../../data-type.md#ip-address-or-network\"}]}" idPrefix="proxy-protocol-" heading="3" %}}
+Required when enabled. List explicit backend-facing proxy IP addresses or CIDRs; the `private` shortcut is not supported. Bifröst checks the actual TCP peer before reading the header. Use the load balancer's source addresses as seen by Bifröst, not its public VIP or the original client's address. Allow only the load balancer to reach these backend ports.
 
 ## Upstream {#upstream}
 
@@ -216,6 +229,31 @@ http:
 ```
 
 Connect using [OpenSSH and curl](../../../guides/ssh-over-https.md).
+
+### Octavia TCP load balancer for SSH and HTTPS {#octavia-proxy-protocol}
+
+On one Octavia load balancer, expose TCP `22` and `443`. Forward each listener to the corresponding Bifröst backend port using PROXY v2. Pass TLS through unchanged on port `443`; Bifröst serves HTTPS and obtains its own certificate using TLS-ALPN-01.
+
+```yaml
+ssh:
+  addresses: [":22"]
+  proxyProtocol: true
+http:
+  enabled: true
+  addresses: [":443"]
+  domains: [bifroest.example.org]
+  proxyProtocol:
+    enabled: true
+    trustedPeers: [192.0.2.10/32, 192.0.2.11/32]
+  tls:
+    acme:
+      acceptTerms: true
+      email: operator@example.org
+```
+
+Replace the example CIDRs with Octavia's actual backend source addresses and restrict backend TCP `22` and `443` to those sources with security groups or a firewall. The HTTP allowlist does not protect the separate SSH listener.
+
+The public hostname must resolve to the load balancer, and the ACME CA must be able to reach public TCP `443` **during initial certificate acquisition**, before Bifröst reports readiness. Do not gate Octavia forwarding on a successful HTTPS application health check or on an already-issued certificate: the CA's TLS-ALPN-01 connection must reach the backend through Octavia even at startup.
 
 ### Behind a reverse proxy {#behind-a-reverse-proxy}
 

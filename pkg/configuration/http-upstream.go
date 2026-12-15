@@ -83,12 +83,14 @@ func ValidateHttpPathPrefix(value string) error {
 
 type HttpTrustedPeers []string
 
-func (this HttpTrustedPeers) Validate() error {
+func (this HttpTrustedPeers) Validate() error { return this.validate(true) }
+
+func (this HttpTrustedPeers) validate(allowPrivate bool) error {
 	if len(this) > 128 {
 		return fmt.Errorf("too many proxy peer ranges")
 	}
 	for index, value := range this {
-		if value == "private" {
+		if allowPrivate && value == "private" {
 			continue
 		}
 		if address, err := netip.ParseAddr(value); err == nil && address.Zone() == "" {
@@ -97,7 +99,10 @@ func (this HttpTrustedPeers) Validate() error {
 		if prefix, err := netip.ParsePrefix(value); err == nil && prefix.Addr().Zone() == "" {
 			continue
 		}
-		return fmt.Errorf("[%d] must be an IP address, CIDR or private", index)
+		if allowPrivate {
+			return fmt.Errorf("[%d] must be an IP address, CIDR or private", index)
+		}
+		return fmt.Errorf("[%d] must be an explicit proxy IP address or CIDR", index)
 	}
 	return nil
 }
