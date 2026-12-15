@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
+	"errors"
 	"io"
 	gonet "net"
 	"os"
@@ -31,6 +32,38 @@ import (
 	"github.com/engity-com/bifroest/pkg/sys"
 	"github.com/engity-com/bifroest/pkg/template"
 )
+
+func TestSshEnvironmentTreatsHybridHostKeyLikeOtherHostKeys(t *testing.T) {
+	raw, err := gossh.GenerateCompositeKey(gossh.KeyAlgoMLDSA44Ed25519)
+	if errors.Is(err, errors.ErrUnsupported) {
+		t.Skip("hybrid SSH keys are unavailable in this build")
+	}
+	require.NoError(t, err)
+	hybrid, err := crypto.PrivateKeyFromSdk(raw)
+	require.NoError(t, err)
+	classic := newSshTestPrivateKey(t)
+	keys := []crypto.PrivateKey{classic, hybrid}
+	conf := &configuration.EnvironmentSsh{AcceptAllHostKeys: true}
+
+	repository, err := NewSshRepositoryWithHostKeys(t.Context(), "test", conf, keys)
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, repository.Close()) })
+	require.Len(t, repository.hostSigners, 2)
+	require.Equal(t, classic.PublicKey().Marshal(), repository.hostSigners[0].PublicKey().Marshal())
+	require.Equal(t, hybrid.PublicKey().Marshal(), repository.hostSigners[1].PublicKey().Marshal())
+
+	dir := t.TempDir()
+	path := filepath.Join(dir, "hybrid-host")
+	var encoded bytes.Buffer
+	require.NoError(t, crypto.WriteSshPrivateKey(hybrid, &encoded))
+	require.NoError(t, os.WriteFile(path, encoded.Bytes(), 0o600))
+	conf.Certificate = &configuration.EnvironmentSshCertificate{
+		IdentityFile:          template.MustNewString(filepath.Join(dir, "identity")),
+		AuthorityIdentityFile: template.MustNewString(path),
+	}
+	_, err = NewSshRepositoryWithHostKeys(t.Context(), "test", conf, keys)
+	require.ErrorContains(t, err, "certificate authority must not reuse an SSH server host key")
+}
 
 func TestSshEnvironmentSharesTransportForExecSftpAndDirectTcpIp(t *testing.T) {
 	target := newSshTarget(t)

@@ -53,13 +53,14 @@ func TestConfiguration_UnmarshalYAML(t *testing.T) {
 				Ssh: Ssh{
 					Addresses: DefaultSshAddresses,
 					Keys: Keys{
-						HostKeys:               DefaultHostKeyLocations,
-						Exchanges:              DefaultKeyExchanges,
-						RsaRestriction:         crypto.DefaultRsaRestriction,
-						DsaRestriction:         crypto.DefaultDsaRestriction,
-						EcdsaRestriction:       crypto.DefaultEcdsaRestriction,
-						Ed25519Restriction:     crypto.DefaultEd25519Restriction,
-						RememberMeNotification: DefaultRememberMeNotification,
+						HostKeys:                  DefaultHostKeyLocations,
+						Exchanges:                 DefaultKeyExchanges,
+						RsaRestriction:            crypto.DefaultRsaRestriction,
+						DsaRestriction:            crypto.DefaultDsaRestriction,
+						EcdsaRestriction:          crypto.DefaultEcdsaRestriction,
+						Ed25519Restriction:        crypto.DefaultEd25519Restriction,
+						Mldsa44Ed25519Restriction: crypto.DefaultMldsa44Ed25519Restriction,
+						RememberMeNotification:    DefaultRememberMeNotification,
 					},
 					Messages: Messages{
 						Authentications: DefaultMessagesAuthentications,

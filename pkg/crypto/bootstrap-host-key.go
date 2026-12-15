@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"slices"
 	"time"
 
 	"golang.org/x/crypto/ssh"
@@ -15,14 +16,20 @@ import (
 
 var errHostKeyCaptured = errors.New("SSH host key captured")
 
-var hostKeyScanAlgorithms = []string{
-	ssh.KeyAlgoED25519,
-	ssh.KeyAlgoECDSA256,
-	ssh.KeyAlgoECDSA384,
-	ssh.KeyAlgoECDSA521,
-	ssh.KeyAlgoRSASHA512,
-	ssh.KeyAlgoRSASHA256,
-}
+var hostKeyScanAlgorithms = func() []string {
+	algorithms := []string{
+		ssh.KeyAlgoED25519,
+		ssh.KeyAlgoECDSA256,
+		ssh.KeyAlgoECDSA384,
+		ssh.KeyAlgoECDSA521,
+		ssh.KeyAlgoRSASHA512,
+		ssh.KeyAlgoRSASHA256,
+	}
+	if slices.Contains(ssh.SupportedAlgorithms().HostKeys, ssh.KeyAlgoMLDSA44Ed25519) {
+		algorithms = append(algorithms, ssh.KeyAlgoMLDSA44Ed25519)
+	}
+	return algorithms
+}()
 
 func FetchKnownHostKey(ctx context.Context, address string) ([]byte, error) {
 	if ctx == nil {

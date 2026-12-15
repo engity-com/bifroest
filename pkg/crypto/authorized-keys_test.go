@@ -1,6 +1,7 @@
 package crypto
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -121,4 +122,23 @@ func TestAuthorizedKeysRejectsUnsupportedDsa(t *testing.T) {
 	require.ErrorIs(t, err, ErrIllegalSshKey)
 	_, err = PublicKeys(data).Get()
 	require.ErrorIs(t, err, ErrIllegalPublicKeysFormat)
+}
+
+func TestAuthorizedKeysParsesHybridKeyAndOptions(t *testing.T) {
+	raw, err := ssh.GenerateCompositeKey(ssh.KeyAlgoMLDSA44Ed25519)
+	if errors.Is(err, errors.ErrUnsupported) {
+		t.Skip("hybrid SSH keys are unavailable in this build")
+	}
+	require.NoError(t, err)
+	signer, err := ssh.NewSignerFromKey(raw)
+	require.NoError(t, err)
+	public := strings.TrimSpace(string(ssh.MarshalAuthorizedKey(signer.PublicKey())))
+	keys, err := AuthorizedKeys(public + "\ncert-authority,restrict " + public).Get()
+	require.NoError(t, err)
+	require.Len(t, keys, 2)
+	for _, key := range keys {
+		require.Equal(t, signer.PublicKey().Marshal(), key.Marshal())
+	}
+	require.Empty(t, keys[0].Options)
+	require.Equal(t, []AuthorizedKeyOption{{Type: AuthorizedKeyCertAuthority}, {Type: AuthorizedKeyRestrict}}, keys[1].Options)
 }

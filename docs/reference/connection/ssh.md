@@ -151,7 +151,9 @@ Key-type restrictions also apply to [browser SSH-key login](http/index.md), incl
 ### Configuration { #keys-configuration }
 
 {{% property name="hostKeys" typeJSON="{\"title\":\"Array\",\"args\":[{\"title\":\"File Path\",\"ref\":\"../data-type.md#file-path\"}]}" idPrefix="keys-" heading="4" defaultJSON="[\"<defaultLocation>\"]" %}}
-Where to store the host keys at. If they do not exist, they will be created as Ed25519 key.
+Paths to SSH host private keys. Missing files are created as Ed25519 keys. The first key is also used for internal TLS, so it must be TLS-compatible (for example, Ed25519).
+
+On a build that supports `ssh-mldsa44-ed25519`, add an existing unencrypted key of that type as a later entry. Create it with OpenSSH 10.6 or newer using `ssh-keygen -t mldsa44-ed25519 -f <path>`, leaving the passphrase empty. Distribute its verified public key to clients that should use it (for example via `bifroest key export host`).
 
 Default Locations:
 
@@ -174,6 +176,11 @@ Restrict which ECDSA keys are allowed to be used.
 {{% property name="ed25519Restriction" typeJSON="{\"title\":\"ED25519 Restriction\",\"ref\":\"../data-type.md#ed25519-restriction\"}" idPrefix="keys-" heading="4" defaultJSON="\"all\"" %}}
 Restrict which ED25519 keys are allowed to be used.
 
+{{% property name="mldsa44Ed25519Restriction" typeJSON="{\"title\":\"ML-DSA-44/Ed25519 Restriction\",\"ref\":\"../data-type.md#mldsa44-ed25519-restriction\"}" idPrefix="keys-" heading="4" defaultJSON="\"all\"" %}}
+Restrict `ssh-mldsa44-ed25519` keys, including SSH host keys and the subject and CA keys of SSH user certificates. By default, builds with ML-DSA-44/Ed25519 support (Go 1.27 or newer with hybrid signatures available) accept the key type. The usual authorization and certificate trust checks still apply. Browser SSH-key login does not currently support this key type.
+
+The key restriction does not change the SSH key exchange: `mlkem768x25519-sha256` is offered by default regardless of this setting.
+
 {{% property name="rememberMeNotification" typeJSON="{\"title\":\"string\"}" idPrefix="keys-" heading="4" templateContext="../context/authorization.md" templateTitle="Authorization" defaultJSON=`"If you return until {{.session.validUntil | format \u0060dateTimeT\u0060}} with the same public key ({{.key | fingerprint}}), you can seamlessly log in again.\n\n"` %}}
 
 Shown when the authorization's [RememberMe](../data-type.md#rememberme) setting permits registration and a client key was remembered after successful login. Returning with that key can skip repeated password/MFA authentication while the session remains valid. Current access checks, including configured OIDC refresh checks, still apply.
@@ -191,6 +198,7 @@ rsaRestriction: at-least-4096-bits
 dsaRestriction: none
 ecdsaRestriction: at-least-384-bits
 ed25519Restriction: all
+mldsa44Ed25519Restriction: all
 rememberMeNotification: "If you return until {{.session.validUntil | format `dateTimeT`}} with the same public key {{.key | fingerprint}}), you can seamlessly login again.\n\n"
 ```
 

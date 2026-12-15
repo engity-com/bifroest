@@ -215,6 +215,11 @@ Can be one of:
 * `at-least-3072-bits`
 * `at-least-4096-bits`
 
+## ML-DSA-44/Ed25519 Restriction {#mldsa44-ed25519-restriction}
+
+* `all`: Allow `ssh-mldsa44-ed25519` when supported by the build.
+* `none`: Disallow this key type.
+
 ## SSH Ciphers {#ssh-ciphers}
 Can be one of:
 
