@@ -16,6 +16,22 @@ The default image matches the chart's application version. SSH uses a private Cl
 
 Configuration watching defaults to `watch: preserve`: supported changes reload without configuration-checksum rollouts. The modes match `--watch`: `off`, `preserve`, `reconnect`, `reuse`. `false`, `no` and `0` mean `off`; `true` means `preserve`. Unsupported changes still require a deliberate rollout. See the [live-reload contract and acceptance checks](https://bifroest.engity.org/setup/operations/#reload-configuration-without-restarting).
 
+## Use as a dependency
+
+Put Bifröst values under the dependency name or alias in the parent chart (for example, `gateway.serviceAccount`). The chart accepts Helm's shared `global` object without using it. Other unknown Bifröst values still fail schema validation.
+
+## Gateway ServiceAccount
+
+By default, the gateway Pod does not specify a ServiceAccount name and does not mount a Kubernetes API token. For a Kubernetes flow using `environment.config: incluster`, select an existing ServiceAccount in the release namespace and enable Kubernetes to mount its rotating Pod token:
+
+```yaml
+serviceAccount:
+  name: bifroest-gateway
+  automountServiceAccountToken: true
+```
+
+This configures the gateway Pod, not the session Pods created by a flow. Provision the ServiceAccount and the necessary RBAC separately; the chart does not create ServiceAccounts, RBAC bindings or token Secrets.
+
 ## Linux and Windows workers
 
 Set `os: linux` (default) or `os: windows`. Each release targets one OS. This selects `spec.os.name`, a matching node selector, mount paths and security defaults:

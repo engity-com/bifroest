@@ -31,6 +31,11 @@ func helm(t *testing.T, values map[string]any) ([]map[string]any, error) {
 	if err != nil {
 		return nil, &renderError{string(output), err}
 	}
+	return decodeHelmDocuments(t, output), nil
+}
+
+func decodeHelmDocuments(t *testing.T, output []byte) []map[string]any {
+	t.Helper()
 	var documents []map[string]any
 	decoder := yaml.NewDecoder(bytes.NewReader(output))
 	for {
@@ -44,7 +49,7 @@ func helm(t *testing.T, values map[string]any) ([]map[string]any, error) {
 			documents = append(documents, document)
 		}
 	}
-	return documents, nil
+	return documents
 }
 
 type renderError struct {
