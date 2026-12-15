@@ -16,6 +16,7 @@
     "podDisruptionBudget"
   ],
   "properties": {
+    "global": { "type": "object", "additionalProperties": true },
     "replicaCount": { "type": "integer", "minimum": 1 },
     "os": { "type": "string", "enum": ["linux", "windows"] },
     "watch": {
@@ -56,6 +57,14 @@
         "required": ["name"],
         "additionalProperties": false,
         "properties": { "name": { "type": "string", "minLength": 1 } }
+      }
+    },
+    "serviceAccount": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string" },
+        "automountServiceAccountToken": { "type": "boolean" }
       }
     },
     "configuration": {

@@ -1,5 +1,6 @@
 {{- include "bifroest.validate" . -}}
 {{- $paths := include "bifroest.paths" . | fromYaml -}}
+{{- $serviceAccount := .Values.serviceAccount | default dict -}}
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -33,7 +34,10 @@ spec:
       annotations:
         {{- toYaml $annotations | nindent 8 }}
     spec:
-      automountServiceAccountToken: false
+      {{- with $serviceAccount.name }}
+      serviceAccountName: {{ . | quote }}
+      {{- end }}
+      automountServiceAccountToken: {{ $serviceAccount.automountServiceAccountToken | default false }}
       os:
         name: {{ .Values.os }}
       terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}

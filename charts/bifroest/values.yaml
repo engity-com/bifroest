@@ -18,6 +18,11 @@ image:
   pullPolicy: IfNotPresent
 imagePullSecrets: []
 
+# Existing ServiceAccount in the gateway Pod's namespace, not for session Pods.
+serviceAccount:
+  name: ""
+  automountServiceAccountToken: false
+
 # Regular Bifröst configuration as an object or a complete YAML string.
 # Alternatively: "secret:name" or "configMap:name"; the referenced object must
 # contain configuration.yaml. No Helm template evaluation is performed.
