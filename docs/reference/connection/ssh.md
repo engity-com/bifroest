@@ -151,9 +151,7 @@ Key-type restrictions also apply to [browser SSH-key login](http/index.md), incl
 ### Configuration { #keys-configuration }
 
 {{% property name="hostKeys" typeJSON="{\"title\":\"Array\",\"args\":[{\"title\":\"File Path\",\"ref\":\"../data-type.md#file-path\"}]}" idPrefix="keys-" heading="4" defaultJSON="[\"<defaultLocation>\"]" %}}
-Paths to SSH host private keys. Missing files are created as Ed25519 keys. The first key is also used for internal TLS, so it must be TLS-compatible (for example, Ed25519).
-
-On a build that supports `ssh-mldsa44-ed25519`, add an existing unencrypted key of that type as a later entry. Create it with OpenSSH 10.6 or newer using `ssh-keygen -t mldsa44-ed25519 -f <path>`, leaving the passphrase empty. Distribute its verified public key to clients that should use it (for example via `bifroest key export host`).
+Paths to SSH host private keys. Missing files are created as Ed25519 keys. To use another key type, create the key before adding its path. The first key must also support internal TLS (for example, Ed25519).
 
 Default Locations:
 
