@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" role="presentation" aria-hidden="true" focusable="false">
+  <style>
+    svg:root { color: black; }
+    @media (prefers-color-scheme: dark) {
+      svg:root { color: white; }
+    }
+  </style>
+  <path d="M12 3v18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+</svg>
