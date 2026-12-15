@@ -16,8 +16,32 @@ import (
 )
 
 func TestFetchKnownHostKeyStopsBeforeAuthentication(t *testing.T) {
-	address, expected, authenticationCalls, serverDone := startHostKeyScanTestServer(t)
+	for _, kind := range []string{ssh.KeyAlgoED25519, ssh.KeyAlgoMLDSA44Ed25519} {
+		t.Run(kind, func(t *testing.T) {
+			var private any
+			switch kind {
+			case ssh.KeyAlgoED25519:
+				_, key, err := ed25519.GenerateKey(rand.Reader)
+				require.NoError(t, err)
+				private = key
+			case ssh.KeyAlgoMLDSA44Ed25519:
+				key, err := ssh.GenerateCompositeKey(kind)
+				if errors.Is(err, errors.ErrUnsupported) {
+					t.Skip("hybrid SSH keys are unavailable in this build")
+				}
+				require.NoError(t, err)
+				private = key
+			}
+			signer, err := ssh.NewSignerFromKey(private)
+			require.NoError(t, err)
+			checkHostKeyScanStopsBeforeAuthentication(t, signer)
+		})
+	}
+}
 
+func checkHostKeyScanStopsBeforeAuthentication(t *testing.T, signer ssh.Signer) {
+	t.Helper()
+	address, authenticationCalls, serverDone := startHostKeyScanTestServer(t, signer)
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	raw, err := FetchKnownHostKey(ctx, address)
@@ -27,7 +51,7 @@ func TestFetchKnownHostKeyStopsBeforeAuthentication(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, marker)
 	require.Equal(t, []string{knownhosts.Normalize(address)}, hosts)
-	require.Equal(t, expected.Marshal(), actual.Marshal())
+	require.Equal(t, signer.PublicKey().Marshal(), actual.Marshal())
 	require.Empty(t, rest)
 	require.Zero(t, authenticationCalls.Load())
 	require.Error(t, <-serverDone)
@@ -71,12 +95,8 @@ func TestFetchKnownHostKeyRejectsNonSshPeer(t *testing.T) {
 	require.False(t, errors.Is(err, errHostKeyCaptured))
 }
 
-func startHostKeyScanTestServer(t *testing.T) (string, ssh.PublicKey, *atomic.Int32, <-chan error) {
+func startHostKeyScanTestServer(t *testing.T, signer ssh.Signer) (string, *atomic.Int32, <-chan error) {
 	t.Helper()
-	_, private, err := ed25519.GenerateKey(rand.Reader)
-	require.NoError(t, err)
-	signer, err := ssh.NewSignerFromKey(private)
-	require.NoError(t, err)
 	var authenticationCalls atomic.Int32
 	config := &ssh.ServerConfig{
 		NoClientAuth: true,
@@ -103,5 +123,5 @@ func startHostKeyScanTestServer(t *testing.T) (string, ssh.PublicKey, *atomic.In
 		}
 		serverDone <- serverErr
 	}()
-	return listener.Addr().String(), signer.PublicKey(), &authenticationCalls, serverDone
+	return listener.Addr().String(), &authenticationCalls, serverDone
 }

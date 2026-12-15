@@ -199,7 +199,7 @@ func getSshKeyAlgo(in []byte) string {
 		return string(in)
 	case ssh.KeyAlgoSKECDSA256:
 		return string(in)
-	case ssh.KeyAlgoED25519:
+	case ssh.KeyAlgoED25519, ssh.KeyAlgoMLDSA44Ed25519:
 		return string(in)
 	case ssh.KeyAlgoSKED25519:
 		return string(in)

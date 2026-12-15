@@ -275,7 +275,7 @@ func (this *Service) prepareContextWithMonitoring(ctx context.Context, monitor *
 		return fail(err)
 	}
 	if svc.imp, err = imp.NewImp(ctx, hostSigners[0]); err != nil {
-		return fail(err)
+		return fail(fmt.Errorf("cannot use the first SSH host key (%s) as the internal TLS identity: %w", hostSigners[0].Type(), err))
 	}
 	sessions, err := session.NewFacadeRepository(ctx, &this.Configuration.Session)
 	if err != nil {

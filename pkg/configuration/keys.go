@@ -18,13 +18,14 @@ var (
 )
 
 type Keys struct {
-	HostKeys               template.Strings          `yaml:"hostKeys"`
-	Exchanges              ssh.KeyExchanges          `yaml:"exchanges"`
-	RsaRestriction         crypto.RsaRestriction     `yaml:"rsaRestriction"`
-	DsaRestriction         crypto.DsaRestriction     `yaml:"dsaRestriction"`
-	EcdsaRestriction       crypto.EcdsaRestriction   `yaml:"ecdsaRestriction"`
-	Ed25519Restriction     crypto.Ed25519Restriction `yaml:"ed25519Restriction"`
-	RememberMeNotification template.String           `yaml:"rememberMeNotification"`
+	HostKeys                  template.Strings                 `yaml:"hostKeys"`
+	Exchanges                 ssh.KeyExchanges                 `yaml:"exchanges"`
+	RsaRestriction            crypto.RsaRestriction            `yaml:"rsaRestriction"`
+	DsaRestriction            crypto.DsaRestriction            `yaml:"dsaRestriction"`
+	EcdsaRestriction          crypto.EcdsaRestriction          `yaml:"ecdsaRestriction"`
+	Ed25519Restriction        crypto.Ed25519Restriction        `yaml:"ed25519Restriction"`
+	Mldsa44Ed25519Restriction crypto.Mldsa44Ed25519Restriction `yaml:"mldsa44Ed25519Restriction"`
+	RememberMeNotification    template.String                  `yaml:"rememberMeNotification"`
 }
 
 func (this *Keys) SetDefaults() error {
@@ -35,6 +36,7 @@ func (this *Keys) SetDefaults() error {
 		fixedDefault("dsaRestriction", func(v *Keys) *crypto.DsaRestriction { return &v.DsaRestriction }, crypto.DefaultDsaRestriction),
 		fixedDefault("ecdsaRestriction", func(v *Keys) *crypto.EcdsaRestriction { return &v.EcdsaRestriction }, crypto.DefaultEcdsaRestriction),
 		fixedDefault("ed25519Restriction", func(v *Keys) *crypto.Ed25519Restriction { return &v.Ed25519Restriction }, crypto.DefaultEd25519Restriction),
+		fixedDefault("mldsa44Ed25519Restriction", func(v *Keys) *crypto.Mldsa44Ed25519Restriction { return &v.Mldsa44Ed25519Restriction }, crypto.DefaultMldsa44Ed25519Restriction),
 		fixedDefault("rememberMeNotification", func(v *Keys) *template.String { return &v.RememberMeNotification }, DefaultRememberMeNotification),
 	)
 }
@@ -47,6 +49,7 @@ func (this *Keys) Trim() error {
 		noopTrim[Keys]("dsaRestriction"),
 		noopTrim[Keys]("ecdsaRestriction"),
 		noopTrim[Keys]("ed25519Restriction"),
+		noopTrim[Keys]("mldsa44Ed25519Restriction"),
 		noopTrim[Keys]("rememberMeNotification"),
 	)
 }
@@ -61,6 +64,7 @@ func (this *Keys) Validate() error {
 		func(v *Keys) (string, validator) { return "dsaRestriction", &v.DsaRestriction },
 		func(v *Keys) (string, validator) { return "ecdsaRestriction", &v.EcdsaRestriction },
 		func(v *Keys) (string, validator) { return "ed25519Restriction", &v.Ed25519Restriction },
+		func(v *Keys) (string, validator) { return "mldsa44Ed25519Restriction", &v.Mldsa44Ed25519Restriction },
 		func(v *Keys) (string, validator) { return "rememberMeNotification", &v.RememberMeNotification },
 	)
 }
@@ -114,12 +118,13 @@ func (this Keys) isEqualTo(other *Keys) bool {
 		isEqual(&this.DsaRestriction, &other.DsaRestriction) &&
 		isEqual(&this.EcdsaRestriction, &other.EcdsaRestriction) &&
 		isEqual(&this.Ed25519Restriction, &other.Ed25519Restriction) &&
+		isEqual(&this.Mldsa44Ed25519Restriction, &other.Mldsa44Ed25519Restriction) &&
 		isEqual(&this.RememberMeNotification, &other.RememberMeNotification)
 }
 
 func (this Keys) KeyAllowed(in any) (bool, error) {
 	if certificate, ok := in.(*gossh.Certificate); ok {
-		if certificate.Key == nil || certificate.SignatureKey == nil {
+		if certificate == nil || certificate.Key == nil || certificate.SignatureKey == nil {
 			return false, nil
 		}
 		if _, nested := certificate.Key.(*gossh.Certificate); nested {
@@ -144,6 +149,9 @@ func (this Keys) KeyAllowed(in any) (bool, error) {
 		return ok, err
 	}
 	if ok, err := this.Ed25519Restriction.KeyAllowed(in); err != nil || ok {
+		return ok, err
+	}
+	if ok, err := this.Mldsa44Ed25519Restriction.KeyAllowed(in); err != nil || ok {
 		return ok, err
 	}
 	return false, nil
