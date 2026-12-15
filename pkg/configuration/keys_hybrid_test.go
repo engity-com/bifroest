@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -97,7 +98,7 @@ func TestMldsa44Ed25519RestrictionAlsoAppliesToHostKeys(t *testing.T) {
 
 	conf.Ssh.Keys.Mldsa44Ed25519Restriction = crypto.Mldsa44Ed25519RestrictionNone
 	_, _, err = EnsureHostPrivateKeysWithPaths(&conf)
-	require.ErrorContains(t, err, hybridPath)
+	require.ErrorContains(t, err, strconv.Quote(hybridPath))
 	require.ErrorContains(t, err, "not allowed by restrictions")
 }
 
