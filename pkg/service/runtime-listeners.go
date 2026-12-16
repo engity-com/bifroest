@@ -385,7 +385,9 @@ func (this *runtimeListeners) startScopes(transport string) {
 			case "HTTPS":
 				err = this.owner.https.Serve(scope)
 			case "TLS challenge":
-				err = this.owner.tlsChallenges.Serve(this.ctx, scope)
+				conf := this.owner.Configuration.Http
+				input := https.WithProxyProtocol(scope, conf.ProxyProtocol, conf.ReadHeaderTimeout.Native())
+				err = this.owner.tlsChallenges.Serve(this.ctx, input)
 			default:
 				// Construct once per listener, never copy or mutate a used server.
 				server := &essh.Server{}
