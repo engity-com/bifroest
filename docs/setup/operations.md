@@ -35,7 +35,7 @@ HTTP cookie affinity can keep browser requests on one instance, but does not tie
 
 ## Helm releases and persistent state {#helm-releases-and-persistent-state}
 
-The [Helm chart](kubernetes.md) runs a StatefulSet with one persistent volume per Pod. Sessions, host keys and configured evidence repositories belong to that Pod, not to a shared cluster-wide session store. Keep writable state under `/var/lib/engity/bifroest` on Linux or `C:\ProgramData\Engity\Bifroest` on Windows, and back up complete repositories and their keys using the [restart checklist](#restart-and-recovery-checklist). Use separate releases for different Pod operating systems; do not switch OS in place without planning state migration.
+By default, the [Helm chart](kubernetes.md) runs a StatefulSet with one persistent volume per Pod. Sessions, host keys and configured evidence repositories belong to that Pod, not to a shared cluster-wide session store. Keep writable state under `/var/lib/engity/bifroest` on Linux or `C:\ProgramData\Engity\Bifroest` on Windows, and back up complete repositories and their keys using the [restart checklist](#restart-and-recovery-checklist). Use separate releases for different Pod operating systems; do not switch OS in place without planning state migration.
 
 ### Update configuration or upgrade {#update-configuration-or-upgrade}
 
@@ -57,11 +57,11 @@ Test an actual login after readiness succeeds. Replacing Pods interrupts their c
 
 See [live reload](#reload-configuration-without-restarting) for mode selection and acceptance checks. With `watch: off`, inline configuration changes instead trigger a checksum-based Pod rollout; external Secret/ConfigMap changes require an explicit rollout. Other Pod-template changes, including image upgrades or changing the watch mode itself, can still replace Pods.
 
-Choose storage class, access mode and initial claim size before installing. Changing the StatefulSet's claim template is not a normal Helm upgrade; plan storage migration or expansion using your provisioner's supported procedure. Do not delete PVCs to make an upgrade succeed.
+Choose the storage mode, and for a chart-managed PVC the storage class, access mode and initial claim size, before installing. Changing the StatefulSet's claim template or switching from a chart-managed claim to [ephemeral](kubernetes.md#ephemeral-gateway-data) or [external](kubernetes.md#external-gateway-data) storage is not a normal Helm upgrade; plan storage migration or expansion using your provisioner's supported procedure. Do not delete PVCs to make an upgrade succeed.
 
 ### Add replicas {#add-replicas}
 
-Increase `replicaCount` in your Helm values only after configuring a consistently trusted SSH identity and testing [related-connection routing](#routing-and-probes). Each ordinal gets a separate PVC; there is no shared `existingClaim`. Place replicas across suitable nodes if you need node-failure tolerance. An optional disruption budget must leave at least one replica available for voluntary disruption:
+Increase `replicaCount` in your Helm values only after configuring a consistently trusted SSH identity and testing [related-connection routing](#routing-and-probes). With chart-managed persistence, each ordinal gets a separate PVC. An external volume source requires a single replica. Place replicas across suitable nodes if you need node-failure tolerance. An optional disruption budget must leave at least one replica available for voluntary disruption:
 
 ```yaml {title="Additional Helm values"}
 replicaCount: 2
@@ -74,7 +74,7 @@ This does not replicate sessions or move existing shells. When several instances
 
 ### Remove or reinstall {#remove-or-reinstall}
 
-`helm uninstall bifroest --namespace bifroest` stops the deployment but retains its PVCs. Scale-down also retains them. Reinstalling with the same release name, namespace and StatefulSet name can reuse that state. Keep these names stable and prevent any previous writer from running before reusing its volume. Delete PVCs or the namespace only when you deliberately want to remove the stored state and have the required backups.
+With persistence enabled, `helm uninstall bifroest --namespace bifroest` stops the deployment but retains its PVCs. Scale-down also retains them. Reinstalling with the same release name, namespace and StatefulSet name can reuse that state. Keep these names stable and prevent any previous writer from running before reusing its volume. Delete PVCs or the namespace only when you deliberately want to remove the stored state and have the required backups. An ephemeral `data` volume is removed with its Pod.
 
 ## Reload configuration without restarting {#reload-configuration-without-restarting}
 

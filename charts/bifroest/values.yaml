@@ -10,8 +10,9 @@ os: linux
 # Supported changes reload without a Pod rollout; unsupported changes need one.
 watch: preserve
 
-# Gateway Pod logs only. Empty keeps the executable defaults (text and auto).
+# Gateway Pod logs only. Empty keeps the executable defaults (INFO, text and auto).
 logging:
+  level: "" # TRACE, DEBUG, INFO, WARN, ERROR, or FATAL
   format: "" # text or json
   color: "" # "on" or "off" for text; JSON is always colorless.
 
@@ -52,6 +53,10 @@ configuration:
         type: dummy
 
 persistence:
+  # false uses volumeSource, or a per-Pod emptyDir if none is set.
+  enabled: true
+  # Optional existing persistentVolumeClaim or hostPath directory; single-replica only.
+  volumeSource: {}
   size: 10Gi
   # Empty uses the default StorageClass; "-" requests no StorageClass.
   storageClass: ""

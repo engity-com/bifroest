@@ -2,6 +2,7 @@ package charts
 
 import (
 	"bytes"
+	"fmt"
 	"os/exec"
 	"testing"
 
@@ -87,6 +88,49 @@ func TestProjectChartOperatingSystemDefaults(t *testing.T) {
 				require.NotContains(t, string(raw), "/var/")
 				require.NotContains(t, string(raw), "/etc/")
 			}
+
+			t.Run("ephemeral-data", func(t *testing.T) {
+				ephemeral := renderProject(t, helm, "os: "+target.os+"\npersistence:\n  enabled: false\n")
+				state := projectObject[*appsv1.StatefulSet](t, ephemeral)
+				require.Empty(t, state.Spec.VolumeClaimTemplates)
+				require.Nil(t, state.Spec.PersistentVolumeClaimRetentionPolicy)
+				require.Equal(t, []corev1.Volume{
+					pod.Volumes[0],
+					{Name: "tmp", VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}}},
+					{Name: "data", VolumeSource: corev1.VolumeSource{EmptyDir: &corev1.EmptyDirVolumeSource{}}},
+				}, state.Spec.Template.Spec.Volumes)
+				require.Equal(t, container.VolumeMounts, state.Spec.Template.Spec.Containers[0].VolumeMounts)
+				require.Equal(t, raw, projectConfiguration(t, ephemeral))
+			})
+
+			t.Run("hostpath-data", func(t *testing.T) {
+				hostPath := "/srv/gateway/data"
+				if target.os == "windows" {
+					hostPath = `D:\Gateway Data`
+				}
+				mounted := renderProject(t, helm, fmt.Sprintf(`
+os: %s
+nodeSelector:
+  kubernetes.io/hostname: gateway-node
+persistence:
+  enabled: false
+  volumeSource:
+    hostPath:
+      path: %q
+`, target.os, hostPath))
+				state := projectObject[*appsv1.StatefulSet](t, mounted)
+				require.Empty(t, state.Spec.VolumeClaimTemplates)
+				require.Nil(t, state.Spec.PersistentVolumeClaimRetentionPolicy)
+				require.Equal(t, "gateway-node", state.Spec.Template.Spec.NodeSelector["kubernetes.io/hostname"])
+				require.Equal(t, []corev1.Volume{pod.Volumes[0], pod.Volumes[1], {
+					Name: "data", VolumeSource: corev1.VolumeSource{HostPath: &corev1.HostPathVolumeSource{
+						Path: hostPath,
+						Type: new(corev1.HostPathDirectory),
+					}},
+				}}, state.Spec.Template.Spec.Volumes)
+				require.Equal(t, container.VolumeMounts, state.Spec.Template.Spec.Containers[0].VolumeMounts)
+				require.Equal(t, raw, projectConfiguration(t, mounted))
+			})
 		})
 	}
 }

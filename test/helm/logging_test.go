@@ -23,12 +23,16 @@ func TestHelmGatewayLogging(t *testing.T) {
 			flags: []string{"--log.format=text", "--log.colorMode=never"}},
 		{name: "only-color", logging: map[string]any{"color": true}, flags: []string{"--log.colorMode=always"}},
 		{name: "boolean-off", logging: map[string]any{"color": false}, flags: []string{"--log.colorMode=never"}},
+		{name: "only-level", logging: map[string]any{"level": "DEBUG"}, flags: []string{"--log.level=DEBUG"}},
+		{name: "level-with-json", logging: map[string]any{"level": "WARN", "format": "json", "color": "off"},
+			flags: []string{"--log.level=WARN", "--log.format=json"}},
 		{name: "only-format", logging: map[string]any{"format": "json"}, flags: []string{"--log.format=json"}},
 		{name: "json-color-off", logging: map[string]any{"format": "json", "color": "off"}, flags: []string{"--log.format=json"}},
 		{name: "json-color-on", logging: map[string]any{"format": "json", "color": "on"},
 			wantErr: "logging.color cannot be on when logging.format is json"},
 		{name: "invalid-format", logging: map[string]any{"format": "xml"}, wantErr: "format"},
 		{name: "invalid-color", logging: map[string]any{"color": "rainbow"}, wantErr: "color"},
+		{name: "invalid-level", logging: map[string]any{"level": "VERBOSE"}, wantErr: "level"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			values := map[string]any{}

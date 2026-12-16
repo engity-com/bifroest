@@ -144,6 +144,48 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | 
   {{- dict "enabled" $enabled "acme" $acme | toJson -}}
 {{- end -}}
 
+{{- define "bifroest.validateDataStorage" -}}
+  {{- $values := .values -}}
+  {{- if .source -}}
+    {{- if .managedPVC -}}
+      {{- fail "persistence.volumeSource requires persistence.enabled: false" -}}
+    {{- end -}}
+    {{- if ne (int $values.replicaCount) 1 -}}
+      {{- fail "persistence.volumeSource requires replicaCount: 1" -}}
+    {{- end -}}
+    {{- if ne (len .source) 1 -}}
+      {{- fail "persistence.volumeSource must contain exactly one volume source" -}}
+    {{- end -}}
+    {{- with .source.hostPath -}}
+      {{- if not (trim (get $values.nodeSelector "kubernetes.io/hostname")) -}}
+        {{- fail "persistence.volumeSource.hostPath requires nodeSelector.kubernetes.io/hostname" -}}
+      {{- end -}}
+      {{- $path := .path -}}
+      {{- $absolute := "^/[^/]" -}}
+      {{- if eq $values.os "windows" -}}
+        {{- $path = replace "\\" "/" $path -}}
+        {{- $absolute = "^[a-zA-Z]:/[^/]" -}}
+      {{- end -}}
+      {{- if or (not (regexMatch $absolute $path)) (ne $path (trim $path)) (regexMatch "(^|/)\\.\\.?(/|$)|[[:cntrl:]]" $path) -}}
+        {{- fail "persistence.volumeSource.hostPath.path must be an absolute non-root directory path for the selected OS, without . or .. segments" -}}
+      {{- end -}}
+    {{- else with .source.persistentVolumeClaim -}}
+      {{- if or (not .claimName) .readOnly -}}
+        {{- fail "persistence.volumeSource.persistentVolumeClaim must name a writable claim" -}}
+      {{- end -}}
+    {{- else -}}
+      {{- fail "persistence.volumeSource must specify hostPath or persistentVolumeClaim" -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if not .managedPVC -}}
+    {{- range $values.extraVolumes -}}
+      {{- if eq .name "data" -}}
+        {{- fail "extraVolumes must not redefine data; use persistence.volumeSource" -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
 {{- define "bifroest.validate" -}}
   {{- if not (has .Values.os (list "linux" "windows")) -}}{{- fail "os must be linux or windows" -}}{{- end -}}
   {{- if and (hasKey .Values.nodeSelector "kubernetes.io/os") (ne (index .Values.nodeSelector "kubernetes.io/os") .Values.os) -}}

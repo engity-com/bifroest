@@ -55,7 +55,11 @@ func TestProjectChartWithRealHelm(t *testing.T) {
 		require.Equal(t, appsv1.RetainPersistentVolumeClaimRetentionPolicyType, state.Spec.PersistentVolumeClaimRetentionPolicy.WhenDeleted)
 		require.Equal(t, appsv1.RetainPersistentVolumeClaimRetentionPolicyType, state.Spec.PersistentVolumeClaimRetentionPolicy.WhenScaled)
 		require.Len(t, state.Spec.VolumeClaimTemplates, 1)
-		require.Equal(t, "data", state.Spec.VolumeClaimTemplates[0].Name)
+		claim := state.Spec.VolumeClaimTemplates[0]
+		require.Equal(t, "v1", claim.APIVersion)
+		require.Equal(t, "PersistentVolumeClaim", claim.Kind)
+		require.Equal(t, "data", claim.Name)
+		require.Equal(t, "10Gi", claim.Spec.Resources.Requests.Storage().String())
 		require.False(t, *state.Spec.Template.Spec.AutomountServiceAccountToken)
 		require.True(t, *state.Spec.Template.Spec.SecurityContext.RunAsNonRoot)
 		require.NotNil(t, state.Spec.Template.Spec.SecurityContext.SeccompProfile)
@@ -189,6 +193,29 @@ configuration:
 		require.NotContains(t, state.Spec.Template.Annotations, "checksum/configuration")
 	})
 
+	t.Run("external-data-claim", func(t *testing.T) {
+		objects := renderProject(t, helm, `
+persistence:
+  enabled: false
+  volumeSource:
+    persistentVolumeClaim:
+      claimName: gateway-data
+      readOnly: false
+`)
+		state := projectObject[*appsv1.StatefulSet](t, objects)
+		require.Empty(t, state.Spec.VolumeClaimTemplates)
+		require.Nil(t, state.Spec.PersistentVolumeClaimRetentionPolicy)
+		pod := state.Spec.Template.Spec
+		require.Contains(t, pod.Volumes, corev1.Volume{Name: "data", VolumeSource: corev1.VolumeSource{
+			PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{ClaimName: "gateway-data"},
+		}})
+		require.Contains(t, pod.Containers[0].VolumeMounts, corev1.VolumeMount{Name: "data", MountPath: "/var/lib/engity/bifroest"})
+		for _, object := range objects {
+			_, isPVC := object.(*corev1.PersistentVolumeClaim)
+			require.False(t, isPVC, "the chart must not manage the external claim")
+		}
+	})
+
 	t.Run("deny-all-ingress", func(t *testing.T) {
 		objects := renderProject(t, helm, "service:\n  ssh:\n    enabled: false\nnetworkPolicy:\n  sshPeers: []\n")
 		policy := projectObject[*networkingv1.NetworkPolicy](t, objects)
@@ -203,8 +230,17 @@ func TestProjectChartRejectsUnsafeValuesWithRealHelm(t *testing.T) {
 		"numeric-watch":                    "watch: 1\n",
 		"removed-watch-config":             "watchConfig: true\n",
 		"no-replicas":                      "replicaCount: 0\n",
+		"invalid-persistence-toggle":       "persistence:\n  enabled: 'false'\n",
 		"shared-claim":                     "persistence:\n  existingClaim: shared\n",
 		"shared-access-mode":               "persistence:\n  accessModes: [ReadWriteMany]\n",
+		"volume-source-with-managed-pvc":   "persistence:\n  volumeSource:\n    persistentVolumeClaim: {claimName: gateway-data}\n",
+		"volume-source-with-replicas":      "replicaCount: 2\npersistence:\n  enabled: false\n  volumeSource:\n    persistentVolumeClaim: {claimName: gateway-data}\n",
+		"volume-source-readonly":           "persistence:\n  enabled: false\n  volumeSource:\n    persistentVolumeClaim: {claimName: gateway-data, readOnly: true}\n",
+		"volume-source-multiple":           "persistence:\n  enabled: false\n  volumeSource:\n    persistentVolumeClaim: {claimName: gateway-data}\n    hostPath: {path: /srv/bifroest}\n",
+		"volume-source-hostpath-unpinned":  "persistence:\n  enabled: false\n  volumeSource:\n    hostPath: {path: /srv/bifroest}\n",
+		"volume-source-hostpath-root":      "nodeSelector: {kubernetes.io/hostname: gateway-node}\npersistence:\n  enabled: false\n  volumeSource:\n    hostPath: {path: /}\n",
+		"volume-source-hostpath-traversal": "nodeSelector: {kubernetes.io/hostname: gateway-node}\npersistence:\n  enabled: false\n  volumeSource:\n    hostPath: {path: /srv/../bifroest}\n",
+		"volume-source-data-collision":     "persistence:\n  enabled: false\nextraVolumes: [{name: data, emptyDir: {}}]\n",
 		"empty-secret-reference":           "configuration: 'secret:'\n",
 		"empty-configmap-reference":        "configuration: 'configMap:'\n",
 		"invalid-secret-name":              "configuration: 'secret:Bad Name'\n",
