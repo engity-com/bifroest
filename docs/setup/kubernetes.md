@@ -26,7 +26,7 @@ helm pull oci://ghcr.io/engity-com/bifroest --version {{< release-name stripV=tr
 | --- | --- |
 | Kubernetes | 1.32 or newer, with Linux or compatible Windows workers |
 | Helm | {{< minimum-version version="4.3.2" tested="Helm 4.3.2. Helm 3 is not supported for this chart." id="minimum-version-note-3" >}} |
-| Storage | A persistent-volume provisioner supporting the worker OS and a suitable default StorageClass, or an explicitly selected `persistence.storageClass` |
+| Storage | By default, a persistent-volume provisioner supporting the worker OS and a suitable default StorageClass, or an explicitly selected `persistence.storageClass`. Alternatively, use [ephemeral](#ephemeral-gateway-data) or [external](#external-gateway-data) storage. |
 | Networking | A network plugin that enforces NetworkPolicy on the selected worker OS, and outbound access to your SSH target |
 | Workstation | An OpenSSH client, plus `kubectl` and Helm configured for the intended cluster |
 
@@ -227,12 +227,55 @@ Object configurations inherit the selected OS's host-key and session-storage def
 | Mount | Linux | Windows |
 | --- | --- | --- |
 | Read-only configuration directory | `/etc/engity/bifroest` | `C:\bifroest\config` |
-| Persistent data directory | `/var/lib/engity/bifroest` | `C:\ProgramData\Engity\Bifroest` |
+| Data directory (persistent by default) | `/var/lib/engity/bifroest` | `C:\ProgramData\Engity\Bifroest` |
 | Temporary `emptyDir` | `/tmp` | `C:\bifroest\tmp` (also `TEMP` and `TMP`) |
 
-Enable monitoring TLS only together with `monitoring.scheme: HTTPS` and the necessary certificate mounts. Keep writable repositories and generated keys under the persistent data directory. Linux also uses a read-only root filesystem; Windows does not support that Kubernetes setting.
+Enable monitoring TLS only together with `monitoring.scheme: HTTPS` and the necessary certificate mounts. Keep writable repositories and generated keys in the data directory unless you mount separate writable storage. Linux also uses a read-only root filesystem; Windows does not support that Kubernetes setting.
 
 The chart defaults to [live reload](operations.md#reload-configuration-without-restarting) with `watch: preserve`. Unsupported changes require a deliberate [Pod rollout](operations.md#helm-releases-and-persistent-state). If you select `watch: off`, external configuration changes also require an explicit rollout.
+
+## Ephemeral gateway data {#ephemeral-gateway-data}
+
+For deployments that do not need to retain data on the gateway, use a Pod-local `emptyDir` instead of a PVC:
+
+```yaml
+persistence:
+  enabled: false
+```
+
+The `data` mount keeps the same path on Linux and Windows and stays separate from the `tmp` mount. PVC settings (`size`, `storageClass`, `accessModes`, and `annotations`) have no effect in this mode. An `emptyDir` survives container restarts within the same Pod, but not Pod replacement or removal. Anything kept there is lost at that point, including generated SSH host keys, local session state, and any audit, recording or ACME state stored on that mount. Use separate durable storage for state you need to keep.
+
+Choose the storage mode before installing. Switching between a chart-managed PVC and either `emptyDir` or an external volume changes the StatefulSet's immutable `volumeClaimTemplates`. Use a separate release or plan an explicit migration rather than an in-place Helm upgrade. Do not delete existing PVCs to change modes.
+
+## External gateway data {#external-gateway-data}
+
+Set `persistence.enabled: false` to disable the chart-managed claim, and set `persistence.volumeSource` to mount a data volume you manage instead of using `emptyDir`. The existing `data` mount path stays the same, and the chart requires one replica.
+
+For an existing writable PVC in the release namespace:
+
+```yaml
+persistence:
+  enabled: false
+  volumeSource:
+    persistentVolumeClaim:
+      claimName: gateway-data
+```
+
+Provision the claim before installing. The chart neither creates nor deletes it, so manage backups and access separately. Do not let another StatefulSet or release write to the same data directory.
+
+For a directory on a specific Node:
+
+```yaml
+nodeSelector:
+  kubernetes.io/hostname: gateway-node
+persistence:
+  enabled: false
+  volumeSource:
+    hostPath:
+      path: /srv/bifroest
+```
+
+On Windows, use an absolute drive path such as `'D:\BifroestData'`. The directory must already exist and be writable by the gateway user. Use a dedicated directory, not a system directory. The chart uses `hostPath.type: Directory`, does not create the directory or change its permissions, and requires a hostname selector. Data stays on that Node; it does not follow the Pod to another Node. If your Pod Security policy disallows `hostPath`, use a PVC instead.
 
 ## HTTP ingress { #http-ingress }
 
@@ -349,15 +392,16 @@ For ACME, keep public port `443` and `service.sharedLoadBalancer.publishNotReady
 
 ## Gateway Pod logs {#gateway-pod-logs}
 
-Select `logging.format: text` or `json` for the diagnostic output read by `kubectl logs`. For text logs, set `logging.color` to `"on"` or `"off"`. JSON output is always colorless; it accepts `"off"` but rejects `"on"`.
+Select `logging.format: text` or `json` for the diagnostic output read by `kubectl logs`. Set the minimum level with `logging.level`: `TRACE`, `DEBUG`, `INFO`, `WARN`, `ERROR` or `FATAL`. For text logs, set `logging.color` to `"on"` or `"off"`. JSON output is always colorless; it accepts `"off"` but rejects `"on"`.
 
 ```yaml
 logging:
+  level: INFO
   format: json
   color: "off"
 ```
 
-Omit either setting or use `""` to leave the corresponding Bifröst default unchanged (`text` and automatic color detection). These settings change the gateway container arguments, so changing them on upgrade rolls out the Pod. They do not change audit events or session recordings. Errors reported before logging initializes, such as a missing configuration file, can still appear as text.
+Omit any setting or use `""` to leave the corresponding Bifröst default unchanged (`INFO`, `text` and automatic color detection). These settings change the gateway container arguments, so changing them on upgrade rolls out the Pod. They do not change audit events or session recordings. Errors reported before logging initializes, such as a missing configuration file, can still appear as text.
 
 ## Deployment settings {#deployment-settings}
 
@@ -368,6 +412,8 @@ Use `helm show values oci://ghcr.io/engity-com/bifroest --version <version>` for
 | `os` | `linux` | Select `windows` for Windows workers, paths and security defaults; use separate releases for different operating systems |
 | `replicaCount` | `1` | After planning [instance routing and separate state](operations.md#helm-releases-and-persistent-state) |
 | `watch` | `preserve` | Select [live-reload behavior](operations.md#reload-configuration-without-restarting): `off`, `preserve`, `reconnect` or `reuse`; `false`, `no` and `0` mean `off` |
+| `persistence.enabled` | `true` | Set to `false` to disable the chart-managed PVC |
+| `persistence.volumeSource` | `{}` | When `persistence.enabled` is `false`, leave empty for [Pod-local data](#ephemeral-gateway-data) or select an [external PVC or host directory](#external-gateway-data) |
 | `persistence.size` | `10Gi` per Pod | Choose the initial capacity for sessions and configured evidence repositories; [resize storage separately](operations.md#update-configuration-or-upgrade) |
 | `persistence.storageClass` | `""` (cluster default) | Select your provisioner; `"-"` requests no StorageClass |
 | `persistence.accessModes` | `[ReadWriteOnce]` | Use `ReadWriteOncePod` if supported by your storage |

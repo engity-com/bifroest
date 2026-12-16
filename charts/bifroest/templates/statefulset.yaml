@@ -1,6 +1,9 @@
 {{- include "bifroest.validate" . -}}
 {{- $paths := include "bifroest.paths" . | fromYaml -}}
 {{- $serviceAccount := .Values.serviceAccount | default dict -}}
+{{- $persistent := or (not (hasKey .Values.persistence "enabled")) .Values.persistence.enabled -}}
+{{- $volumeSource := .Values.persistence.volumeSource | default dict -}}
+{{- include "bifroest.validateDataStorage" (dict "values" .Values "managedPVC" $persistent "source" $volumeSource) -}}
 {{- $logging := .Values.logging | default dict -}}
 {{- $logFormat := get $logging "format" -}}
 {{- /* YAML values may parse unquoted on and off as booleans. */ -}}
@@ -18,9 +21,11 @@ spec:
   serviceName: {{ include "bifroest.fullname" . }}-headless
   replicas: {{ .Values.replicaCount }}
   podManagementPolicy: Parallel
+  {{- if $persistent }}
   persistentVolumeClaimRetentionPolicy:
     whenDeleted: Retain
     whenScaled: Retain
+  {{- end }}
   selector:
     matchLabels:
       {{- include "bifroest.selectorLabels" . | nindent 6 }}
@@ -77,6 +82,9 @@ spec:
             - {{ printf "--configuration=%s%sconfiguration.yaml" $paths.configuration $paths.separator | quote }}
             {{- if ne (include "bifroest.watch" .) "off" }}
             - --watch={{ include "bifroest.watch" . }}
+            {{- end }}
+            {{- with $logging.level }}
+            - {{ printf "--log.level=%s" . | quote }}
             {{- end }}
             {{- with $logFormat }}
             - {{ printf "--log.format=%s" . | quote }}
@@ -159,11 +167,27 @@ spec:
           {{- end }}
         - name: tmp
           emptyDir: {}
+        {{- if not $persistent }}
+        - name: data
+          {{- with $volumeSource.persistentVolumeClaim }}
+          persistentVolumeClaim:
+            claimName: {{ .claimName | quote }}
+          {{- else with $volumeSource.hostPath }}
+          hostPath:
+            path: {{ .path | quote }}
+            type: Directory
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        {{- end }}
         {{- with .Values.extraVolumes }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
+  {{- if $persistent }}
   volumeClaimTemplates:
-    - metadata:
+    - apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata:
         name: data
         {{- with .Values.persistence.annotations }}
         annotations:
@@ -180,3 +204,4 @@ spec:
         resources:
           requests:
             storage: {{ .Values.persistence.size | quote }}
+  {{- end }}

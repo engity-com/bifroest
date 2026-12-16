@@ -2,7 +2,7 @@
 
 Run Bifröst in an existing Kubernetes cluster. The [installation guide](https://bifroest.engity.org/setup/kubernetes/) walks through credentials, configuration, installation and a first SSH login.
 
-Requires Kubernetes 1.32 or newer with Linux or compatible Windows nodes, OS-compatible persistent volumes, enforced NetworkPolicy and Helm 4.3.2. Helm 3 is not supported.
+Requires Kubernetes 1.32 or newer with Linux or compatible Windows nodes, enforced NetworkPolicy and Helm 4.3.2. Helm 3 is not supported. The default storage mode requires OS-compatible persistent volumes.
 
 ## Install
 
@@ -12,7 +12,7 @@ Prepare `values.yaml` with your access flow using the guide. The default flow de
 helm upgrade --install bifroest oci://ghcr.io/engity-com/bifroest --version <version> --namespace bifroest --create-namespace -f values.yaml --wait --timeout 5m
 ```
 
-The default image matches the chart's application version. SSH uses a private ClusterIP Service; HTTP ingress is disabled. Each Pod has its own persistent volume, retained on scale-down and uninstall.
+The default image matches the chart's application version. SSH uses a private ClusterIP Service; HTTP ingress is disabled. By default, each Pod has its own persistent volume, retained on scale-down and uninstall. Set `persistence.enabled: false` for [disposable Pod-local data](https://bifroest.engity.org/setup/kubernetes/#ephemeral-gateway-data) or to mount an [existing PVC or host directory](https://bifroest.engity.org/setup/kubernetes/#external-gateway-data).
 
 Configuration watching defaults to `watch: preserve`: supported changes reload without configuration-checksum rollouts. The modes match `--watch`: `off`, `preserve`, `reconnect`, `reuse`. `false`, `no` and `0` mean `off`; `true` means `preserve`. Unsupported changes still require a deliberate rollout. See the [live-reload contract and acceptance checks](https://bifroest.engity.org/setup/operations/#reload-configuration-without-restarting).
 
@@ -39,7 +39,7 @@ Set `os: linux` (default) or `os: windows`. Each release targets one OS. This se
 | Setting | Linux | Windows |
 | --- | --- | --- |
 | Configuration directory | `/etc/engity/bifroest` | `C:\bifroest\config` |
-| Persistent data | `/var/lib/engity/bifroest` | `C:\ProgramData\Engity\Bifroest` |
+| Data (persistent by default) | `/var/lib/engity/bifroest` | `C:\ProgramData\Engity\Bifroest` |
 | Temporary storage | `/tmp` | `C:\bifroest\tmp`, also used for `TEMP` and `TMP` |
 | Identity | UID/GID `10001`, `runAsNonRoot` | `ContainerUser`, `runAsNonRoot`, not HostProcess |
 | Hardening | RuntimeDefault seccomp, read-only root, no capabilities or privilege escalation | No Linux-only security fields; read-only configuration mount |
@@ -56,7 +56,7 @@ Object configurations inherit OS-specific persistent host-key/session paths. Com
 * [HTTP ingress with an existing controller](https://bifroest.engity.org/setup/kubernetes/#http-ingress)
 * [Direct TLS-ALPN-01 ACME through the HTTP Service](https://bifroest.engity.org/setup/kubernetes/#direct-acme)
 * [Shared TCP LoadBalancer for SSH and HTTPS](https://bifroest.engity.org/setup/kubernetes/#shared-load-balancer)
-* [Gateway Pod log format and colors](https://bifroest.engity.org/setup/kubernetes/#gateway-pod-logs)
+* [Gateway Pod log level, format and colors](https://bifroest.engity.org/setup/kubernetes/#gateway-pod-logs)
 * [TLS and rotating certificate Secrets](https://bifroest.engity.org/reference/transports/tls/)
 * [Prometheus Pod scraping](https://bifroest.engity.org/guides/monitoring/#scrape-the-helm-deployment)
 * [Upgrades, replicas and retained state](https://bifroest.engity.org/setup/operations/#helm-releases-and-persistent-state)

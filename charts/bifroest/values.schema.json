@@ -33,6 +33,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "level": { "enum": ["", "TRACE", "DEBUG", "INFO", "WARN", "ERROR", "FATAL"] },
         "format": { "enum": ["", "text", "json"] },
         "color": {
           "oneOf": [{ "enum": ["", "on", "off"] }, { "type": "boolean" }]
@@ -85,6 +86,36 @@
       "additionalProperties": false,
       "required": ["size", "storageClass", "accessModes", "annotations"],
       "properties": {
+        "enabled": { "type": "boolean" },
+        "volumeSource": {
+          "type": "object",
+          "maxProperties": 1,
+          "additionalProperties": false,
+          "properties": {
+            "persistentVolumeClaim": {
+              "type": "object",
+              "required": ["claimName"],
+              "additionalProperties": false,
+              "properties": {
+                "claimName": {
+                  "type": "string",
+                  "maxLength": 253,
+                  "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$"
+                },
+                "readOnly": { "const": false }
+              }
+            },
+            "hostPath": {
+              "type": "object",
+              "required": ["path"],
+              "additionalProperties": false,
+              "properties": {
+                "path": { "type": "string", "minLength": 1 },
+                "type": { "const": "Directory" }
+              }
+            }
+          }
+        },
         "size": { "type": "string", "pattern": "^[1-9][0-9]*(Ki|Mi|Gi|Ti|Pi|Ei)?$" },
         "storageClass": { "type": "string" },
         "accessModes": {
