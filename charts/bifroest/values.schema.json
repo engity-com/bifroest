@@ -35,10 +35,7 @@
       "properties": {
         "format": { "enum": ["", "text", "json"] },
         "color": {
-          "oneOf": [
-            { "enum": ["", "on", "off"] },
-            { "type": "boolean" }
-          ]
+          "oneOf": [{ "enum": ["", "on", "off"] }, { "type": "boolean" }]
         }
       }
     },
