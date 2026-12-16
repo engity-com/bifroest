@@ -29,6 +29,19 @@
         { "type": "integer", "enum": [0] }
       ]
     },
+    "logging": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "format": { "enum": ["", "text", "json"] },
+        "color": {
+          "oneOf": [
+            { "enum": ["", "on", "off"] },
+            { "type": "boolean" }
+          ]
+        }
+      }
+    },
     "nameOverride": {
       "type": "string",
       "pattern": "^([a-z0-9]([-a-z0-9]*[a-z0-9])?)?$",

@@ -347,6 +347,18 @@ An empty `name` uses `<fullname>-public`. Move `annotations`, `sessionAffinity`,
 
 For ACME, keep public port `443` and `service.sharedLoadBalancer.publishNotReadyAddresses: true`. Check that your controller makes TCP `443` reachable before Pod readiness. Verify support for multiple TCP ports on one Service. When switching an existing release to the shared Service, plan for replacement of the separate Services and a possible LoadBalancer IP or DNS change.
 
+## Gateway Pod logs {#gateway-pod-logs}
+
+Select `logging.format: text` or `json` for the diagnostic output read by `kubectl logs`. For text logs, set `logging.color` to `"on"` or `"off"`. JSON output is always colorless; it accepts `"off"` but rejects `"on"`.
+
+```yaml
+logging:
+  format: json
+  color: "off"
+```
+
+Omit either setting or use `""` to leave the corresponding Bifröst default unchanged (`text` and automatic color detection). These settings change the gateway container arguments, so changing them on upgrade rolls out the Pod. They do not change audit events or session recordings. Errors reported before logging initializes, such as a missing configuration file, can still appear as text.
+
 ## Deployment settings {#deployment-settings}
 
 Use `helm show values oci://ghcr.io/engity-com/bifroest --version <version>` for all settings. Common choices are:

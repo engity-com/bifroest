@@ -1,6 +1,13 @@
 {{- include "bifroest.validate" . -}}
 {{- $paths := include "bifroest.paths" . | fromYaml -}}
 {{- $serviceAccount := .Values.serviceAccount | default dict -}}
+{{- $logging := .Values.logging | default dict -}}
+{{- $logFormat := get $logging "format" -}}
+{{- /* YAML values may parse unquoted on and off as booleans. */ -}}
+{{- $logColorMode := get (dict "on" "always" "true" "always" "off" "never" "false" "never") (toString (get $logging "color")) -}}
+{{- if and (eq $logFormat "json") (eq $logColorMode "always") -}}
+  {{- fail "logging.color cannot be on when logging.format is json" -}}
+{{- end -}}
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -70,6 +77,12 @@ spec:
             - {{ printf "--configuration=%s%sconfiguration.yaml" $paths.configuration $paths.separator | quote }}
             {{- if ne (include "bifroest.watch" .) "off" }}
             - --watch={{ include "bifroest.watch" . }}
+            {{- end }}
+            {{- with $logFormat }}
+            - {{ printf "--log.format=%s" . | quote }}
+            {{- end }}
+            {{- if and $logColorMode (ne $logFormat "json") }}
+            - {{ printf "--log.colorMode=%s" $logColorMode | quote }}
             {{- end }}
           securityContext:
             {{- include "bifroest.securityContext" . | nindent 12 }}
