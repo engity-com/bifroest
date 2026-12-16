@@ -6,6 +6,8 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -19,9 +21,19 @@ import (
 	"github.com/engity-com/bifroest/pkg/template"
 )
 
+func httpProxyProtocolTestAssets(t *testing.T) string {
+	t.Helper()
+	// Source-only builds run these tests without an embedded frontend bundle.
+	dir := t.TempDir()
+	index := []byte("<!doctype html><html><head><title>Proxy test</title></head><body>PROXY test document</body></html>")
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "index.html"), index, 0600))
+	return dir
+}
+
 func TestHTTPProxyProtocolForwardsClientAddressToWebUIAndWSS(t *testing.T) {
 	const source = "198.51.100.42"
 	f := newSshTunnelFixture(t, false, true, true, false, func(conf *configuration.Configuration) {
+		conf.Http.AssetsDirectory = httpProxyProtocolTestAssets(t)
 		conf.Http.ProxyProtocol = configuration.HttpProxyProtocol{Enabled: true, TrustedPeers: configuration.HttpTrustedPeers{"127.0.0.1/32"}}
 		conf.Ssh.ProxyProtocol = true
 		conf.Flows[0].Requirement.Http.IncludedSlug = common.MustNewRegexp("^Work$")
@@ -38,6 +50,9 @@ func TestHTTPProxyProtocolForwardsClientAddressToWebUIAndWSS(t *testing.T) {
 	}
 	res := f.request(t, http.MethodGet, "/", nil)
 	require.Equal(t, http.StatusOK, res.StatusCode)
+	document, err := io.ReadAll(res.Body)
+	require.NoError(t, err)
+	require.Contains(t, string(document), "PROXY test document")
 	client := &http.Client{Transport: f.transport, Timeout: 3 * time.Second}
 	code, data, _, version := runtimeHttpRequest(t, client, "login/password", `{"slug":"Work","user":"alice","password":"correct"}`, "")
 	require.Equal(t, 2, version, "PROXY protocol must not interfere with ALPN")
@@ -63,6 +78,7 @@ func TestHTTPProxyProtocolForwardsClientAddressToWebUIAndWSS(t *testing.T) {
 
 func TestHTTPProxyProtocolRejectsBadConnectionsWithoutStoppingHTTPS(t *testing.T) {
 	const source = "198.51.100.42"
+	assets := httpProxyProtocolTestAssets(t)
 	type testCase struct {
 		name    string
 		trusted string
@@ -79,6 +95,7 @@ func TestHTTPProxyProtocolRejectsBadConnectionsWithoutStoppingHTTPS(t *testing.T
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			f := newSshTunnelFixture(t, false, true, false, false, func(conf *configuration.Configuration) {
+				conf.Http.AssetsDirectory = assets
 				if tt.trusted != "" {
 					conf.Http.ProxyProtocol = configuration.HttpProxyProtocol{Enabled: true, TrustedPeers: configuration.HttpTrustedPeers{tt.trusted}}
 				}
