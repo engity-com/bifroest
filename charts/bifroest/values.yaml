@@ -10,6 +10,11 @@ os: linux
 # Supported changes reload without a Pod rollout; unsupported changes need one.
 watch: preserve
 
+# Gateway Pod logs only. Empty keeps the executable defaults (text and auto).
+logging:
+  format: "" # text or json
+  color: "" # "on" or "off" for text; JSON is always colorless.
+
 image:
   repository: ghcr.io/engity-com/bifroest
   # Empty uses the chart's appVersion. Existing edition tags remain usable.
@@ -54,6 +59,15 @@ persistence:
   annotations: {}
 
 service:
+  # Replaces the separate SSH and HTTP Services. Enable both ports below.
+  # Put Service-wide settings here; keep only the enabled and port settings below.
+  sharedLoadBalancer:
+    enabled: false
+    name: "" # Empty uses <fullname>-public.
+    annotations: {}
+    sessionAffinity: None
+    loadBalancerSourceRanges: []
+    publishNotReadyAddresses: false
   ssh:
     enabled: true
     type: ClusterIP

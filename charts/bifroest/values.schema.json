@@ -29,6 +29,16 @@
         { "type": "integer", "enum": [0] }
       ]
     },
+    "logging": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "format": { "enum": ["", "text", "json"] },
+        "color": {
+          "oneOf": [{ "enum": ["", "on", "off"] }, { "type": "boolean" }]
+        }
+      }
+    },
     "nameOverride": {
       "type": "string",
       "pattern": "^([a-z0-9]([-a-z0-9]*[a-z0-9])?)?$",
@@ -92,7 +102,26 @@
       "required": ["ssh", "http"],
       "properties": {
         "ssh": { "$ref": "#/definitions/service" },
-        "http": { "$ref": "#/definitions/service" }
+        "http": { "$ref": "#/definitions/service" },
+        "sharedLoadBalancer": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "name": {
+              "type": "string",
+              "pattern": "^([a-z]([-a-z0-9]*[a-z0-9])?)?$",
+              "maxLength": 63
+            },
+            "annotations": { "$ref": "#/definitions/stringMap" },
+            "sessionAffinity": { "enum": ["None", "ClientIP"] },
+            "publishNotReadyAddresses": { "type": "boolean" },
+            "loadBalancerSourceRanges": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
       }
     },
     "monitoring": {

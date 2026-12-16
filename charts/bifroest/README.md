@@ -55,6 +55,8 @@ Object configurations inherit OS-specific persistent host-key/session paths. Com
 * [Configuration sources and deployment settings](https://bifroest.engity.org/setup/kubernetes/#configuration-sources)
 * [HTTP ingress with an existing controller](https://bifroest.engity.org/setup/kubernetes/#http-ingress)
 * [Direct TLS-ALPN-01 ACME through the HTTP Service](https://bifroest.engity.org/setup/kubernetes/#direct-acme)
+* [Shared TCP LoadBalancer for SSH and HTTPS](https://bifroest.engity.org/setup/kubernetes/#shared-load-balancer)
+* [Gateway Pod log format and colors](https://bifroest.engity.org/setup/kubernetes/#gateway-pod-logs)
 * [TLS and rotating certificate Secrets](https://bifroest.engity.org/reference/transports/tls/)
 * [Prometheus Pod scraping](https://bifroest.engity.org/guides/monitoring/#scrape-the-helm-deployment)
 * [Upgrades, replicas and retained state](https://bifroest.engity.org/setup/operations/#helm-releases-and-persistent-state)

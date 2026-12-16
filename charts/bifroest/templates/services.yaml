@@ -8,14 +8,25 @@ spec:
   clusterIP: None
   selector:
     {{- include "bifroest.selectorLabels" . | nindent 4 }}
-{{ range $name := list "ssh" "http" }}
-{{- $service := index $.Values.service $name }}
-{{- if $service.enabled }}
+{{- $shared := default dict .Values.service.sharedLoadBalancer }}
+{{- $inputs := list }}
+{{- if $shared.enabled }}
+  {{- $inputs = list (dict "name" (include "bifroest.sharedLoadBalancerName" .) "type" "LoadBalancer" "settings" $shared "ports" (list "ssh" "http")) }}
+{{- else }}
+  {{- range $name := list "ssh" "http" }}
+    {{- $service := index $.Values.service $name }}
+    {{- if $service.enabled }}
+      {{- $inputs = append $inputs (dict "name" (printf "%s-%s" (include "bifroest.fullname" $) $name) "type" $service.type "settings" $service "ports" (list $name)) }}
+    {{- end }}
+  {{- end }}
+{{- end }}
+{{- range $input := $inputs }}
+{{- $service := $input.settings }}
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ include "bifroest.fullname" $ }}-{{ $name }}
+  name: {{ $input.name }}
   labels:
     {{- include "bifroest.labels" $ | nindent 4 }}
   {{- with $service.annotations }}
@@ -23,21 +34,22 @@ metadata:
     {{- toYaml . | nindent 4 }}
   {{- end }}
 spec:
-  type: {{ $service.type }}
+  type: {{ $input.type }}
   sessionAffinity: {{ $service.sessionAffinity }}
   publishNotReadyAddresses: {{ $service.publishNotReadyAddresses }}
-  {{- if eq $service.type "LoadBalancer" }}
+  {{- if eq $input.type "LoadBalancer" }}
   {{- with $service.loadBalancerSourceRanges }}
   loadBalancerSourceRanges:
     {{- toYaml . | nindent 4 }}
   {{- end }}
   {{- end }}
   ports:
+    {{- range $name := $input.ports }}
     - name: {{ $name }}
-      port: {{ $service.port }}
+      port: {{ (index $.Values.service $name).port }}
       targetPort: {{ $name }}
       protocol: TCP
+    {{- end }}
   selector:
     {{- include "bifroest.selectorLabels" $ | nindent 4 }}
 {{- end }}
-{{ end }}
