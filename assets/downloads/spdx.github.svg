@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" role="img" aria-label="SPDX SBOM">
+  <title>SPDX SBOM</title>
+  <desc>An inventory list and vector-drawn SPDX lettering identify a software bill of materials.</desc>
+  <style>
+    svg:root { color: #0969da; }
+    @media (prefers-color-scheme: dark) {
+      svg:root { color: #4493f8; }
+    }
+  </style>
+  <!-- Modified from Google Material Symbols list_alt: resized and labelled. -->
+  <g class="inventory" transform="translate(4 15.5) scale(.016666667)" stroke="currentColor">
+    <path d="M320-280q17 0 28.5-11.5T360-320q0-17-11.5-28.5T320-360q-17 0-28.5 11.5T280-320q0 17 11.5 28.5T320-280Zm0-160q17 0 28.5-11.5T360-480q0-17-11.5-28.5T320-520q-17 0-28.5 11.5T280-480q0 17 11.5 28.5T320-440Zm0-160q17 0 28.5-11.5T360-640q0-17-11.5-28.5T320-680q-17 0-28.5 11.5T280-640q0 17 11.5 28.5T320-600Zm120 320h240v-80H440v80Zm0-160h240v-80H440v80Zm0-160h240v-80H440v80ZM200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v560q0 33-23.5 56.5T760-120H200Zm0-80h560v-560H200v560Zm0-560v560-560Z"/>
+  </g>
+  <g class="format" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M5 15H1v3.5h4V22H1"/>
+    <path d="M7 22v-7h4v3.5H7"/>
+    <path d="M13 15h2a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-2Z"/>
+    <path d="m19 15 4 7m0-7-4 7"/>
+  </g>
+</svg>
