@@ -54,6 +54,15 @@ persistence:
   annotations: {}
 
 service:
+  # Replaces the separate SSH and HTTP Services. Enable both ports below.
+  # Put Service-wide settings here; keep only the enabled and port settings below.
+  sharedLoadBalancer:
+    enabled: false
+    name: "" # Empty uses <fullname>-public.
+    annotations: {}
+    sessionAffinity: None
+    loadBalancerSourceRanges: []
+    publishNotReadyAddresses: false
   ssh:
     enabled: true
     type: ClusterIP

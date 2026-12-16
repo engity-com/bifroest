@@ -322,6 +322,31 @@ The default startup-probe budget allows about five minutes; increase it delibera
 
 For multiple Pods, mount externally renewed certificate Secrets as read-only directories without `subPath` and select file-based [TLS](../reference/transports/tls/index.md). On Linux, use `defaultMode: 0440` with UID/GID `10001`; no extra capabilities are needed. On Windows, use Windows paths and ACLs that allow `ContainerUser` to read the certificates; POSIX modes do not secure these files.
 
+## Shared LoadBalancer for SSH and HTTPS {#shared-load-balancer}
+
+Set `service.sharedLoadBalancer.enabled: true` to replace the separate SSH and HTTP Services with one TCP `LoadBalancer`. Keep both `service.ssh.enabled` and `service.http.enabled` set to `true`. Each port keeps its own `port` and `targetPort` (defaults: `22 → 2222` and `443 → 8443`). Bifröst must terminate TLS itself; do not enable HTTP Ingress or use a `reverseProxy` backend.
+
+For example, layer these values after the [direct ACME values](#direct-acme):
+
+```yaml {title="shared-load-balancer-values.yaml"}
+service:
+  ssh:
+    enabled: true
+  http:
+    enabled: true
+    type: ClusterIP
+    publishNotReadyAddresses: false
+  sharedLoadBalancer:
+    enabled: true
+    name: bifroest-public
+    annotations: {} # Add annotations supported by your LoadBalancer controller here.
+    publishNotReadyAddresses: true
+```
+
+An empty `name` uses `<fullname>-public`. Move `annotations`, `sessionAffinity`, `loadBalancerSourceRanges`, and `publishNotReadyAddresses` to the shared block and reset the separate Service settings, including `type`, to their defaults. These settings apply to **both** ports; the chart rejects leftover per-Service settings rather than discarding them. `networkPolicy.sshPeers` and `networkPolicy.httpPeers` still control access separately, and monitoring remains private. If you use an external configuration Secret or ConfigMap, ensure it enables both listeners and terminates TLS in Bifröst; Helm does not read it.
+
+For ACME, keep public port `443` and `service.sharedLoadBalancer.publishNotReadyAddresses: true`. Check that your controller makes TCP `443` reachable before Pod readiness. Verify support for multiple TCP ports on one Service. When switching an existing release to the shared Service, plan for replacement of the separate Services and a possible LoadBalancer IP or DNS change.
+
 ## Deployment settings {#deployment-settings}
 
 Use `helm show values oci://ghcr.io/engity-com/bifroest --version <version>` for all settings. Common choices are:
@@ -340,6 +365,7 @@ Use `helm show values oci://ghcr.io/engity-com/bifroest --version <version>` for
 | `podSecurityContext`, `securityContext` | OS-specific | Override the generated defaults; Linux-only security fields are rejected for Windows |
 | `service.ssh.type` | `ClusterIP` | Expose native SSH through your cluster's chosen service type |
 | `service.http.enabled` | `false` | Publish the TCP port for HTTP or ACME-only validation |
+| `service.sharedLoadBalancer.enabled` | `false` | Replace both Services with a [shared TCP LoadBalancer](#shared-load-balancer) |
 | `networkPolicy.sshPeers` | All IPv4/IPv6 sources | Restrict which sources can reach the SSH port |
 | `networkPolicy.httpPeers`, `networkPolicy.monitoringPeers` | `[]` (deny) | Explicitly admit the ingress controller or Prometheus |
 | `resources` | `{}` | Set CPU/memory requests and limits for your workload |

@@ -10,6 +10,11 @@
   {{- end -}}
 {{- end -}}
 
+{{- define "bifroest.sharedLoadBalancerName" -}}
+  {{- $shared := default dict .Values.service.sharedLoadBalancer -}}
+  {{- default (printf "%s-public" (include "bifroest.fullname" .)) $shared.name -}}
+{{- end -}}
+
 {{- define "bifroest.selectorLabels" -}}
 app.kubernetes.io/name: {{ include "bifroest.name" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}
@@ -165,6 +170,27 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | 
   {{- if and .Values.service.ssh.enabled .Values.service.http.enabled (eq (int .Values.service.ssh.targetPort) (int .Values.service.http.targetPort)) -}}
     {{- fail "SSH and HTTP target ports must differ" -}}
   {{- end -}}
+  {{- $shared := default dict .Values.service.sharedLoadBalancer -}}
+  {{- if $shared.enabled -}}
+    {{- if not (and .Values.service.ssh.enabled .Values.service.http.enabled) -}}
+      {{- fail "service.sharedLoadBalancer requires both service.ssh.enabled and service.http.enabled" -}}
+    {{- end -}}
+    {{- if .Values.ingress.enabled -}}
+      {{- fail "service.sharedLoadBalancer cannot be combined with ingress.enabled; use direct HTTPS" -}}
+    {{- end -}}
+    {{- if eq (int .Values.service.ssh.port) (int .Values.service.http.port) -}}
+      {{- fail "service.sharedLoadBalancer requires distinct SSH and HTTP Service ports" -}}
+    {{- end -}}
+    {{- if eq (include "bifroest.sharedLoadBalancerName" .) (printf "%s-headless" (include "bifroest.fullname" .)) -}}
+      {{- fail "service.sharedLoadBalancer.name must not match the headless Service" -}}
+    {{- end -}}
+    {{- range $name := list "ssh" "http" -}}
+      {{- $port := index $.Values.service $name -}}
+      {{- if or (ne $port.type "ClusterIP") $port.annotations (ne $port.sessionAffinity "None") $port.loadBalancerSourceRanges $port.publishNotReadyAddresses -}}
+        {{- fail (printf "service.sharedLoadBalancer replaces service.%s settings other than enabled, port and targetPort; move Service-wide settings to service.sharedLoadBalancer and reset the separate settings to their defaults" $name) -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
   {{- if and .Values.monitoring.prometheusAnnotations .Values.networkPolicy.enabled (not .Values.networkPolicy.monitoringPeers) -}}
     {{- fail "Prometheus scraping requires networkPolicy.monitoringPeers for the scraper" -}}
   {{- end -}}
@@ -199,6 +225,9 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | 
     {{- end -}}
 
     {{- $ssh := default dict $config.ssh -}}
+    {{- if and $shared.enabled (eq (toJson $ssh.enabled) "false") -}}
+      {{- fail "service.sharedLoadBalancer requires configuration.ssh.enabled" -}}
+    {{- end -}}
     {{- if and .Values.service.ssh.enabled (not (has (printf ":%v" .Values.service.ssh.targetPort) (default list $ssh.addresses))) -}}
       {{- fail "configuration.ssh.addresses must include the SSH Service targetPort on all Pod interfaces" -}}
     {{- end -}}
@@ -223,6 +252,9 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | 
     {{- if and .Values.service.http.enabled (not $httpListener) -}}
       {{- fail "the HTTP Service requires http.enabled: true or acmeTlsAlpnOnly" -}}
     {{- end -}}
+    {{- if and $shared.enabled (or (not $httpTls.enabled) (eq $upstream.mode "reverseProxy")) -}}
+      {{- fail "service.sharedLoadBalancer requires direct HTTP TLS termination in Bifröst" -}}
+    {{- end -}}
     {{- if and .Values.service.http.enabled (not (has (printf ":%v" .Values.service.http.targetPort) (default list $http.addresses))) -}}
       {{- fail "configuration.http.addresses must include the HTTP Service targetPort on all Pod interfaces" -}}
     {{- end -}}
@@ -236,7 +268,9 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | 
       {{- if .Values.ingress.enabled -}}{{- fail "HTTP Ingress cannot forward TLS-ALPN-01; use TLS passthrough or external certificates" -}}{{- end -}}
       {{- if not .Values.service.http.enabled -}}{{- fail "direct ACME requires the HTTP Service for TCP 443" -}}{{- end -}}
       {{- $target := int .Values.service.http.targetPort -}}
-      {{- if or (ne (int .Values.service.http.port) 443) (not .Values.service.http.publishNotReadyAddresses) -}}{{- fail "direct ACME requires Service port 443 and publishNotReadyAddresses" -}}{{- end -}}
+      {{- $publish := .Values.service.http.publishNotReadyAddresses -}}
+      {{- if $shared.enabled -}}{{- $publish = $shared.publishNotReadyAddresses -}}{{- end -}}
+      {{- if or (ne (int .Values.service.http.port) 443) (not $publish) -}}{{- fail "direct ACME requires Service port 443 and publishNotReadyAddresses" -}}{{- end -}}
       {{- if not (has (printf ":%v" $target) (default list $http.addresses)) -}}{{- fail "http.addresses must include the public TLS targetPort" -}}{{- end -}}
       {{- if and .Values.networkPolicy.enabled (not .Values.networkPolicy.httpPeers) -}}{{- fail "direct ACME requires networkPolicy.httpPeers for CA validation" -}}{{- end -}}
     {{- end -}}
