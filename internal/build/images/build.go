@@ -24,7 +24,7 @@ const (
 	ImageMinimal = "minimal"
 	ImageScratch = "scratch"
 
-	fromMinimalLinux   = "docker.io/library/alpine:latest@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc"
+	fromMinimalLinux   = "docker.io/library/alpine:latest@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e"
 	fromMinimalWindows = "mcr.microsoft.com/windows/nanoserver:ltsc2022@sha256:c977d4012a88237627951f917efb2e2f4098c952dd9d86b3423838bfa16e279b"
 )
 
