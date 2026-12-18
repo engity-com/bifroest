@@ -103,8 +103,8 @@ github.com/echocat/slf4g/native v1.9.1 h1:h8PAgJmPylNcJY95IZ9HIyBNhfXKubjJ2Fr0UA
 github.com/echocat/slf4g/native v1.9.1/go.mod h1:8X1MV6IEyNrnC8ZwQrzHQoKKRb4TY228we8PHmyk05E=
 github.com/emicklei/go-restful/v3 v3.13.0 h1:C4Bl2xDndpU6nJ4bc1jXd+uTmYPVUwkD6bFY/oTyCes=
 github.com/emicklei/go-restful/v3 v3.13.0/go.mod h1:6n3XBCmQQb25CM2LCACGz8ukIrRry+4bhvbpWn3mrbc=
-github.com/engity-com/ssh-server-go v0.6.0 h1:mxXpNdqS/CvscMkz+oy6onLxeW6Xssb7HImxdXBT7yc=
-github.com/engity-com/ssh-server-go v0.6.0/go.mod h1:nyyKvTiRWTiACxf6VqdiU6DjJSVJB3lt+e+TSAzAFr8=
+github.com/engity-com/ssh-server-go v0.6.1 h1:Ygs5q/syrt/WA6qawASQ4HZR5F2RdPfcEdNiuknMFXc=
+github.com/engity-com/ssh-server-go v0.6.1/go.mod h1:bN7xgjjcUR7OJywLwXFuNzIwCZRJiHUsoKErZAekP0I=
 github.com/evanphx/json-patch/v5 v5.9.11 h1:/8HVnzMq13/3x9TPvjG08wUGqBTmZBsCWzjTM0wiaDU=
 github.com/evanphx/json-patch/v5 v5.9.11/go.mod h1:3j+LviiESTElxA4p3EMKAB9HXj3/XEtnUf6OZxqIQTM=
 github.com/felixge/httpsnoop v1.1.0 h1:3YtUj32ZZkqZtt3sZZsClsymw/QDuVfpNhoA31zeORc=

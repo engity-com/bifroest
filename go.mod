@@ -27,7 +27,7 @@ require (
 	github.com/echocat/cli4g v0.4.0
 	github.com/echocat/slf4g v1.9.1
 	github.com/echocat/slf4g/native v1.9.1
-	github.com/engity-com/ssh-server-go v0.6.0
+	github.com/engity-com/ssh-server-go v0.6.1
 	github.com/felixge/httpsnoop v1.1.0
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/fxamacker/cbor/v2 v2.10.0
