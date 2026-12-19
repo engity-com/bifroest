@@ -29,6 +29,7 @@ import (
 	"github.com/engity-com/bifroest/pkg/session"
 	bssh "github.com/engity-com/bifroest/pkg/ssh"
 	"github.com/engity-com/bifroest/pkg/sys"
+	"github.com/engity-com/bifroest/pkg/template"
 )
 
 func TestRestrictedAuthorizedKeyEnforcesForcedCommand(t *testing.T) {
@@ -39,11 +40,19 @@ func TestRestrictedAuthorizedKeyEnforcesForcedCommand(t *testing.T) {
 
 	env := &authorizedKeysTestEnvironment{
 		run: func(task environment.Task) (int, error) {
+			allowed := task.(interface {
+				ForcedCommandClientVariableAllowed() configuration.ClientVariablePolicy
+			}).ForcedCommandClientVariableAllowed()
+			if value, known := allowed.StaticValue(); allowed.IsZero() || !known || value {
+				return -1, fmt.Errorf("explicit false forced command client environment policy was not preserved")
+			}
 			_, err := fmt.Fprintf(task.SshSession(), "%s|%s", task.SshSession().RawCommand(), findEnvironmentValue(task.SshSession().Environ(), "SSH_ORIGINAL_COMMAND"))
 			return 0, err
 		},
 	}
-	server := newAuthorizedKeysTestServer(t, `command="`+forcedCommand+`"`, env)
+	server := newAuthorizedKeysTestServerWithConfiguration(t, `command="`+forcedCommand+`"`, env, func(conf *configuration.Configuration) {
+		conf.Flows[0].Authorization.V.(*configuration.AuthorizationSimple).ForcedCommandClientVariableAllowed = configuration.NewClientVariablePolicy(template.BoolOf(false))
+	})
 	client := server.mustDial(t)
 	sshSession, err := client.NewSession()
 	require.NoError(t, err)

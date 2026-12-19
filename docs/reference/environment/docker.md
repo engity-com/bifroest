@@ -22,6 +22,17 @@ Has to be set to `docker` to enable the docker environment.
 {{% property name="variables" typeJSON="{\"title\":\"Environment Variables\",\"ref\":\"../data-type.md#environment-variables\"}" templateContext="../context/authorization.md" templateTitle="Authorization" %}}
 Defines environment variables for commands and shells in the container. They override image values and values received from the SSH client, `authorized_keys` and authorization. Bifröst-generated runtime variables take precedence.
 
+{{% property name="clientVariableAllowed" typeJSON="{\"title\":\"bool\"}" templateContext="../context/client-environment-variable.md" templateTitle="Client Environment Variable" defaultJSON="true" %}}
+Limits client-supplied variables for shell, command, and subsystem sessions (including SFTP).
+
+<h4 id="property-clientVariableAllowed-examples">Example</h4>
+
+Accept only terminal and locale preferences:
+
+```yaml
+clientVariableAllowed: "{{ eq .name `TERM` `COLORTERM` `NO_COLOR` `LANG` }}"
+```
+
 {{% property name="loginAllowed" typeJSON="{\"title\":\"bool\"}" templateContext="../context/authorization.md" templateTitle="Authorization" defaultJSON="true" %}}
 Has to be true (after being evaluated) that the user is allowed to use this environment.
 

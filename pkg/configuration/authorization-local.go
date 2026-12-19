@@ -19,10 +19,11 @@ var (
 
 type AuthorizationLocal struct {
 	UserCertificateAuthorityProperties `yaml:",inline"`
-	RemoteName                         template.String    `yaml:"remoteName,omitempty"`
-	AuthorizedKeys                     template.Strings   `yaml:"authorizedKeys,omitempty"`
-	Password                           PasswordProperties `yaml:"password,omitempty"`
-	PamService                         string             `yaml:"pamService,omitempty"`
+	RemoteName                         template.String      `yaml:"remoteName,omitempty"`
+	AuthorizedKeys                     template.Strings     `yaml:"authorizedKeys,omitempty"`
+	ForcedCommandClientVariableAllowed ClientVariablePolicy `yaml:"forcedCommandClientVariableAllowed,omitempty"`
+	Password                           PasswordProperties   `yaml:"password,omitempty"`
+	PamService                         string               `yaml:"pamService,omitempty"`
 }
 
 func (this *AuthorizationLocal) SetDefaults() error {
@@ -52,6 +53,9 @@ func (this *AuthorizationLocal) Validate() error {
 			return "remoteName", validatorFunc(func() error { return validateAuthorizationRemoteName(v.RemoteName) })
 		},
 		func(v *AuthorizationLocal) (string, validator) { return "authorizedKeys", &v.AuthorizedKeys },
+		func(v *AuthorizationLocal) (string, validator) {
+			return "forcedCommandClientVariableAllowed", &v.ForcedCommandClientVariableAllowed
+		},
 		func(v *AuthorizationLocal) (string, validator) { return "password", &v.Password },
 		noopValidate[AuthorizationLocal]("pamService"),
 	); err != nil {
@@ -91,10 +95,15 @@ func (this AuthorizationLocal) isEqualTo(other *AuthorizationLocal) bool {
 	return isEqual(&this.UserCertificateAuthorityProperties, &other.UserCertificateAuthorityProperties) &&
 		isEqual(&this.RemoteName, &other.RemoteName) &&
 		isEqual(&this.AuthorizedKeys, &other.AuthorizedKeys) &&
+		this.ForcedCommandClientVariableAllowed.isEqualTo(other.ForcedCommandClientVariableAllowed) &&
 		isEqual(&this.Password, &other.Password) &&
 		this.PamService == other.PamService
 }
 
 func (this AuthorizationLocal) Types() []string {
 	return []string{"local"}
+}
+
+func (this AuthorizationLocal) ForcedCommandClientVariablePolicy() ClientVariablePolicy {
+	return this.ForcedCommandClientVariableAllowed
 }

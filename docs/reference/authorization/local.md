@@ -47,6 +47,9 @@ An entry with the `cert-authority` option treats its key as a user certificate a
 
 User certificates must be current, signed by the selected CA, have the resolved `remoteName` as a principal, and contain no critical options. Missing `permit-pty`, `permit-port-forwarding`, or `permit-agent-forwarding` certificate extensions disable the corresponding capability. Authorized-key options can only restrict these capabilities further.
 
+{{% property name="forcedCommandClientVariableAllowed" typeJSON="{\"title\":\"bool\"}" templateContext="../context/client-environment-variable.md" templateTitle="Client Environment Variable" defaultJSON="\"{{ eq .name `TERM` `COLORTERM` `NO_COLOR` `LANG` }}\"" %}}
+Evaluated for each client variable when the authenticated public key is restricted by an [`authorized_keys` `command=` option](../data-type.md#authorized-keys-forced-command-client-environment).
+
 {{% property name="password" typeJSON="{\"title\":\"Password\",\"ref\":\"#password\"}" %}}
 See [below](#password).
 

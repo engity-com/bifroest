@@ -222,6 +222,7 @@ func TestConfigurationReferenceMarshalPreservesDeclarationAndSecrets(t *testing.
     type: simple
     principal: '{{ .authorization.entry.name }}'
     entries: [{name: alice, password: 'plain:secret-only-in-definition'}]
+    forcedCommandClientVariableAllowed: '{{ eq .name "LANG" }}'
 environments:
   shared:
     type: ssh
@@ -229,6 +230,7 @@ environments:
     user: alice
     acceptAllHostKeys: true
     variables: {TOKEN: secret-environment-only-in-definition}
+    clientVariableAllowed: '{{ eq .name "LANG" }}'
 auditlogs:
   z: {identityFile: z-key, directory: z-journal}
   a: {identityFile: a-key, directory: a-journal}
@@ -264,12 +266,23 @@ flows:
 	first, second := &conf.Flows[0], &conf.Flows[1]
 	require.NotSame(t, first.Authorization.V, second.Authorization.V)
 	require.NotSame(t, first.Environment.V, second.Environment.V)
+	firstSimple := first.Authorization.V.(*AuthorizationSimple)
+	const lang = `{{ eq .name "LANG" }}`
+	deny := NewClientVariablePolicy(template.BoolOf(false))
+	require.Equal(t, lang, firstSimple.ForcedCommandClientVariableAllowed.String())
+	firstSimple.ForcedCommandClientVariableAllowed = deny
+	require.Equal(t, lang, second.Authorization.V.(*AuthorizationSimple).ForcedCommandClientVariableAllowed.String())
+	require.Equal(t, lang, conf.Authorizations["shared"].V.(*AuthorizationSimple).ForcedCommandClientVariableAllowed.String())
 	first.Authorization.V.(*AuthorizationSimple).Entries[0].Name = "changed"
 	require.Equal(t, "alice", second.Authorization.V.(*AuthorizationSimple).Entries[0].Name)
 	require.Equal(t, "alice", conf.Authorizations["shared"].V.(*AuthorizationSimple).Entries[0].Name)
 	first.Environment.Variables["TOKEN"] = template.MustNewString("changed")
 	require.Equal(t, "secret-environment-only-in-definition", second.Environment.Variables["TOKEN"].String())
 	require.Equal(t, "secret-environment-only-in-definition", conf.Environments["shared"].Variables["TOKEN"].String())
+	require.Equal(t, lang, first.Environment.ClientVariableAllowed.String())
+	first.Environment.ClientVariableAllowed = deny
+	require.Equal(t, lang, second.Environment.ClientVariableAllowed.String())
+	require.Equal(t, lang, conf.Environments["shared"].ClientVariableAllowed.String())
 }
 
 func TestConfigurationProgrammaticReferencesAndDefaultChanges(t *testing.T) {

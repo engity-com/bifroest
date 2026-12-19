@@ -60,3 +60,62 @@ environment:
 		require.Len(t, restored.Environment.Variables, 1)
 	}
 }
+
+func TestForcedCommandClientEnvironmentYAML(t *testing.T) {
+	t.Run("simple", func(t *testing.T) {
+		testForcedCommandClientEnvironmentYAML(t, "type: simple\nentries: [{name: alice, password: 'plain:example'}]\n")
+	})
+	t.Run("unsupported authorization", func(t *testing.T) {
+		var auth Authorization
+		require.ErrorContains(t, yaml.Unmarshal([]byte("type: none\nforcedCommandClientVariableAllowed: false\n"), &auth), "forcedCommandClientVariableAllowed")
+	})
+}
+
+func testForcedCommandClientEnvironmentYAML(t *testing.T, base string) {
+	t.Helper()
+	policy := func(auth Authorization) ClientVariablePolicy {
+		return auth.V.(interface {
+			ForcedCommandClientVariablePolicy() ClientVariablePolicy
+		}).ForcedCommandClientVariablePolicy()
+	}
+	var defaults Authorization
+	require.NoError(t, yaml.Unmarshal([]byte(base), &defaults))
+	require.True(t, policy(defaults).IsZero())
+	for _, source := range []string{"null", "false", "true", "''", `'{{ eq .name "LANG" }}'`} {
+		t.Run(source, func(t *testing.T) {
+			var original, restored Authorization
+			require.NoError(t, yaml.Unmarshal([]byte(base+"forcedCommandClientVariableAllowed: "+source), &original))
+			require.Equal(t, source == "null", policy(original).IsZero())
+			require.Equal(t, source == "null", defaults.IsEqualTo(original))
+			encoded, err := yaml.Marshal(original)
+			require.NoError(t, err)
+			require.NoError(t, yaml.Unmarshal(encoded, &restored))
+			require.True(t, original.IsEqualTo(restored))
+		})
+	}
+	var invalid Authorization
+	require.Error(t, yaml.Unmarshal([]byte(base+"forcedCommandClientVariableAllowed: [TERM]"), &invalid))
+}
+
+func TestClientVariableAllowedYAML(t *testing.T) {
+	const base = "type: ssh\naddress: target.example.org:22\nuser: alice\nacceptAllHostKeys: true\n"
+	var defaults Environment
+	require.NoError(t, yaml.Unmarshal([]byte(base), &defaults))
+	require.True(t, defaults.ClientVariableAllowed.IsZero())
+	for _, source := range []string{"null", "false", "true", "''", `'{{ and (eq .name "LANG") (eq .value "C") }}'`} {
+		t.Run(source, func(t *testing.T) {
+			var original, restored Environment
+			require.NoError(t, yaml.Unmarshal([]byte(base+"clientVariableAllowed: "+source), &original))
+			require.Equal(t, source == "null", original.ClientVariableAllowed.IsZero())
+			require.Equal(t, source == "null", defaults.IsEqualTo(original))
+			encoded, err := yaml.Marshal(original)
+			require.NoError(t, err)
+			require.NoError(t, yaml.Unmarshal(encoded, &restored))
+			require.True(t, original.IsEqualTo(restored))
+		})
+	}
+	var invalid Environment
+	require.Error(t, yaml.Unmarshal([]byte(base+"clientVariableAllowed: [LANG]"), &invalid))
+	require.Error(t, yaml.Unmarshal([]byte(base+"clientVariableAllowed: '{{'"), &invalid))
+	require.ErrorContains(t, yaml.Unmarshal([]byte("type: dummy\nclientVariableAllowed: false"), &invalid), "clientVariableAllowed")
+}

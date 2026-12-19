@@ -9,9 +9,11 @@ import (
 
 	essh "github.com/engity-com/ssh-server-go"
 
+	"github.com/engity-com/bifroest/pkg/authorization"
 	"github.com/engity-com/bifroest/pkg/configuration"
 	bssh "github.com/engity-com/bifroest/pkg/ssh"
 	"github.com/engity-com/bifroest/pkg/sys"
+	"github.com/engity-com/bifroest/pkg/template"
 	"github.com/engity-com/bifroest/pkg/terminal"
 )
 
@@ -102,6 +104,18 @@ type environmentVariablesProvider interface {
 	EnvironmentVariables() configuration.EnvironmentVariables
 }
 
+type clientEnvironmentPolicyProvider interface {
+	ClientVariableAllowed() configuration.ClientVariablePolicy
+}
+
+type forcedCommandClientEnvironmentProvider interface {
+	ForcedCommandClientVariableAllowed() configuration.ClientVariablePolicy
+}
+
+var defaultForcedCommandClientVariableAllowed = configuration.NewClientVariablePolicy(
+	template.MustNewBool("{{ eq .name `TERM` `COLORTERM` `NO_COLOR` `LANG` }}"),
+)
+
 type layeredSshEnvironmentProvider interface {
 	ClientEnvironment() []string
 	AuthorizedKeyEnvironment() sys.EnvVars
@@ -117,15 +131,48 @@ func applyTaskEnvironment(environment *sys.EnvVars, targetOs sys.Os, task TaskCo
 		return err
 	}
 	defer release()
-	if provider, ok := stream.(layeredSshEnvironmentProvider); ok {
-		addEnvironmentEntries(environment, targetOs, provider.ClientEnvironment())
-		if err := addEnvironmentLayer(environment, targetOs, provider.AuthorizedKeyEnvironment()); err != nil {
+	var originalCommand string
+	var forced bool
+	if provider, ok := stream.(originalCommandProvider); ok {
+		originalCommand, forced = provider.OriginalCommand()
+	}
+	auth := task.Authorization()
+	policy := authorization.AuthorizedKeyPolicyOf(auth)
+	layered, isLayered := stream.(layeredSshEnvironmentProvider)
+	var client []string
+	if isLayered {
+		client = layered.ClientEnvironment()
+	} else {
+		client = stream.Environ()
+	}
+	if provider, ok := task.(clientEnvironmentPolicyProvider); ok {
+		if allowed := provider.ClientVariableAllowed(); !allowed.IsZero() {
+			client, err = filterClientEnvironment(targetOs, task, client, allowed)
+			if err != nil {
+				return fmt.Errorf("cannot evaluate clientVariableAllowed: %w", err)
+			}
+		}
+	}
+	if forced || (policy != nil && policy.ForcedCommand != nil) {
+		allowed := defaultForcedCommandClientVariableAllowed
+		if provider, ok := task.(forcedCommandClientEnvironmentProvider); ok {
+			if configured := provider.ForcedCommandClientVariableAllowed(); !configured.IsZero() {
+				allowed = configured
+			}
+		}
+		// The forced-command policy can only narrow what the environment permits.
+		client, err = filterClientEnvironment(targetOs, task, client, allowed)
+		if err != nil {
+			return fmt.Errorf("cannot evaluate forcedCommandClientVariableAllowed: %w", err)
+		}
+	}
+	addEnvironmentEntries(environment, targetOs, client)
+	if isLayered {
+		if err := addEnvironmentLayer(environment, targetOs, layered.AuthorizedKeyEnvironment()); err != nil {
 			return fmt.Errorf("cannot apply authorized-key environment variables: %w", err)
 		}
-	} else {
-		addEnvironmentEntries(environment, targetOs, stream.Environ())
 	}
-	if err := addEnvironmentLayer(environment, targetOs, task.Authorization().EnvVars()); err != nil {
+	if err := addEnvironmentLayer(environment, targetOs, auth.EnvVars()); err != nil {
 		return fmt.Errorf("cannot apply authorization environment variables: %w", err)
 	}
 	if provider, ok := task.(environmentVariablesProvider); ok {
@@ -137,12 +184,62 @@ func applyTaskEnvironment(environment *sys.EnvVars, targetOs sys.Os, task TaskCo
 			return fmt.Errorf("cannot apply environment variables: %w", err)
 		}
 	}
-	if provider, ok := stream.(originalCommandProvider); ok {
-		if value, present := provider.OriginalCommand(); present {
-			setReservedEnvironment(environment, targetOs, "SSH_ORIGINAL_COMMAND", value)
-		}
+	if forced {
+		setReservedEnvironment(environment, targetOs, "SSH_ORIGINAL_COMMAND", originalCommand)
 	}
 	return nil
+}
+
+// Only inspect the client layer, never variables set by server-side policy.
+func filterClientEnvironment(targetOs sys.Os, task TaskContext, entries []string, allowed configuration.ClientVariablePolicy) ([]string, error) {
+	static, known := allowed.StaticValue()
+	if known && !static {
+		return nil, nil
+	}
+	var result []string
+	for _, entry := range entries {
+		name, value, ok := strings.Cut(entry, "=")
+		if !ok || configuration.EnvironmentVariableName(name).Validate() != nil || strings.ContainsRune(value, 0) {
+			continue
+		}
+		accept := static
+		if !known {
+			if targetOs == sys.OsWindows {
+				name = strings.ToUpper(name)
+			}
+			var err error
+			accept, err = allowed.Render(clientVariableContext{TaskContext: task, name: name, value: value})
+			if err != nil {
+				return nil, err
+			}
+		}
+		if accept {
+			result = append(result, entry)
+		}
+	}
+	return result, nil
+}
+
+type clientVariableContext struct {
+	TaskContext
+	name, value string
+}
+
+func (this clientVariableContext) TemplateEvaluationParent() any { return this.TaskContext }
+
+func (this clientVariableContext) GetField(name string) (any, bool, error) {
+	switch name {
+	case "name":
+		return this.name, true, nil
+	case "value":
+		return this.value, true, nil
+	}
+	if parent, ok := this.TaskContext.(interface {
+		GetField(string) (any, bool, error)
+	}); ok {
+		return parent.GetField(name)
+	}
+	return nil, false, fmt.Errorf("unknown field %q", name)
 }
 
 func addEnvironmentEntries(environment *sys.EnvVars, targetOs sys.Os, values []string) {

@@ -45,6 +45,12 @@ Options not listed above are not supported. A key entry using an unsupported opt
 >  Environment variables can change how commands and shells behave. Only configure `environment=` values that you trust, especially variables such as `PATH`, shell startup variables, or dynamic-loader settings.
 >
 
+### Client environment for `command=` {#authorized-keys-forced-command-client-environment}
+
+By default, forced commands accept only `TERM`, `COLORTERM`, `NO_COLOR`, and `LANG` from the client environment (SSH or WebSocket). To change this, set `forcedCommandClientVariableAllowed` in the [`local`](authorization/local.md#property-forcedCommandClientVariableAllowed) or [`simple`](authorization/simple.md#property-forcedCommandClientVariableAllowed) authorization. Use `false` to accept none.
+
+The environment's `clientVariableAllowed` can further restrict which client variables are accepted. Server-set variables and `TERM` from PTY requests are unaffected.
+
 ### Examples {#examples}
 ```text
 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC80lm5FQbbyRUut6RwZJRbxTLO3W4f08ITDi9fA3+jx me@foo.tld

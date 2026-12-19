@@ -29,6 +29,9 @@ Same as [`trustedUserCAs`](#property-trustedUserCAs), but loaded from one file w
 {{% property name="entries" typeJSON="{\"title\":\"Array\",\"args\":[{\"title\":\"Entry\",\"ref\":\"#entry\"}]}" %}}
 Each entry will be inspected to check if a remote user should be authorized.
 
+{{% property name="forcedCommandClientVariableAllowed" typeJSON="{\"title\":\"bool\"}" templateContext="../context/client-environment-variable.md" templateTitle="Client Environment Variable" defaultJSON="\"{{ eq .name `TERM` `COLORTERM` `NO_COLOR` `LANG` }}\"" %}}
+Evaluated for each client variable when the authenticated public key is restricted by an [`authorized_keys` `command=` option](../data-type.md#authorized-keys-forced-command-client-environment).
+
 ## Entry {#entry}
 
 One of the following properties normally has to match in combination with [`name`](#entry-property-name):
