@@ -12,7 +12,7 @@ func (this *Configuration) resolveFlowReferences() error {
 		if environment.explicitNull {
 			return errors.Config.Newf("[flows][%d][environment] required but absent", index)
 		}
-		if environment.V == nil && !environment.Variables.IsZero() {
+		if environment.V == nil && (!environment.Variables.IsZero() || !environment.ClientVariableAllowed.IsZero()) {
 			return errors.Config.Newf("[flows][%d][environment] required but absent", index)
 		}
 		if environment.Reference != "" && environment.V != nil && !environment.resolved {

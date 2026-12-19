@@ -424,11 +424,36 @@ func (this *environmentTask) TaskType() environment.TaskType {
 }
 
 func (this *environmentContext) EnvironmentVariables() configuration.EnvironmentVariables {
+	if flow := this.configuredFlow(); flow != nil {
+		return flow.Environment.Variables
+	}
+	return nil
+}
+
+func (this *environmentContext) ClientVariableAllowed() configuration.ClientVariablePolicy {
+	if flow := this.configuredFlow(); flow != nil {
+		return flow.Environment.ClientVariableAllowed
+	}
+	return configuration.ClientVariablePolicy{}
+}
+
+func (this *environmentContext) ForcedCommandClientVariableAllowed() configuration.ClientVariablePolicy {
+	if flow := this.configuredFlow(); flow != nil {
+		if provider, ok := flow.Authorization.V.(interface {
+			ForcedCommandClientVariablePolicy() configuration.ClientVariablePolicy
+		}); ok {
+			return provider.ForcedCommandClientVariablePolicy()
+		}
+	}
+	return configuration.ClientVariablePolicy{}
+}
+
+func (this *environmentContext) configuredFlow() *configuration.Flow {
 	flowName := this.Authorization().Flow()
 	for i := range this.service.Configuration.Flows {
 		flow := &this.service.Configuration.Flows[i]
 		if flow.Name == flowName {
-			return flow.Environment.Variables
+			return flow
 		}
 	}
 	return nil

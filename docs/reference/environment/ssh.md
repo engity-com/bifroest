@@ -23,6 +23,17 @@ Has to be set to `ssh` to enable the SSH environment.
 {{% property name="variables" typeJSON="{\"title\":\"Environment Variables\",\"ref\":\"../data-type.md#environment-variables\"}" templateContext="../context/authorization.md" templateTitle="Authorization" %}}
 Defines environment variables sent to the target for commands, shells and SFTP. They override values received from the SSH client, `authorized_keys` and authorization. Bifröst-generated runtime variables take precedence. Variables are sent as best-effort SSH `env` requests; the target server decides which variables it accepts, commonly through OpenSSH `AcceptEnv`.
 
+{{% property name="clientVariableAllowed" typeJSON="{\"title\":\"bool\"}" templateContext="../context/client-environment-variable.md" templateTitle="Client Environment Variable" defaultJSON="true" %}}
+Limits which client-supplied variables Bifröst forwards to the target for shell, command, and subsystem sessions (including SFTP).
+
+<h4 id="property-clientVariableAllowed-examples">Example</h4>
+
+Forward only terminal and locale preferences. The target SSH server must still accept them:
+
+```yaml
+clientVariableAllowed: "{{ eq .name `TERM` `COLORTERM` `NO_COLOR` `LANG` }}"
+```
+
 {{% property name="address" typeJSON="{\"title\":\"string\"}" required=true templateContext="../context/authorization.md" templateTitle="Authorization" %}}
 Target SSH address. The port defaults to `22`. DNS names, IPv4 addresses and IPv6 addresses can omit it; an explicit IPv6 port uses `[address]:port` form.
 

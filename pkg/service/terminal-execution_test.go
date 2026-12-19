@@ -269,6 +269,12 @@ func TestNeutralServicePreservesForcedCommandAndPtyRestrictions(t *testing.T) {
 	var seenCommand, original string
 	svc, _, root := executionTestFixture(t, func(task environment.TerminalTask) (int, error) {
 		seenCommand = task.Terminal().RawCommand()
+		allowed := task.(interface {
+			ForcedCommandClientVariableAllowed() configuration.ClientVariablePolicy
+		}).ForcedCommandClientVariableAllowed()
+		if allowed.String() != `{{ eq .name "LC_TIME" }}` {
+			return -1, fmt.Errorf("forced command client environment override was not preserved")
+		}
 		provider := task.Terminal().(sessionOriginalCommand)
 		original, _ = provider.OriginalCommand()
 		layers := task.Terminal().(layeredSessionEnvironment)
@@ -276,6 +282,8 @@ func TestNeutralServicePreservesForcedCommandAndPtyRestrictions(t *testing.T) {
 			return -1, fmt.Errorf("key environment lost")
 		}
 		return 0, nil
+	}, func(conf *configuration.Configuration) {
+		conf.Flows[0].Authorization.V.(*configuration.AuthorizationSimple).ForcedCommandClientVariableAllowed = configuration.NewClientVariablePolicy(template.MustNewBool(`{{ eq .name "LC_TIME" }}`))
 	})
 	transport, auth := newExecutionTestLogin(t, svc, "requested")
 	forced := "forced"

@@ -107,6 +107,17 @@ A restricted S4U token is not a normal UAC split token; Windows may still report
 {{% property name="variables" typeJSON="{\"title\":\"Environment Variables\",\"ref\":\"../data-type.md#environment-variables\"}" heading="4" templateContext="../context/authorization-request.md" templateTitle="Authorization Request" %}}
 Variables for commands and shells. Bifröst-generated identity variables take precedence; names are case-insensitive on Windows.
 
+{{% property name="clientVariableAllowed" typeJSON="{\"title\":\"bool\"}" heading="4" templateContext="../context/client-environment-variable.md" templateTitle="Client Environment Variable" defaultJSON="true" %}}
+Limits client-supplied variables for shell, command, and subsystem sessions (including SFTP).
+
+<h5 id="property-clientVariableAllowed-examples">Example</h5>
+
+Accept only terminal and locale preferences:
+
+```yaml
+clientVariableAllowed: "{{ eq .name `TERM` `COLORTERM` `NO_COLOR` `LANG` }}"
+```
+
 {{% property name="banner" typeJSON="{\"title\":\"string\"}" heading="4" templateContext="../context/authorization-request.md" templateTitle="Authorization Request" defaultJSON="\"\"" %}}
 Text displayed on connection.
 

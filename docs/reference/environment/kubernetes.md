@@ -47,6 +47,17 @@ Has to be set to `kubernetes` to enable the Kubernetes environment.
 {{% property name="variables" typeJSON="{\"title\":\"Environment Variables\",\"ref\":\"../data-type.md#environment-variables\"}" templateContext="../context/authorization.md" templateTitle="Authorization" %}}
 Defines environment variables for commands and shells in the Pod. They override image values and values received from the SSH client, `authorized_keys` and authorization. Bifröst-generated runtime variables take precedence.
 
+{{% property name="clientVariableAllowed" typeJSON="{\"title\":\"bool\"}" templateContext="../context/client-environment-variable.md" templateTitle="Client Environment Variable" defaultJSON="true" %}}
+Limits client-supplied variables for shell, command, and subsystem sessions (including SFTP).
+
+<h4 id="property-clientVariableAllowed-examples">Example</h4>
+
+Accept only terminal and locale preferences:
+
+```yaml
+clientVariableAllowed: "{{ eq .name `TERM` `COLORTERM` `NO_COLOR` `LANG` }}"
+```
+
 {{% property name="config" typeJSON="{\"title\":\"Kubeconfig\",\"ref\":\"../data-type.md#kubeconfig\"}" templateContext="../context/core.md" templateTitle="Core" %}}
 Holds a [kubeconfig](https://kubernetes.io/docs/concepts/configuration/organize-cluster-access-kubeconfig/) (in YAML format) which defines the access to the desired Kubernetes cluster.
 

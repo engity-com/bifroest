@@ -99,6 +99,8 @@ User-supplied variables now use the following precedence, with later sources ove
 
 Previously, SSH-client and `authorized_keys` variables could override authorization variables. Check policies that rely on colliding names. For Windows targets, names are case-insensitive: conflicting spellings in a single authorization or configured-environment map are rejected; repeated SSH-client names overwrite each other. Bifröst may set its own execution variables afterward.
 
+Forced commands now receive only `TERM`, `COLORTERM`, `NO_COLOR`, and `LANG` from the client environment by default. To override this, set [`forcedCommandClientVariableAllowed`](../reference/data-type.md#authorized-keys-forced-command-client-environment) on the `local` or `simple` authorization.
+
 ### Docker and Kubernetes {#docker-and-kubernetes}
 
 #### Existing IMP sessions {#existing-imp-sessions}

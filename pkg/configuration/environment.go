@@ -9,8 +9,9 @@ import (
 )
 
 type Environment struct {
-	Variables EnvironmentVariables `yaml:"variables,omitempty" sensitive:"true"`
-	V         EnvironmentV         `yaml:"-"`
+	Variables             EnvironmentVariables `yaml:"variables,omitempty" sensitive:"true"`
+	ClientVariableAllowed ClientVariablePolicy `yaml:"clientVariableAllowed,omitempty"`
+	V                     EnvironmentV         `yaml:"-"`
 	// Reference is the configured definition name; V is the effective per-flow value.
 	Reference    string `yaml:"-"`
 	resolved     bool
@@ -71,11 +72,18 @@ func (this *Environment) Validate() error {
 	if err := this.Variables.Validate(); err != nil {
 		return configurationFieldError(this, "variables", err)
 	}
+	if err := this.ClientVariableAllowed.Validate(); err != nil {
+		return configurationFieldError(this, "clientVariableAllowed", err)
+	}
 	if v := this.V; v != nil {
-		if !this.Variables.IsZero() {
+		if !this.Variables.IsZero() || !this.ClientVariableAllowed.IsZero() {
 			support, ok := v.(EnvironmentVariablesAware)
 			if !ok || !support.SupportsEnvironmentVariables() {
-				return fmt.Errorf("[variables] not supported by environment type %q", v.Types()[0])
+				field := "variables"
+				if this.Variables.IsZero() {
+					field = "clientVariableAllowed"
+				}
+				return fmt.Errorf("[%s] not supported by environment type %q", field, v.Types()[0])
 			}
 		}
 		return v.Validate()
@@ -113,19 +121,21 @@ func (this *Environment) UnmarshalYAML(node *yaml.Node) error {
 	}
 
 	this.V = factory()
-	if err := rejectUnknownConfigurationFields(node, this.V, "type", "variables"); err != nil {
+	if err := rejectUnknownConfigurationFields(node, this.V, "type", "variables", "clientVariableAllowed"); err != nil {
 		return err
 	}
 	if err := node.Decode(this.V); err != nil {
 		return reportYamlRelatedErr(node, err)
 	}
 	var common struct {
-		Variables EnvironmentVariables `yaml:"variables,omitempty" sensitive:"true"`
+		Variables             EnvironmentVariables `yaml:"variables,omitempty" sensitive:"true"`
+		ClientVariableAllowed ClientVariablePolicy `yaml:"clientVariableAllowed,omitempty"`
 	}
 	if err := decodeConfigurationFields(node, &common); err != nil {
 		return reportYamlRelatedErr(node, err)
 	}
 	this.Variables = common.Variables
+	this.ClientVariableAllowed = common.ClientVariableAllowed
 
 	return this.Trim()
 }
@@ -159,6 +169,14 @@ func (this Environment) MarshalYAML() (any, error) {
 		result.Content = append(result.Content,
 			&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "variables"}, &variables)
 	}
+	if !this.ClientVariableAllowed.IsZero() {
+		var policy yaml.Node
+		if err := policy.Encode(this.ClientVariableAllowed); err != nil {
+			return nil, err
+		}
+		result.Content = append(result.Content,
+			&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "clientVariableAllowed"}, &policy)
+	}
 	return &result, nil
 }
 
@@ -180,7 +198,8 @@ func (this Environment) isEqualTo(other *Environment) bool {
 	if other == nil || this.explicitNull != other.explicitNull || this.Reference != other.Reference || (this.Reference == "" && this.resolved != other.resolved) {
 		return false
 	}
-	if !isEqual(&this.Variables, &other.Variables) {
+	if !isEqual(&this.Variables, &other.Variables) ||
+		!this.ClientVariableAllowed.isEqualTo(other.ClientVariableAllowed) {
 		return false
 	}
 	if other.V == nil {

@@ -16,6 +16,7 @@ type AuthorizationSimple struct {
 	UserCertificateAuthorityProperties `yaml:",inline"`
 	RemoteName                         template.String            `yaml:"remoteName,omitempty"`
 	Entries                            AuthorizationSimpleEntries `yaml:"entries,omitempty"`
+	ForcedCommandClientVariableAllowed ClientVariablePolicy       `yaml:"forcedCommandClientVariableAllowed,omitempty"`
 }
 
 func (this *AuthorizationSimple) SetDefaults() error {
@@ -41,6 +42,9 @@ func (this *AuthorizationSimple) Validate() error {
 			return "remoteName", validatorFunc(func() error { return validateAuthorizationRemoteName(v.RemoteName) })
 		},
 		func(v *AuthorizationSimple) (string, validator) { return "entries", &v.Entries },
+		func(v *AuthorizationSimple) (string, validator) {
+			return "forcedCommandClientVariableAllowed", &v.ForcedCommandClientVariableAllowed
+		},
 	)
 }
 
@@ -71,7 +75,8 @@ func (this AuthorizationSimple) IsEqualTo(other any) bool {
 func (this AuthorizationSimple) isEqualTo(other *AuthorizationSimple) bool {
 	return isEqual(&this.UserCertificateAuthorityProperties, &other.UserCertificateAuthorityProperties) &&
 		isEqual(&this.RemoteName, &other.RemoteName) &&
-		isEqual(&this.Entries, &other.Entries)
+		isEqual(&this.Entries, &other.Entries) &&
+		this.ForcedCommandClientVariableAllowed.isEqualTo(other.ForcedCommandClientVariableAllowed)
 }
 
 func (this AuthorizationSimple) Types() []string {
@@ -80,4 +85,8 @@ func (this AuthorizationSimple) Types() []string {
 
 func (this AuthorizationSimple) FeatureFlags() []string {
 	return []string{"simple"}
+}
+
+func (this AuthorizationSimple) ForcedCommandClientVariablePolicy() ClientVariablePolicy {
+	return this.ForcedCommandClientVariableAllowed
 }
