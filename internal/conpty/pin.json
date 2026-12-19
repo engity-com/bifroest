@@ -1,18 +1,18 @@
 {
-  "version": "1.25.261109001",
-  "packageSHA256": "3d77f535df848e44225c2a8912ac844fecb23f3057732b639f3034b587496f09",
+  "version": "1.25.261218001",
+  "packageSHA256": "86e2d70f26646b6d717471d31d3c66651de9c2d96fd3e893a798e1682c9054ed",
   "payloads": [
     {
       "arch": "386",
-      "sha256": "914c7eb6840a5cb477e5f2fdd26610ba4272803b96866123cb87e21a8a2366cd"
+      "sha256": "388804c16cfacf1404f18098bf7757a00df79ccb6d9215b3d04fd5b7dbd58b61"
     },
     {
       "arch": "amd64",
-      "sha256": "e971856f89748dc3b458125e9afdd79b5e9574a7c937676116d3cbbd3b71f492"
+      "sha256": "0942fb3251d93a0da10fdb14a67addd841ed884fa2e3198edebcf11a226d6a12"
     },
     {
       "arch": "arm64",
-      "sha256": "3608cef830a1c4fbbf3981594ad3f64ebe2df6db98fe43a48a4ca7d2875d8959"
+      "sha256": "d062c80c15ac6ddf588e87ea0a1c7932b2105d59645c3b7459a24ea8d7236eba"
     }
   ]
 }
