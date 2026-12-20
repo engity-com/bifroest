@@ -11,7 +11,7 @@ Install these tools for the **build host** and make them available on `PATH` bef
 * [Go](https://go.dev/dl/) `1.27.5`.
 <!-- --8<-- [end:requirement-go] -->
 <!-- --8<-- [start:requirement-bun] -->
-* [Bun](https://bun.sh/docs/installation) `1.4.5` — complete bundle only.
+* [Bun](https://bun.sh/docs/installation) `1.5.0` — complete bundle only.
 <!-- --8<-- [end:requirement-bun] -->
 
 <!-- --8<-- [start:offline-tools] -->
