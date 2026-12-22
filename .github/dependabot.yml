@@ -13,6 +13,12 @@ updates:
     directory: "/"
     schedule:
       interval: "daily"
+    groups:
+      kubernetes:
+        patterns:
+          - "k8s.io/api"
+          - "k8s.io/apimachinery"
+          - "k8s.io/client-go"
 
   - package-ecosystem: "pip"
     directory: "/docs"
