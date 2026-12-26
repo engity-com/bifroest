@@ -267,6 +267,56 @@ func goComponents(ctx context.Context, root, vendor, stage string, env []string)
 	return components, files, nil
 }
 
+// Bun writes a single platform value as a string and multiple values as an array.
+type bunLockSelector []string
+
+func (selector *bunLockSelector) UnmarshalJSON(raw []byte) error {
+	if len(raw) > 0 && raw[0] == '"' {
+		var value string
+		if err := json.Unmarshal(raw, &value); err != nil {
+			return err
+		}
+		*selector = nil
+		if value != "" {
+			*selector = bunLockSelector{value}
+		}
+		return nil
+	}
+	return json.Unmarshal(raw, (*[]string)(selector))
+}
+
+func parseBunLockPackages(lockJSON []byte, platform string) (map[string]string, map[string]bunLockSelector, error) {
+	var lock struct {
+		Packages map[string][]json.RawMessage `json:"packages"`
+	}
+	if err := json.Unmarshal(lockJSON, &lock); err != nil {
+		return nil, nil, err
+	}
+	locked := map[string]string{}
+	expectedNative := map[string]bunLockSelector{}
+	for _, entry := range lock.Packages {
+		if len(entry) != 4 {
+			return nil, nil, fmt.Errorf("unsupported Bun lockfile package")
+		}
+		var identity, integrity string
+		if err := json.Unmarshal(entry[0], &identity); err != nil {
+			return nil, nil, err
+		}
+		if err := json.Unmarshal(entry[3], &integrity); err != nil {
+			return nil, nil, err
+		}
+		locked[identity] = integrity
+		var metadata struct{ OS, CPU bunLockSelector }
+		if err := json.Unmarshal(entry[2], &metadata); err != nil {
+			return nil, nil, fmt.Errorf("decode Bun lockfile platform selectors for %s: %w", identity, err)
+		}
+		if slices.Contains(metadata.OS, platform) && len(metadata.CPU) > 0 {
+			expectedNative[identity] = metadata.CPU
+		}
+	}
+	return locked, expectedNative, nil
+}
+
 func frontendComponents(ctx context.Context, root, stage, cache, platform string, env []string) ([]sourcebundle.Component, []inputFile, error) {
 	work := filepath.Join(stage, "frontend-"+platform)
 	for _, name := range []string{"package.json", "bun.lock", "bunfig.toml"} {
@@ -301,33 +351,9 @@ func frontendComponents(ctx context.Context, root, stage, cache, platform string
 	if err != nil {
 		return nil, nil, err
 	}
-	var lock struct {
-		Packages map[string][]json.RawMessage `json:"packages"`
-	}
-	if err := json.Unmarshal(lockJSON, &lock); err != nil {
+	locked, expectedNative, err := parseBunLockPackages(lockJSON, platform)
+	if err != nil {
 		return nil, nil, err
-	}
-	locked := map[string]string{}
-	expectedNative := map[string]string{}
-	for _, entry := range lock.Packages {
-		if len(entry) != 4 {
-			return nil, nil, fmt.Errorf("unsupported Bun lockfile package")
-		}
-		var identity, integrity string
-		if err := json.Unmarshal(entry[0], &identity); err != nil {
-			return nil, nil, err
-		}
-		if err := json.Unmarshal(entry[3], &integrity); err != nil {
-			return nil, nil, err
-		}
-		locked[identity] = integrity
-		var metadata struct{ OS, CPU string }
-		if err := json.Unmarshal(entry[2], &metadata); err != nil {
-			return nil, nil, err
-		}
-		if metadata.OS == platform && metadata.CPU != "" {
-			expectedNative[identity] = metadata.CPU
-		}
 	}
 	var files = []inputFile{{packName, pack}}
 	var components []sourcebundle.Component
@@ -374,7 +400,7 @@ func frontendComponents(ctx context.Context, root, stage, cache, platform string
 		if seen[identity] {
 			continue
 		}
-		if cpu := expectedNative[key]; cpu == "x64" || cpu == "arm64" {
+		if cpus := expectedNative[key]; slices.Contains(cpus, "x64") || slices.Contains(cpus, "arm64") {
 			return nil, nil, fmt.Errorf("required native Bun host package %s is missing from the prepared install", key)
 		}
 		fmt.Fprintf(os.Stderr, "Retaining locked native variant omitted by Bun's CPU selector: %s\n", key)

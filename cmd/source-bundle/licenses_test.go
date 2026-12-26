@@ -1,11 +1,54 @@
 package main
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
+
+func TestParseBunLockPackagesPlatformSelectors(t *testing.T) {
+	lock := []byte(`{"packages":{
+		"napi-windows-process-start-time": ["napi-windows-process-start-time@0.1.0", "", {"os":"win32","cpu":["x64","arm64"]}, "sha512-windows"],
+		"single": ["single@1", "", {"os":"linux","cpu":"arm64"}, "sha512-single"],
+		"shared": ["shared@1", "", {"os":["linux","darwin"],"cpu":"x64"}, "sha512-shared"],
+		"unrestricted": ["unrestricted@1", "", {}, "sha512-unrestricted"]
+	}}`)
+	wantLocked := map[string]string{
+		"napi-windows-process-start-time@0.1.0": "sha512-windows",
+		"single@1":                              "sha512-single",
+		"shared@1":                              "sha512-shared",
+		"unrestricted@1":                        "sha512-unrestricted",
+	}
+	for platform, wantNative := range map[string]map[string]bunLockSelector{
+		"linux":  {"single@1": {"arm64"}, "shared@1": {"x64"}},
+		"darwin": {"shared@1": {"x64"}},
+		"win32":  {"napi-windows-process-start-time@0.1.0": {"x64", "arm64"}},
+	} {
+		t.Run(platform, func(t *testing.T) {
+			locked, native, err := parseBunLockPackages(lock, platform)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !maps.Equal(locked, wantLocked) {
+				t.Fatalf("locked packages = %v, want %v", locked, wantLocked)
+			}
+			if !maps.EqualFunc(native, wantNative, slices.Equal) {
+				t.Fatalf("native packages = %v, want %v", native, wantNative)
+			}
+		})
+	}
+}
+
+func TestParseBunLockPackagesRejectsMalformedSelector(t *testing.T) {
+	lock := []byte(`{"packages":{"bad":["bad@1","",{"os":"linux","cpu":["x64",42]},"sha512-bad"]}}`)
+	_, _, err := parseBunLockPackages(lock, "linux")
+	if err == nil || !strings.Contains(err.Error(), "bad@1") {
+		t.Fatalf("expected a selector error identifying bad@1, got %v", err)
+	}
+}
 
 func TestNestedFixtureLicenseCannotStandInForPackageLicense(t *testing.T) {
 	root, pkg := t.TempDir(), t.TempDir()
