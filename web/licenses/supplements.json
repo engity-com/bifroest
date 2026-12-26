@@ -1,10 +1,10 @@
 {
-  "@rolldown/binding-*@1.2.15": {
+  "@rolldown/binding-*@1.5.1": {
     "license": "MIT",
-    "file": "rolldown-1.2.15-licenses.txt",
-    "sha256": "8e0f8595e1c676045c7182175ff8078ad3f4b4e50a0570d6510d2be8814aa93f",
-    "source": "https://github.com/rolldown/rolldown/tree/v1.2.15",
-    "note": "Original LICENSE from the locked rolldown@1.2.15 npm package and THIRD-PARTY-LICENSE from the matching source tag. Native binding packages declare MIT but omit the text. Applies only to this version's locked native bindings, not a source-to-binary attestation."
+    "file": "rolldown-1.5.1-licenses.txt",
+    "sha256": "e48c828217bd82cf25c1cb5a5facb6aabcbdad8f0668348e71b05192cc7eab08",
+    "source": "https://github.com/rolldown/rolldown/tree/c2591e1ce0bcc1ec828fbdbbba338429e0c7b2c7",
+    "note": "Original LICENSE and THIRD-PARTY-LICENSE from the locked rolldown@1.5.1 npm package, both byte-identical to the files at the matching v1.5.1 source commit. Applies only to this version's locked bindings that omit the text, not a source-to-binary attestation."
   },
   "sirv@3.0.2": {
     "license": "MIT",
