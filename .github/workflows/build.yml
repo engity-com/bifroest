@@ -419,6 +419,10 @@ jobs:
       contents: read
     strategy:
       fail-fast: false
+      # For other runs, use GitHub's matrix size limit so there is no extra cap.
+      max-parallel: &dependabot-max-parallel >-
+        ${{ github.event_name == 'pull_request' &&
+            github.event.pull_request.user.login == 'dependabot[bot]' && 2 || 256 }}
       matrix:
         shard: ["1/3", "2/3", "3/3"]
     env:
@@ -1072,6 +1076,7 @@ jobs:
       contents: read
       packages: read
     strategy:
+      max-parallel: *dependabot-max-parallel
       matrix: ${{ fromJSON(inputs.binary_container_matrix) }}
     runs-on: ${{ matrix.runner }}
     container:

@@ -16,9 +16,15 @@ permissions:
   pull-requests: read
 
 concurrency:
-  # Keep non-PR runs independent, including while pending.
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # Dependabot shares a queue with CI, CodeQL, and Nano Server.
+  group: >-
+    ${{ github.event_name == 'pull_request' &&
+        github.event.pull_request.user.login == 'dependabot[bot]' &&
+        'bifroest-dependabot-pr' ||
+        format('{0}-{1}-{2}', github.workflow, github.event_name,
+               github.event.pull_request.number || github.run_id) }}
+  queue: max
+  cancel-in-progress: false
 
 env:
   BIFROEST_BUNDLE_PROFILE: frontend
