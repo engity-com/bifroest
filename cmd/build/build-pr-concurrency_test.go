@@ -12,6 +12,7 @@ import (
 type prConcurrencyGroup struct {
 	Group            string `yaml:"group"`
 	CancelInProgress string `yaml:"cancel-in-progress"`
+	Queue            string `yaml:"queue"`
 }
 
 type prConcurrencyWorkflow struct {
@@ -21,6 +22,9 @@ type prConcurrencyWorkflow struct {
 	Jobs        map[string]struct {
 		Uses        string              `yaml:"uses"`
 		Concurrency *prConcurrencyGroup `yaml:"concurrency"`
+		Strategy    struct {
+			MaxParallel string `yaml:"max-parallel"`
+		} `yaml:"strategy"`
 	} `yaml:"jobs"`
 }
 
@@ -34,7 +38,9 @@ func readPRConcurrencyWorkflow(t *testing.T, file string) prConcurrencyWorkflow 
 }
 
 // These structured configuration guards do not execute GitHub's scheduler.
-func TestPRWorkflowConcurrencyCancelsOnlySamePRAndWorkflow(t *testing.T) {
+func TestPRWorkflowsShareDependabotQueue(t *testing.T) {
+	const group = "${{ github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]' && " +
+		"'bifroest-dependabot-pr' || format('{0}-{1}-{2}', github.workflow, github.event_name, github.event.pull_request.number || github.run_id) }}"
 	names := map[string]bool{}
 	for _, test := range []struct {
 		file   string
@@ -61,19 +67,31 @@ func TestPRWorkflowConcurrencyCancelsOnlySamePRAndWorkflow(t *testing.T) {
 			if test.file == "codeql.yml" {
 				require.Empty(t, trigger.Types, "CodeQL keeps the default PR events, including synchronize")
 			} else {
-				require.Contains(t, trigger.Types, "synchronize", "new PR commits must supersede older runs")
+				require.Contains(t, trigger.Types, "synchronize", "new PR commits must still be checked")
 			}
-			require.NotNil(t, workflow.Concurrency, "cancel the entire stale run, not individual matrix jobs")
-			group := "${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}"
+			require.NotNil(t, workflow.Concurrency, "wait before the workflow schedules any jobs")
 			if test.file == "ci.yml" {
 				require.NotContains(t, trigger.Types, "labeled", "ordinary labels must not create skipped CI runs")
 			}
 			require.Equal(t,
 				group,
-				workflow.Concurrency.Group,
-				"PR numbers separate forks; workflow/event namespaces prevent collisions; unrelated label events and non-PR runs must not supersede pending PR builds")
-			require.Equal(t, "${{ github.event_name == 'pull_request' }}", workflow.Concurrency.CancelInProgress,
-				"only PR runs may cancel an in-progress run")
+				strings.Join(strings.Fields(workflow.Concurrency.Group), " "),
+				"use the same queue for Dependabot PRs only, without serializing unrelated PRs and non-PR runs")
+			require.Equal(t, "max", workflow.Concurrency.Queue, "retain all waiting runs up to the GitHub queue limit")
+			require.Equal(t, "false", workflow.Concurrency.CancelInProgress, "older runs finish before newer runs start")
+		})
+	}
+}
+
+func TestDependabotBuildMatrixLimits(t *testing.T) {
+	build := readPRConcurrencyWorkflow(t, "build.yml")
+	const limit = "${{ github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]' && 2 || 256 }}"
+	for _, name := range []string{"test-browser", "binary-container"} {
+		t.Run(name, func(t *testing.T) {
+			job, exists := build.Jobs[name]
+			require.True(t, exists)
+			require.Equal(t, limit, strings.Join(strings.Fields(job.Strategy.MaxParallel), " "),
+				"limit only Dependabot PRs, not normal PRs or release builds")
 		})
 	}
 }
