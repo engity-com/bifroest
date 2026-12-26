@@ -10,7 +10,9 @@ Bifröst periodically removes expired sessions and resources that are no longer 
 
 ## Cleanup guarantees {#cleanup-guarantees}
 
-Cleanup requires a known runtime owner. Session storage is deleted only after the session, environment, and authorization were disposed successfully through that owner. Transient or unknown errors retain the session for a later retry. Permanently unusable local authorization tokens can be removed during an audited disposal.
+Full session cleanup requires a known runtime owner. Session storage is deleted only after the session, environment, and authorization were disposed successfully through that owner. Transient or unknown errors retain the session for a later retry. Permanently unusable local authorization tokens can be removed during an audited disposal.
+
+After a gateway restart, a [Kubernetes creation receipt](environment/kubernetes.md#pod-cleanup-after-restart) permits cleanup of just the recorded Pod when its session expires. This does not restore access, transfer the session to a new owner or authorize deletion of the session record.
 
 Unscoped orphan scans are disabled because flow labels, missing session IDs and terminal Pod state do not prove ownership. `cleanOrphan` does not override this boundary. Sessions without proven ownership or with mismatched ownership remain preserved for operator review; see the [restart and upgrade contract](../setup/upgrade.md#existing-sessions-no-import).
 

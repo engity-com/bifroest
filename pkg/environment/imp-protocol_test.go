@@ -583,7 +583,7 @@ func TestImpProtocolProvisioningMetadata(t *testing.T) {
 	kubeConf.Name = template.MustNewString("test-pod")
 	clientSet := fake.NewSimpleClientset()
 	kubeRepo := &KubernetesRepository{flow: "test", conf: kubeConf, client: &protocolKubernetesClient{clientSet: clientSet}, alternatives: &protocolTestAlternatives{}, imp: i}
-	pod, _, err := kubeRepo.resolvePodConfig(req, sess)
+	pod, _, _, err := kubeRepo.resolvePodConfig(req, sess)
 	require.NoError(t, err)
 	require.Equal(t, "2", pod.Annotations[KubernetesAnnotationImpProtocolRevision])
 	require.Equal(t, executionLifecycleCapability, pod.Annotations[KubernetesAnnotationExecutionLifecycle])
@@ -624,7 +624,7 @@ func TestKubernetesServiceAccountTokenAutomountIsOptional(t *testing.T) {
 				imp:          &protocolTestImp{key: key},
 			}
 
-			pod, _, err := repo.resolvePodConfig(req, sess)
+			pod, _, _, err := repo.resolvePodConfig(req, sess)
 			require.NoError(t, err)
 			require.NotNil(t, pod.Spec.AutomountServiceAccountToken)
 			require.Equal(t, *tc.expected, *pod.Spec.AutomountServiceAccountToken)

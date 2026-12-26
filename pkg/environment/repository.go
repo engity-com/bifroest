@@ -76,6 +76,9 @@ type ResourceIdentity struct {
 // FindOpts adds some more hints what should happen when find methods of
 // Repository are executed.
 type FindOpts struct {
+	// ForDisposal allows a provider to skip opening a live connection.
+	ForDisposal bool
+
 	// ExpectedResource prevents cleanup or reuse if the inspected resource was replaced.
 	ExpectedResource *ResourceIdentity
 

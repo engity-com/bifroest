@@ -38,7 +38,9 @@ Before upgrading:
 
 Sessions created by the upgraded service can be reused after a restart only when their immutable ownership matches the accepted runtime state. Credential, identity, account and target checks still apply. Changed or unproven ownership denies reuse without assigning cleanup to a new provider.
 
-The current restart proof supports `dummy` and `management` environments with `none`, inline `simple`, or OIDC authorization. OIDC also compares resolved client settings and discovery metadata. External environment providers, `local`/`htpasswd` authorization and file-backed `simple` credentials or user CAs currently require a new session after every process restart, even if their configuration text is unchanged. Their old resources are not automatically reconciled through the new provider.
+The current restart proof supports `dummy` and `management` environments with `none`, inline `simple`, or OIDC authorization. OIDC also compares resolved client settings and discovery metadata. External environment providers, `local`/`htpasswd` authorization and file-backed `simple` credentials or user CAs currently require a new session after every process restart, even if their configuration text is unchanged.
+
+For [Kubernetes Pods with a creation receipt](../reference/environment/kubernetes.md#pod-cleanup-after-restart), housekeeping can remove the exact Pod after expiry without restoring session access. Pods created before the gateway stored these receipts require manual reconciliation. An upgrade cannot establish their identity retroactively.
 
 Keep the private `.<storage-name>.bifroest-runtime-key` and `.<storage-name>.bifroest-runtime-state` files beside the resolved storage directory in a consistent, stopped backup. Session ownership (`ro`) and revocation (`rr`) records are part of session storage; these files contain no additional provider configuration copies. Protect the comparison key like other credentials.
 

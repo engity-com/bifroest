@@ -275,6 +275,14 @@ On Linux, reverse TCP ports 1-1023 require a target user with UID 0 (for example
 {{% property name="cleanOrphan" typeJSON="{\"title\":\"bool\"}" templateContext="../context/container.md" templateTitle="Container" defaultJSON="true" %}}
 Unscoped automatic orphan scans are currently disabled by the service: flow/session labels and terminal Pod state alone do not prove runtime ownership, particularly after configuration changes or a restart. `cleanOrphan` does not authorize removing another instance's or an unassigned session's Pod. Cleanup through a known session owner remains active. Verify and reconcile truly orphaned Pods manually.
 
+## Pod cleanup after restart {#pod-cleanup-after-restart}
+
+When Kubernetes creates a Pod, Bifröst stores a fingerprint of the API server address, namespace UID, Pod namespace, name, UID, flow and session ID. No kubeconfig or credentials are copied. The gateway uses the flow's Kubernetes client for both local and remote clusters.
+
+After a gateway restart, access requires a new session. Once the old session expires, housekeeping can still delete its recorded Pod if the flow has not been removed and recreated, the backend matches, and the Pod UID and labels still match. An image update alone does not prevent cleanup. The delete request checks both UID and resource version. A failed request retains the receipt for retry.
+
+If the target changed or a Pod was created without a receipt, verify ownership and reconcile it manually. Labels alone are insufficient.
+
 ## Execution lifecycle and upgrades {#execution-lifecycle-and-upgrades}
 
 Pods created by the current version carry the annotations `org.engity.bifroest/execution-lifecycle=execution-id-v1` and `org.engity.bifroest/imp-protocol-revision=2`. These declare the execution-lifecycle and IMP protocol revisions assigned when the Pod was created; they do not verify the actual IMP binary, whether it is running or whether an execution is reachable. Bifröst uses a unique execution ID to route signals and exit statuses to the correct command and supervises the command's process tree inside the Pod.

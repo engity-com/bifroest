@@ -34,6 +34,8 @@ type kubernetes struct {
 	namespace          string
 	uid                types.UID
 	sessionId          session.Id
+	cleanupSession     session.Session
+	expected           *v1.Pod
 	protocolRevision   uint32
 	executionLifecycle string
 
@@ -183,9 +185,18 @@ func (this *kubernetes) Dispose(ctx context.Context) (_ bool, rErr error) {
 	defer this.repository.sessionIdMutex.Lock(this.sessionId)()
 	defer common.KeepError(&rErr, this.closeGuarded)
 
-	ok, err := this.repository.removePod(ctx, this.namespace, this.name, nil, this.uid)
+	if this.cleanupSession != nil {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, this.repository.conf.RemoveTimeout)
+		defer cancel()
+	}
+	ok, err := this.repository.removePodChecked(ctx, this.namespace, this.name, nil, this.expected, this.uid)
 	if err != nil {
 		return fail(err)
+	}
+	if this.cleanupSession != nil {
+		this.repository.activeInstances.Delete(this.sessionId)
+		return ok, this.cleanupSession.SetEnvironmentToken(ctx, nil)
 	}
 	this.repository.activeInstances.CompareAndDelete(this.sessionId, this)
 

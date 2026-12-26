@@ -326,16 +326,64 @@ func (this *houseKeeper) inspectSession(ctx context.Context, sess session.Sessio
 		if ctx.Err() != nil {
 			return false, ctx.Err()
 		}
-		this.monitoringProblem(sess.Flow())
 		if !this.knownFlow(sess.Flow()) {
+			this.monitoringProblem(sess.Flow())
 			return this.inspectOrphanedSession(ctx, sess)
 		}
+		if goerrors.Is(err, session.ErrNoSuchSession) && this.service.runtime.persistence != nil {
+			if err = this.disposeDetachedEnvironment(ctx, sess); err == nil {
+				return true, nil
+			}
+		}
+		this.monitoringProblem(sess.Flow())
 		this.logger().With("session", sess).WithError(err).Warn("cannot resolve session runtime owner; preserving session")
 		return true, nil
 	}
 	defer release()
 	inspector := &houseKeeper{service: owner, orphanedFlows: this.orphanedFlows, monitoringProblems: this.monitoringProblems}
 	return inspector.inspectOwnedSession(ctx, current)
+}
+
+// After restart a provider may prove ownership of one resource without
+// acquiring the session, its credentials or any right to resume access.
+func (this *houseKeeper) disposeDetachedEnvironment(ctx context.Context, sess session.Session) error {
+	provider, ok := sess.(session.RuntimeOwnershipSession)
+	if !ok {
+		return session.ErrRuntimeOwnershipUnavailable
+	}
+	owner, err := provider.RuntimeOwnership(ctx)
+	if err != nil {
+		return err
+	}
+	selection, release, err := this.service.runtime.selectCurrent()
+	if err != nil {
+		return err
+	}
+	defer release()
+	flow := selection.generation.ownership.Flows[sess.Flow()]
+	if owner == nil || owner.Incarnation != flow.Incarnation || owner.Owner == flow.Owner || this.service.runtime.sessionOwner(sess) != nil {
+		return session.ErrRuntimeOwnershipUnavailable
+	}
+	view, err := this.service.resources.generationService(selection.generation)
+	if err != nil {
+		return err
+	}
+	resolver, ok := view.environments.(interface {
+		SupportsDetachedCleanup(configuration.FlowName) bool
+	})
+	if !ok || !resolver.SupportsDetachedCleanup(sess.Flow()) {
+		return session.ErrRuntimeOwnershipUnavailable
+	}
+	if expired, err := session.IsExpired(ctx, sess); err != nil || !expired {
+		return err
+	}
+	if raw, err := sess.EnvironmentToken(ctx); err != nil || len(raw) == 0 {
+		return err
+	}
+	_, actionErr, auditErr := view.houseKeeper.auditSessionAction(ctx, sess, audit.EventNameHousekeepingSessionDisposeStarted, audit.EventNameHousekeepingSessionDisposeCompleted, audit.EventReasonExpired, func() (bool, error) {
+		return view.houseKeeper.disposeEnvironment(ctx, this.logger(), sess, nil)
+	})
+	return goerrors.Join(actionErr, auditErr)
 }
 
 func (this *houseKeeper) inspectOrphanedSession(ctx context.Context, sess session.Session) (bool, error) {
@@ -611,6 +659,7 @@ func (this *houseKeeper) disposeEnvironment(ctx context.Context, logger log.Logg
 	}
 
 	env, err := this.service.environments.FindBySession(ctx, sess, &environment.FindOpts{
+		ForDisposal:        true,
 		AutoCleanUpAllowed: common.P(true),
 		ExpectedResource:   expected,
 		Logger:             logger,

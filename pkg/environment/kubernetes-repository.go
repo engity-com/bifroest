@@ -1,7 +1,9 @@
 package environment
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -13,7 +15,6 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/containerd/errdefs"
 	"github.com/echocat/slf4g"
 	"github.com/echocat/slf4g/level"
 	essh "github.com/engity-com/ssh-server-go"
@@ -191,7 +192,7 @@ func (this *KubernetesRepository) createPodBy(req Request, sess session.Session)
 
 	success := false
 
-	config, managedSecretName, err := this.resolvePodConfig(req, sess)
+	config, managedSecretName, namespaceUID, err := this.resolvePodConfig(req, sess)
 	if err != nil {
 		return fail(err)
 	}
@@ -231,7 +232,7 @@ func (this *KubernetesRepository) createPodBy(req Request, sess session.Session)
 	}
 	defer func() {
 		if !success {
-			if err := this.deletePod(req.Context(), config); err != nil {
+			if err := this.deletePod(req.Context(), created); err != nil {
 				req.Connection().Logger().WithError(err).
 					With("namespace", config.Namespace).
 					With("name", config.Name).
@@ -240,6 +241,14 @@ func (this *KubernetesRepository) createPodBy(req Request, sess session.Session)
 		}
 	}()
 	created.TypeMeta = config.TypeMeta
+	// Only the Create response proves which Pod this session provisioned. Save
+	// it before waiting for readiness, including for remote clusters.
+	if created.UID == "" || namespaceUID == "" || created.Labels[KubernetesLabelFlow] != this.flow.String() || created.Labels[KubernetesLabelSessionId] != sess.Id().String() {
+		return failf(errors.System, "cannot verify created pod identity")
+	}
+	if err := sess.SetEnvironmentToken(req.Context(), this.podToken(created, namespaceUID)); err != nil {
+		return fail(err)
+	}
 
 	if managedSecretName != "" {
 		if err := this.addOwnerReferenceToPullSecret(req.Context(), managedSecretName, created); err != nil {
@@ -270,6 +279,9 @@ func (this *KubernetesRepository) createPodBy(req Request, sess session.Session)
 			return nil, req.Context().Err()
 		case event := <-watch.ResultChan():
 			if p, ok := event.Object.(*v1.Pod); ok {
+				if p.UID != created.UID {
+					return fail(errors.System.Newf("pod identity changed during provisioning"))
+				}
 				switch p.Status.Phase {
 				case v1.PodPending:
 					// We know this is not accurate, but somehow a kind or progress is better than nothing...
@@ -294,9 +306,9 @@ func (this *KubernetesRepository) createPodBy(req Request, sess session.Session)
 	}
 }
 
-func (this *KubernetesRepository) ensureNamespace(ctx context.Context, namespace string) error {
-	fail := func(err error) error {
-		return errors.System.Newf("cannot ensure namespace %q: %w", namespace, err)
+func (this *KubernetesRepository) ensureNamespace(ctx context.Context, namespace string) (types.UID, error) {
+	fail := func(err error) (types.UID, error) {
+		return "", errors.System.Newf("cannot ensure namespace %q: %w", namespace, err)
 	}
 
 	clientSet, err := this.client.ClientSet()
@@ -305,7 +317,7 @@ func (this *KubernetesRepository) ensureNamespace(ctx context.Context, namespace
 	}
 	client := clientSet.CoreV1().Namespaces()
 
-	_, err = client.Get(ctx, namespace, metav1.GetOptions{})
+	ns, err := client.Get(ctx, namespace, metav1.GetOptions{})
 	if kerrors.IsNotFound(err) {
 		// Ok... not there, create it...
 		req := v1.Namespace{
@@ -313,7 +325,7 @@ func (this *KubernetesRepository) ensureNamespace(ctx context.Context, namespace
 				Name: namespace,
 			},
 		}
-		_, err = client.Create(ctx, &req, metav1.CreateOptions{
+		ns, err = client.Create(ctx, &req, metav1.CreateOptions{
 			FieldValidation: "Strict",
 		})
 	}
@@ -321,7 +333,7 @@ func (this *KubernetesRepository) ensureNamespace(ctx context.Context, namespace
 		return fail(err)
 	}
 
-	return nil
+	return ns.UID, nil
 }
 
 func (this *KubernetesRepository) resolvePullSecretName(req Request, forImage string, pod *v1.Pod) (name string, managed bool, err error) {
@@ -402,7 +414,14 @@ func (this *KubernetesRepository) deletePod(ctx context.Context, pod *v1.Pod) er
 	}
 	client := clientSet.CoreV1().Pods(pod.Namespace)
 
-	if err := client.Delete(ctx, pod.Name, metav1.DeleteOptions{PropagationPolicy: common.P(metav1.DeletePropagationForeground)}); kerrors.IsNotFound(err) {
+	if pod.UID == "" {
+		return fail(fmt.Errorf("missing created pod UID"))
+	}
+	options := metav1.DeleteOptions{
+		PropagationPolicy: common.P(metav1.DeletePropagationForeground),
+		Preconditions:     &metav1.Preconditions{UID: &pod.UID},
+	}
+	if err := client.Delete(ctx, pod.Name, options); kerrors.IsNotFound(err) {
 		// Ignore
 	} else if err != nil {
 		return fail(err)
@@ -525,11 +544,11 @@ type dockerPullSecret struct {
 	Auths map[string]registry.AuthConfig `json:"auths"`
 }
 
-func (this *KubernetesRepository) resolvePodConfig(req Request, sess session.Session) (result *v1.Pod, managedSecretName string, err error) {
-	fail := func(err error) (*v1.Pod, string, error) {
-		return nil, "", err
+func (this *KubernetesRepository) resolvePodConfig(req Request, sess session.Session) (result *v1.Pod, managedSecretName string, namespaceUID types.UID, err error) {
+	fail := func(err error) (*v1.Pod, string, types.UID, error) {
+		return nil, "", "", err
 	}
-	failf := func(msg string, args ...any) (*v1.Pod, string, error) {
+	failf := func(msg string, args ...any) (*v1.Pod, string, types.UID, error) {
 		return fail(errors.Config.Newf(msg, args...))
 	}
 
@@ -550,7 +569,7 @@ func (this *KubernetesRepository) resolvePodConfig(req Request, sess session.Ses
 		result.Namespace = this.client.Namespace()
 	}
 
-	if err := this.ensureNamespace(req.Context(), result.Namespace); err != nil {
+	if namespaceUID, err = this.ensureNamespace(req.Context(), result.Namespace); err != nil {
 		return failf("cannot ensure POD's namespace (%q): %w", result.Namespace, err)
 	}
 
@@ -664,10 +683,10 @@ func (this *KubernetesRepository) resolvePodConfig(req Request, sess session.Ses
 	}
 
 	if secretManaged {
-		return result, secretName, nil
+		return result, secretName, namespaceUID, nil
 	}
 
-	return result, "", nil
+	return result, "", namespaceUID, nil
 }
 
 func (this *KubernetesRepository) resolveInitContainerConfig(req Request, _ session.Session) (result v1.Container, err error) {
@@ -961,8 +980,51 @@ func (this *KubernetesRepository) resolveEncodedSftpCommand(req Request) (string
 	return string(b), err
 }
 
+const kubernetesPodSchema = "bifroest-kubernetes-pod-v1"
+
+// Store only an equality proof. A different API server, recreated namespace
+// or replacement Pod must not match, even with identical session labels.
+func (this *KubernetesRepository) podToken(pod *v1.Pod, namespaceUID types.UID) []byte {
+	identity := strings.Join([]string{this.client.RestConfig().Host, string(namespaceUID), pod.Namespace,
+		pod.Name, string(pod.UID), pod.Labels[KubernetesLabelFlow], pod.Labels[KubernetesLabelSessionId]}, "\x00")
+	return fmt.Appendf(nil, `{"schema":"%s","identity":"%x"}`, kubernetesPodSchema, sha256.Sum256([]byte(identity)))
+}
+
 func (this *KubernetesRepository) FindBySession(ctx context.Context, sess session.Session, opts *FindOpts) (Environment, error) {
 	return this.findOrEnsureBySession(ctx, sess, opts, nil)
+}
+
+// Disposal needs the verified Pod, never a new IMP connection.
+func (this *KubernetesRepository) findForDisposal(ctx context.Context, sess session.Session) (Environment, error) {
+	stored, err := sess.EnvironmentToken(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if len(stored) == 0 {
+		return nil, ErrNoSuchEnvironment
+	}
+	ctx, cancel := context.WithTimeout(ctx, this.conf.RemoveTimeout)
+	defer cancel()
+	pod, err := this.findPodBySession(ctx, sess)
+	if err != nil {
+		return nil, err
+	}
+	if pod == nil || pod.UID == "" {
+		return nil, session.ErrRuntimeOwnershipUnavailable
+	}
+	client, err := this.client.ClientSet()
+	if err != nil {
+		return nil, err
+	}
+	ns, err := client.CoreV1().Namespaces().Get(ctx, pod.Namespace, metav1.GetOptions{})
+	if err != nil {
+		return nil, err
+	}
+	if !bytes.Equal(stored, this.podToken(pod, ns.UID)) {
+		return nil, session.ErrRuntimeOwnershipUnavailable
+	}
+	return &kubernetes{repository: this, sessionId: sess.Id(), namespace: pod.Namespace, name: pod.Name,
+		uid: pod.UID, cleanupSession: sess, expected: pod}, nil
 }
 
 func (this *KubernetesRepository) findOrEnsureBySession(ctx context.Context, sess session.Session, opts *FindOpts, createUsing Request) (Environment, error) {
@@ -975,6 +1037,9 @@ func (this *KubernetesRepository) findOrEnsureBySession(ctx context.Context, ses
 
 	sessId := sess.Id()
 	defer this.sessionIdMutex.Lock(sessId)()
+	if opts != nil && opts.ForDisposal && opts.ExpectedResource == nil {
+		return this.findForDisposal(ctx, sess)
+	}
 	var pod *v1.Pod
 	if opts != nil && opts.ExpectedResource != nil {
 		expected := opts.ExpectedResource
@@ -1190,7 +1255,7 @@ func (this *KubernetesRepository) removePodChecked(ctx context.Context, namespac
 	client := clientSet.CoreV1().Pods(namespace)
 
 	pod, err := client.Get(ctx, name, metav1.GetOptions{})
-	if errdefs.IsNotFound(err) {
+	if kerrors.IsNotFound(err) {
 		return false, nil
 	} else if err != nil {
 		return fail(err)
@@ -1208,7 +1273,7 @@ func (this *KubernetesRepository) removePodChecked(ctx context.Context, namespac
 	watch, err := client.Watch(ctx, metav1.ListOptions{
 		FieldSelector: "metadata.name=" + name,
 	})
-	if errdefs.IsNotFound(err) {
+	if kerrors.IsNotFound(err) {
 		return false, nil
 	} else if err != nil {
 		return fail(err)
@@ -1225,7 +1290,7 @@ func (this *KubernetesRepository) removePodChecked(ctx context.Context, namespac
 		}
 		deleteOptions.Preconditions.ResourceVersion = &pod.ResourceVersion
 	}
-	if err := client.Delete(ctx, name, deleteOptions); errdefs.IsNotFound(err) {
+	if err := client.Delete(ctx, name, deleteOptions); kerrors.IsNotFound(err) {
 		return false, nil
 	} else if err != nil {
 		return fail(err)
@@ -1240,7 +1305,7 @@ func (this *KubernetesRepository) removePodChecked(ctx context.Context, namespac
 	for {
 		select {
 		case <-readyTimer.C:
-			if _, err := client.Get(ctx, name, metav1.GetOptions{}); errdefs.IsNotFound(err) {
+			if _, err := client.Get(ctx, name, metav1.GetOptions{}); kerrors.IsNotFound(err) {
 				return false, nil
 			}
 

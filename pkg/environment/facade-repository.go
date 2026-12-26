@@ -160,6 +160,13 @@ func (this *RepositoryFacade) FindBySession(ctx context.Context, sess session.Se
 	return candidate.FindBySession(ctx, sess, opts)
 }
 
+// Only providers that require a persisted resource identity for disposal can
+// clean up after the original runtime has gone away.
+func (this *RepositoryFacade) SupportsDetachedCleanup(flow configuration.FlowName) bool {
+	_, ok := this.entries[flow].(*KubernetesRepository)
+	return ok
+}
+
 // SessionEnvironmentMatches leaves unknown persisted tokens for operator review.
 func (this *RepositoryFacade) SessionEnvironmentMatches(ctx context.Context, sess session.Session) (bool, error) {
 	candidate, ok := this.entries[sess.Flow()]
@@ -179,11 +186,14 @@ func (this *RepositoryFacade) SessionEnvironmentMatches(ctx context.Context, ses
 	}
 	if schema, present := fields["schema"]; present {
 		var marker string
-		if err := json.Unmarshal(schema, &marker); err != nil || marker != sshUserCertificateSchema || len(fields["user"]) != 0 {
+		if err := json.Unmarshal(schema, &marker); err != nil || len(fields["user"]) != 0 {
 			return false, nil
 		}
+		if marker == kubernetesPodSchema {
+			return this.SupportsDetachedCleanup(sess.Flow()) && len(fields) == 2 && len(fields["identity"]) != 0, nil
+		}
 		_, ok := candidate.(*SshRepository)
-		return ok, nil
+		return ok && marker == sshUserCertificateSchema, nil
 	}
 	if user, present := fields["user"]; present {
 		encoded, present := fields["portForwardingAllowed"]
