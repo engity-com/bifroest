@@ -3,10 +3,11 @@ import { createRoot } from 'react-dom/client';
 import { createMemoryRouter, type Location } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { userEvent } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import type { LoginDialogActions } from '../src/login/LoginDialog';
 import type { ManagementConnection } from '../src/management/channel';
 import { managementPermissions } from '../src/management/permissions';
+import type { FlowSummary, SessionItem } from '../src/management/protocol';
 import { BrowserBinding, BrowserClient } from '../src/remember';
 import { WebAccess } from '../src/remember/client';
 import type { RememberMePolicy } from '../src/remember/policy';
@@ -148,6 +149,7 @@ async function mountApp(
         failDiscovery?: boolean;
         entrySlug?: string;
         flow?: { name: string; title: string };
+        managementLists?: { flows: readonly FlowSummary[]; sessions: readonly SessionItem[] };
         rememberMe?: RememberMePolicy;
         requestUser?: boolean;
         missingSlugs?: readonly string[];
@@ -243,7 +245,7 @@ async function mountApp(
                 JSON.stringify({
                     version: 1,
                     operation: `${kind}.list`,
-                    [kind]: { items: [], next: '', skipped: 0 },
+                    [kind]: { items: scenario.managementLists?.[kind] ?? [], next: '', skipped: 0 },
                 }),
                 { headers: { 'Content-Type': 'application/json' } },
             );
@@ -899,32 +901,43 @@ describe('owned workspace view routing with the real router and workspace', () =
     });
 
     it('retains management results across login and view navigation without changing the owning access', async () => {
-        const app = await mountApp('/bla-bla', false, true);
+        const flow: FlowSummary = {
+            name: 'retained-flow',
+            auditlog: '',
+            authorization: 'password',
+            environment: 'local',
+        };
+        const session: SessionItem = {
+            id: uuidText('9c77b24c-62f4-44c2-aea3-771c75e5a107'),
+            flow: flow.name,
+            state: 'authorized',
+            user: 'alice',
+            remote: 'alice@127.0.0.1',
+            createdAt: '2026-01-01T00:00:00Z',
+            owner: null,
+        };
+        const app = await mountApp('/bla-bla', false, true, {
+            managementLists: { flows: [flow], sessions: [session] },
+        });
+        const managementReads = () =>
+            app.requests
+                .filter((request) => request.path.includes('/management/'))
+                .map((request) => request.path.split('/management/')[1]);
+
         await signIn();
-        // React.lazy still resolves its first import after the modules were
-        // prefetched. Join that Suspense commit inside act before measuring reads.
-        await act(async () => {
-            await vi.dynamicImportSettled();
-        });
-        await vi.waitFor(async () => {
-            await act(async () => {});
-            expect(
-                app.requests
-                    .filter((request) => request.path.includes('/management/'))
-                    .map((request) => request.path.split('/management/')[1]),
-            ).toEqual(['flows/list']);
-        });
+        // A prefetched module is not a committed Suspense tree. Wait for the
+        // response to be rendered before leaving the view or counting its reads.
+        await expect
+            .element(page.getByRole('gridcell', { name: flow.name, exact: true }), {
+                timeout: 5000,
+            })
+            .toBeVisible();
+        expect(managementReads()).toEqual(['flows/list']);
         await click(button('Sessions'));
-        // The first active view now reads its metadata once. Join those exact
-        // requests before testing that pure tab/history activation does not reread.
-        await vi.waitFor(async () => {
-            await act(async () => {});
-            expect(
-                app.requests
-                    .filter((request) => request.path.includes('/management/'))
-                    .map((request) => request.path.split('/management/')[1]),
-            ).toEqual(['flows/list', 'sessions/list']);
-        });
+        await expect
+            .element(page.getByRole('gridcell', { name: session.id, exact: true }))
+            .toBeVisible();
+        expect(managementReads()).toEqual(['flows/list', 'sessions/list']);
         await click(button('Version'));
         expect(app.router.state.location.hash).toMatch(
             /^#bla-bla\/[1-9A-HJ-NP-Za-km-z]{16,22}\/version$/u,
