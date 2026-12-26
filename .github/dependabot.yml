@@ -44,8 +44,3 @@ updates:
           - "vitest"
           - "@vitest/*"
           - "playwright"
-
-  - package-ecosystem: "gomod"
-    directory: "/docs/tooling"
-    schedule:
-      interval: "monthly"
