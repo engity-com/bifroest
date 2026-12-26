@@ -13,6 +13,7 @@ import (
 
 	"github.com/engity-com/bifroest/pkg/audit"
 	"github.com/engity-com/bifroest/pkg/authorization"
+	"github.com/engity-com/bifroest/pkg/common"
 	"github.com/engity-com/bifroest/pkg/configuration"
 	"github.com/engity-com/bifroest/pkg/environment"
 	"github.com/engity-com/bifroest/pkg/session"
@@ -66,6 +67,42 @@ type maintenanceTestEnvironmentRepository struct {
 	cleanups  atomic.Int32
 	closes    atomic.Int32
 	fail      atomic.Bool
+}
+
+type restartCleanupRepository struct {
+	*maintenanceTestEnvironmentRepository
+}
+
+func (restartCleanupRepository) SupportsDetachedCleanup(configuration.FlowName) bool { return true }
+
+func TestRuntimeMaintenanceAfterRestartOnlyDisposesExpiredEnvironment(t *testing.T) {
+	ctx := t.Context()
+	svc := runtimeResourcesFixture(t)
+	sess := runtimeAdmissionTestPassword(t, svc, "correct").FindSession()
+	require.NoError(t, sess.SetEnvironmentToken(ctx, []byte("recorded-resource")))
+	conf := svc.generation.snapshot.Configuration()
+	conf.Flows[0].Environment.V.(*configuration.EnvironmentDummy).ExitCode = template.Int64Of(17)
+	restart := func() (*maintenanceTestEnvironmentRepository, *maintenanceTestAuthorizer) {
+		svc = runtimePersistenceRestart(t, svc, conf)
+		require.NoError(t, svc.houseKeeper.Close())
+		env := &maintenanceTestEnvironmentRepository{CloseableRepository: svc.environments}
+		auth := &maintenanceTestAuthorizer{CloseableAuthorizer: svc.authorizer}
+		svc.environments, svc.authorizer = restartCleanupRepository{env}, auth
+		return env, auth
+	}
+	run := func() { require.NoError(t, svc.houseKeeper.run(svc.logger(), ctx)) }
+	env, _ := restart()
+	run()
+	require.Zero(t, env.disposals.Load(), "restart alone must not expire a session")
+	conf.Session.V.(*configuration.SessionFs).IdleTimeout = common.DurationOf(time.Millisecond)
+	env, auth := restart()
+	require.False(t, svc.loginSessionCompatible(sess))
+	run()
+	run()
+	require.EqualValues(t, 1, env.disposals.Load())
+	require.Zero(t, env.cleanups.Load())
+	require.Zero(t, auth.restores.Load())
+	require.Nil(t, svc.runtime.sessionOwner(sess))
 }
 
 func (*maintenanceTestEnvironmentRepository) SessionEnvironmentMatches(context.Context, session.Session) (bool, error) {
