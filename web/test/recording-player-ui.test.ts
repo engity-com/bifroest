@@ -590,7 +590,8 @@ describe('preparing a player after explicit recording verification', () => {
         expect(signal?.aborted).toBe(true);
         const late = image();
         await act(async () => release(late));
-        expect(late.dispose).toHaveBeenCalledOnce();
+        // The stale preparation checks cancellation after the dynamic terminal import.
+        await vi.waitFor(() => expect(late.dispose).toHaveBeenCalledOnce());
         expect(terminals.opened).toBe(1);
         expect(prepareRecordingPlayback).toHaveBeenCalledTimes(2);
         expect(RecordingPlayback.prototype.play).not.toHaveBeenCalled();
