@@ -18,7 +18,34 @@ updates:
         patterns:
           - "github.com/aws/*"
 
-  - package-ecosystem: "pip"
-    directory: "/docs"
+  - package-ecosystem: "bun"
+    directory: "/web"
+    schedule:
+      interval: "daily"
+    groups:
+      react:
+        patterns:
+          - "react"
+          - "react-dom"
+          - "@types/react"
+          - "@types/react-dom"
+      mui:
+        patterns:
+          - "@mui/*"
+      emotion:
+        patterns:
+          - "@emotion/*"
+      xterm:
+        patterns:
+          - "@xterm/*"
+      vite-tooling:
+        patterns:
+          - "vite"
+          - "vitest"
+          - "@vitest/*"
+          - "playwright"
+
+  - package-ecosystem: "gomod"
+    directory: "/docs/tooling"
     schedule:
       interval: "monthly"
