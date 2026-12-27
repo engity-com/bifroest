@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" role="img" aria-label="SRC source bundle">
+  <title>SRC source bundle</title>
+  <desc>A folder with code brackets and vector-drawn SRC lettering identifies the complete source bundle.</desc>
+  <style>
+    svg:root { color: #0969da; }
+    @media (prefers-color-scheme: dark) {
+      svg:root { color: #4493f8; }
+    }
+  </style>
+  <g class="bundle" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3 13V3h6l2 2h10v8M8 7l-2 2 2 2m8-4 2 2-2 2m-3-4-2 4"/>
+  </g>
+  <g class="format" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M7 15H3v3.5h4V22H3"/>
+    <path d="M10 22v-7h4v3.5h-4m0 0 4 3.5"/>
+    <path d="M21 15h-4v7h4"/>
+  </g>
+</svg>

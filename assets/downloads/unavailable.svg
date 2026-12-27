@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" role="img" aria-label="Not available">
+  <title>Not available</title>
+  <desc>An empty circle indicating that no download is available for this edition and platform.</desc>
+  <style>
+    svg:root { color: black; }
+    @media (prefers-color-scheme: dark) {
+      svg:root { color: white; }
+    }
+  </style>
+  <circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2"/>
+</svg>

@@ -1,0 +1,1 @@
+document.addEventListener("click",e=>{const t=e.target.closest?.("[data-bifroest-image-reference]");if(!t||!navigator.clipboard||!window.isSecureContext)return;e.preventDefault();const n=()=>window.location.assign(t.href);try{navigator.clipboard.writeText(t.dataset.reference).catch(n)}catch{n()}})

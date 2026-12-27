@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" role="img" aria-label="WEB source bundle with prepared WebUI">
+  <title>WEB source bundle with prepared WebUI</title>
+  <desc>A browser window with code brackets and vector-drawn WEB lettering identifies the source bundle with prepared WebUI.</desc>
+  <style>
+    svg:root { color: #0969da; }
+    @media (prefers-color-scheme: dark) {
+      svg:root { color: #4493f8; }
+    }
+  </style>
+  <g class="bundle" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3 13V3h18v10M3 6h18M8 8l-2 2 2 2m8-4 2 2-2 2m-3-4-2 4"/>
+  </g>
+  <g class="format" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M2 15l1 7 2-4 2 4 1-7"/>
+    <path d="M15 15h-5v7h5m-5-3.5h4"/>
+    <path d="M18 22v-7h4v3.5h-4m0 0h4V22h-4"/>
+  </g>
+</svg>
