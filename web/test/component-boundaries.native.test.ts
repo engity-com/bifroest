@@ -17,6 +17,7 @@ test('project tooling declares Bun without a Node runtime dependency', () => {
     const manifest = JSON.parse(readFileSync(join(root, 'web/package.json'), 'utf8')) as {
         packageManager: string;
         engines: Record<string, string>;
+        dependencies?: Record<string, string>;
         devDependencies: Record<string, string>;
         scripts: Record<string, string>;
     };
@@ -29,8 +30,9 @@ test('project tooling declares Bun without a Node runtime dependency', () => {
     );
     assert.equal(manifest.engines.bun, '>=1.4.4');
     assert.equal(manifest.engines.node, undefined);
-    // Node-compatible API declarations are type-only; Bun remains the runtime.
-    assert.equal(manifest.devDependencies['@types/node'], '24.19.2');
+    // The lockfile pins the version; the declarations must remain development-only.
+    assert(manifest.devDependencies['@types/node']);
+    assert.equal(manifest.dependencies?.['@types/node'], undefined);
     assert.equal(manifest.devDependencies['@types/bun'], undefined);
     assert.equal(manifest.devDependencies['bun-types'], undefined);
     for (const [name, command] of Object.entries(manifest.scripts)) {
