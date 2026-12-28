@@ -107,7 +107,7 @@ jobs:
           exit 1
 
       - name: Install MISE
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with: &mise-options
           version: 2026.10.17
           cache_save_post: true
@@ -231,7 +231,7 @@ jobs:
           profile: ${{ env.BIFROEST_BUNDLE_PROFILE }}
 
       - name: Install MISE
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with: *mise-options
 
       - name: Cache Go modules
@@ -282,7 +282,7 @@ jobs:
           profile: ${{ env.BIFROEST_BUNDLE_PROFILE }}
 
       - name: Install MISE
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with: *mise-options
 
       - name: Cache Go modules
@@ -338,7 +338,7 @@ jobs:
           profile: ${{ env.BIFROEST_BUNDLE_PROFILE }}
 
       - name: Install MISE
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with: *mise-options
 
       - name: Cache Go modules
@@ -399,7 +399,7 @@ jobs:
         run: *prepare-browser-network
 
       - name: Install MISE
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with: *mise-options
 
       - name: Cache Go modules
