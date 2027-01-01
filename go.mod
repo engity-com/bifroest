@@ -3,7 +3,7 @@ module github.com/engity-com/bifroest
 go 1.26.9
 
 require (
-	dario.cat/mergo v1.0.2
+	dario.cat/mergo v1.1.0
 	filippo.io/age v1.4.0
 	github.com/BurntSushi/toml v1.6.0
 	github.com/GehirnInc/crypt v0.0.0-20230320061759-8cc1b52080c5
