@@ -245,27 +245,50 @@ func TestWinGetPrepare(t *testing.T) {
 func TestWinGetSubmit(t *testing.T) {
 	base, baseTree := strings.Repeat("a", 40), strings.Repeat("b", 40)
 	newTree, commit := strings.Repeat("c", 40), strings.Repeat("d", 40)
+	oldBase, advancedBase := strings.Repeat("e", 40), strings.Repeat("f", 40)
 	const upstream = "/repos/microsoft/winget-pkgs"
 	const fork = "/repos/engity-com/winget-pkgs"
 	const path = wingetPath + "/1.2.3/"
 	const head = "engity-com:engity-bot/bifroest-1.2.3"
+	const syncPath = fork + "/merge-upstream"
+	const submitted = "WinGet PR: https://example.invalid/new"
+	newWrites := map[string]int{fork + "/git/trees": 1, fork + "/git/commits": 1, fork + "/git/refs": 1, upstream + "/pulls": 1}
+	syncedWrites := maps.Clone(newWrites)
+	syncedWrites[syncPath] = 1
+	syncOnly := map[string]int{syncPath: 1}
 	for _, test := range []struct {
 		mode, message string
 		fail          bool
 		writes        map[string]int
 	}{
-		{"new", "WinGet PR: https://example.invalid/new", false, map[string]int{fork + "/git/trees": 1, fork + "/git/commits": 1, fork + "/git/refs": 1, upstream + "/pulls": 1}},
+		{"new", submitted, false, newWrites},
+		{"stale-fork", submitted, false, syncedWrites},
+		{"upstream-advanced", submitted, false, syncedWrites},
+		{"concurrent-sync", submitted, false, syncedWrites},
+		{"published-during-sync", "already present in the WinGet catalog", false, syncOnly},
+		{"fork-diverged", "not a clean upstream ancestor", true, nil},
+		{"sync-conflict", "sync WinGet fork", true, syncOnly},
+		{"sync-did-not-advance", "did not advance after sync", true, syncOnly},
 		{"wrong-user", "must belong to engity-bot", true, nil},
 		{"initial-pending", "initial package PR must be merged", true, nil},
 		{"open", "WinGet PR already submitted", false, nil},
 		{"other-open", "WinGet PR already submitted", false, nil},
 		{"catalog", "already present in the WinGet catalog", false, nil},
 		{"closed", "closed without merging", true, nil},
-		{"retry", "WinGet PR: https://example.invalid/new", false, map[string]int{upstream + "/pulls": 1}},
+		{"retry", submitted, false, map[string]int{upstream + "/pulls": 1}},
 		{"collision", "contains different manifests", true, nil},
 		{"wrong-manifests", "does not match the requested package version", true, nil},
 	} {
 		t.Run(test.mode, func(t *testing.T) {
+			forkBase, syncedBase := base, base
+			switch test.mode {
+			case "stale-fork", "fork-diverged", "sync-conflict", "concurrent-sync":
+				forkBase = oldBase
+			case "upstream-advanced", "published-during-sync":
+				forkBase, syncedBase = oldBase, advancedBase
+			case "sync-did-not-advance":
+				forkBase, syncedBase = oldBase, oldBase
+			}
 			dir := t.TempDir()
 			contents := make(map[string]string)
 			for _, file := range wingetManifests {
@@ -278,6 +301,7 @@ func TestWinGetSubmit(t *testing.T) {
 				require.NoError(t, os.WriteFile(filepath.Join(dir, file.name), []byte(content), 0o600))
 			}
 			writes := make(map[string]int)
+			catalogReads := 0
 			client := github.NewClient(testWinGetHTTP(func(w *httptest.ResponseRecorder, r *http.Request) {
 				require.Equal(t, "Bearer write-token", r.Header.Get("Authorization"))
 				if r.Method == http.MethodPost {
@@ -304,13 +328,19 @@ func TestWinGetSubmit(t *testing.T) {
 				case "GET " + upstream + "/git/ref/heads/master":
 					send(github.Reference{Object: &github.GitObject{SHA: github.String(base)}})
 				case "GET " + upstream + "/contents/" + wingetPath:
-					require.Equal(t, base, r.URL.Query().Get("ref"))
+					catalogReads++
+					catalogBase := base
+					if catalogReads == 2 {
+						require.NotEqual(t, base, syncedBase)
+						catalogBase = syncedBase
+					}
+					require.Equal(t, catalogBase, r.URL.Query().Get("ref"))
 					if test.mode == "initial-pending" {
 						w.WriteHeader(http.StatusNotFound)
 						return
 					}
 					version := "1.2.2"
-					if test.mode == "catalog" {
+					if test.mode == "catalog" || (test.mode == "published-during-sync" && catalogReads == 2) {
 						version = "1.2.3"
 					}
 					send([]github.RepositoryContent{{Type: github.String("dir"), Name: github.String(version)}})
@@ -326,13 +356,43 @@ func TestWinGetSubmit(t *testing.T) {
 					} else {
 						w.WriteHeader(http.StatusNotFound)
 					}
+				case "GET " + fork + "/git/ref/heads/master":
+					sha := forkBase
+					if writes[syncPath] != 0 {
+						sha = syncedBase
+					}
+					send(github.Reference{Object: &github.GitObject{SHA: github.String(sha)}})
+				case "GET " + upstream + "/compare/master..." + oldBase:
+					require.Equal(t, "1", r.URL.Query().Get("per_page"))
+					require.Zero(t, writes[syncPath])
+					status := "behind"
+					if test.mode == "fork-diverged" {
+						status = "diverged"
+					}
+					send(github.CommitsComparison{Status: github.String(status)})
+				case "GET " + upstream + "/compare/master..." + advancedBase:
+					require.Equal(t, 1, writes[syncPath])
+					send(github.CommitsComparison{Status: github.String("identical")})
+				case "POST " + syncPath:
+					var body github.RepoMergeUpstreamRequest
+					decode(&body)
+					require.Equal(t, wingetBase, body.GetBranch())
+					if test.mode == "sync-conflict" {
+						w.WriteHeader(http.StatusConflict)
+						return
+					}
+					mergeType := "fast-forward"
+					if test.mode == "concurrent-sync" {
+						mergeType = "none"
+					}
+					send(github.RepoMergeUpstreamResult{MergeType: github.String(mergeType)})
 				case "GET " + upstream + "/compare/" + base + "..." + head:
 					diff := github.CommitsComparison{AheadBy: github.Int(1)}
 					for filename := range contents {
 						diff.Files = append(diff.Files, &github.CommitFile{Filename: github.String(filename), Status: github.String("added")})
 					}
 					send(diff)
-				case "GET " + fork + "/git/commits/" + base:
+				case "GET " + fork + "/git/commits/" + syncedBase:
 					send(github.Commit{Tree: &github.Tree{SHA: github.String(baseTree)}})
 				case "POST " + fork + "/git/trees":
 					var body struct {
@@ -357,7 +417,7 @@ func TestWinGetSubmit(t *testing.T) {
 					}
 					decode(&body)
 					require.Equal(t, newTree, body.Tree)
-					require.Equal(t, []string{base}, body.Parents)
+					require.Equal(t, []string{syncedBase}, body.Parents)
 					require.Equal(t, wingetBotEmail, body.Author.GetEmail())
 					send(github.Commit{SHA: github.String(commit)})
 				case "POST " + fork + "/git/refs":
@@ -398,6 +458,9 @@ func TestWinGetSubmit(t *testing.T) {
 				require.Contains(t, message, test.message)
 			}
 			require.True(t, maps.Equal(test.writes, writes), "expected writes %v, got %v", test.writes, writes)
+			if test.mode == "upstream-advanced" || test.mode == "published-during-sync" {
+				require.Equal(t, 2, catalogReads)
+			}
 		})
 	}
 }

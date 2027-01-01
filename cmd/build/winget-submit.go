@@ -58,23 +58,16 @@ func (o wingetSubmitOptions) submit(ctx context.Context, api *github.Client) (st
 		}
 	}
 
-	master, _, err := api.Git.GetRef(ctx, wingetUpstream, wingetCatalog, "heads/"+wingetBase)
+	upstreamBase, err := wingetMaster(ctx, api, wingetUpstream)
 	if err != nil {
-		return "", fmt.Errorf("resolve WinGet master: %w", err)
+		return "", err
 	}
-	base := master.GetObject().GetSHA()
-	if !wingetRevision.MatchString(base) {
-		return "", fmt.Errorf("WinGet master did not return a valid Git object ID")
-	}
-	_, versions, _, err := api.Repositories.GetContents(ctx, wingetUpstream, wingetCatalog, wingetPath,
-		&github.RepositoryContentGetOptions{Ref: base})
+	published, err := wingetCatalogHasVersion(ctx, api, upstreamBase, version)
 	if err != nil {
-		return "", fmt.Errorf("read %s in the WinGet catalog (the initial package PR must be merged): %w", wingetPackage, err)
+		return "", err
 	}
-	for _, dir := range versions {
-		if dir.GetType() == "dir" && dir.GetName() == version {
-			return fmt.Sprintf("%s %s is already present in the WinGet catalog.", wingetPackage, version), nil
-		}
+	if published {
+		return fmt.Sprintf("%s %s is already present in the WinGet catalog.", wingetPackage, version), nil
 	}
 	if len(pulls) != 0 {
 		return "", fmt.Errorf("the WinGet PR for %s was closed without merging; review it before retrying", head)
@@ -99,11 +92,25 @@ func (o wingetSubmitOptions) submit(ctx context.Context, api *github.Client) (st
 	existing, resp, err := api.Git.GetRef(ctx, wingetFork, wingetCatalog, ref)
 	switch {
 	case err == nil:
-		if err := verifyWingetBranch(ctx, api, base, head, existing.GetObject().GetSHA(), entries); err != nil {
+		if err := verifyWingetBranch(ctx, api, upstreamBase, head, existing.GetObject().GetSHA(), entries); err != nil {
 			return "", err
 		}
 	case resp != nil && resp.StatusCode == http.StatusNotFound:
-		if err := createWingetBranch(ctx, api, base, ref, title, entries); err != nil {
+		forkBase, err := syncWingetFork(ctx, api, upstreamBase)
+		if err != nil {
+			return "", err
+		}
+		if forkBase != upstreamBase {
+			// Upstream may have published this version while we were syncing.
+			published, err := wingetCatalogHasVersion(ctx, api, forkBase, version)
+			if err != nil {
+				return "", err
+			}
+			if published {
+				return fmt.Sprintf("%s %s is already present in the WinGet catalog.", wingetPackage, version), nil
+			}
+		}
+		if err := createWingetBranch(ctx, api, forkBase, ref, title, entries); err != nil {
 			return "", err
 		}
 	default:
@@ -133,6 +140,88 @@ The manifests were checked against schema %s, the release SHA-256 values and the
 		return "", fmt.Errorf("open WinGet PR: %w", err)
 	}
 	return "WinGet PR: " + pr.GetHTMLURL(), nil
+}
+
+func wingetMaster(ctx context.Context, api *github.Client, owner string) (string, error) {
+	master, _, err := api.Git.GetRef(ctx, owner, wingetCatalog, "heads/"+wingetBase)
+	if err != nil {
+		return "", fmt.Errorf("resolve %s/%s:%s: %w", owner, wingetCatalog, wingetBase, err)
+	}
+	base := master.GetObject().GetSHA()
+	if !wingetRevision.MatchString(base) {
+		return "", fmt.Errorf("%s/%s:%s did not return a valid Git object ID", owner, wingetCatalog, wingetBase)
+	}
+	return base, nil
+}
+
+func wingetCatalogHasVersion(ctx context.Context, api *github.Client, base, version string) (bool, error) {
+	_, versions, _, err := api.Repositories.GetContents(ctx, wingetUpstream, wingetCatalog, wingetPath,
+		&github.RepositoryContentGetOptions{Ref: base})
+	if err != nil {
+		return false, fmt.Errorf("read %s in the WinGet catalog (the initial package PR must be merged): %w", wingetPackage, err)
+	}
+	for _, dir := range versions {
+		if dir.GetType() == "dir" && dir.GetName() == version {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func syncWingetFork(ctx context.Context, api *github.Client, upstreamBase string) (string, error) {
+	forkBase, err := wingetMaster(ctx, api, wingetFork)
+	if err != nil {
+		return "", err
+	}
+	if forkBase == upstreamBase {
+		return forkBase, nil
+	}
+	status, err := compareWingetForkBase(ctx, api, forkBase)
+	if err != nil {
+		return "", err
+	}
+	if status == "identical" {
+		return forkBase, nil
+	}
+
+	// Only sync an unmodified fork; never intentionally merge fork-only commits.
+	result, _, err := api.Repositories.MergeUpstream(ctx, wingetFork, wingetCatalog,
+		&github.RepoMergeUpstreamRequest{Branch: github.String(wingetBase)})
+	if err != nil {
+		return "", fmt.Errorf("sync WinGet fork %s/%s:%s: %w", wingetFork, wingetCatalog, wingetBase, err)
+	}
+	switch result.GetMergeType() {
+	case "fast-forward", "none":
+	default:
+		return "", fmt.Errorf("unexpected WinGet fork sync result %q; check %s/%s:%s", result.GetMergeType(), wingetFork, wingetCatalog, wingetBase)
+	}
+	syncedBase, err := wingetMaster(ctx, api, wingetFork)
+	if err != nil {
+		return "", err
+	}
+	if syncedBase == forkBase {
+		return "", fmt.Errorf("WinGet fork %s/%s:%s did not advance after sync", wingetFork, wingetCatalog, wingetBase)
+	}
+	if syncedBase != upstreamBase {
+		if _, err := compareWingetForkBase(ctx, api, syncedBase); err != nil {
+			return "", err
+		}
+	}
+	return syncedBase, nil
+}
+
+func compareWingetForkBase(ctx context.Context, api *github.Client, forkBase string) (string, error) {
+	diff, _, err := api.Repositories.CompareCommits(ctx, wingetUpstream, wingetCatalog, wingetBase, forkBase,
+		&github.ListOptions{PerPage: 1})
+	if err != nil {
+		return "", fmt.Errorf("compare WinGet fork with upstream: %w", err)
+	}
+	switch status := diff.GetStatus(); status {
+	case "identical", "behind":
+		return status, nil
+	default:
+		return "", fmt.Errorf("WinGet fork %s/%s:%s is not a clean upstream ancestor (%s); reconcile it manually", wingetFork, wingetCatalog, wingetBase, status)
+	}
 }
 
 func (o wingetSubmitOptions) entries(version string) ([]*github.TreeEntry, error) {
@@ -205,15 +294,14 @@ func verifyWingetBranch(ctx context.Context, api *github.Client, base, head, tip
 }
 
 func createWingetBranch(ctx context.Context, api *github.Client, base, ref, title string, entries []*github.TreeEntry) error {
-	// The WinGet fork shares its Git objects with upstream. Add only the
-	// prepared files to the upstream tree, then create the version ref.
+	// Add only the prepared manifests to the synced fork tree.
 	parent, _, err := api.Git.GetCommit(ctx, wingetFork, wingetCatalog, base)
 	if err != nil {
-		return fmt.Errorf("read the upstream WinGet commit from the fork: %w", err)
+		return fmt.Errorf("read the WinGet fork base commit: %w", err)
 	}
 	baseTree := parent.GetTree().GetSHA()
 	if !wingetRevision.MatchString(baseTree) {
-		return fmt.Errorf("invalid upstream WinGet tree")
+		return fmt.Errorf("invalid WinGet fork base tree")
 	}
 	tree, _, err := api.Git.CreateTree(ctx, wingetFork, wingetCatalog, baseTree, entries)
 	if err != nil {
