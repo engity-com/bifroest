@@ -19,7 +19,7 @@ require (
 	github.com/beevik/etree v1.8.1
 	github.com/containerd/errdefs v1.0.0
 	github.com/coreos/go-oidc/v3 v3.22.0
-	github.com/creack/pty v1.1.24
+	github.com/creack/pty v1.1.25
 	github.com/crewjam/saml v0.6.5
 	github.com/docker/go-connections v0.8.2
 	github.com/docker/go-units v0.5.0
