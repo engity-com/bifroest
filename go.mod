@@ -58,7 +58,7 @@ require (
 	github.com/prometheus/common v0.75.0
 	github.com/russellhaering/goxmldsig v1.6.2
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
-	github.com/shirou/gopsutil/v4 v4.26.11
+	github.com/shirou/gopsutil/v4 v4.26.12
 	github.com/stretchr/testify v1.12.1
 	github.com/tc-hib/winres v0.3.1
 	github.com/tg123/go-htpasswd v1.2.5
